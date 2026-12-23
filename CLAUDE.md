@@ -32,6 +32,9 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
   A new mode is a class in each, an entry in `BOARD_MODES` (`definitions.py`) and its endings in
   `game.html`. Moves are UCI text, plus `N@f3` (drop), `e2e4@d5` (duck) and king-takes-rook
   castling in Chess960. A game with `rated = 0` never becomes a match.
+- Braccio Mente (2 against 2) is a live game with `team = 1`: `white_user_id` and `black_user_id` are
+  the Mente, the `*_partner_user_id` columns the Braccio, and `called` holds the named piece until it
+  has moved. `player_to_act` says whose turn it is. It works with every mode.
 - The computer opponents: `elo_club/services/bots.py` (who they are, how strong), `static/play/bot.js`
   (when they move and talk), `static/play/brain.js` (the chess engine, in a Web Worker on the player's
   phone). Their games have `live_games.bot`, never become a match and never touch the ELO. After a change

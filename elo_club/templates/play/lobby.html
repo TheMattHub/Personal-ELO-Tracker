@@ -29,6 +29,10 @@
         <input type="radio" name="mode" value="computer" {% if mode == 'computer' %}checked{% endif %}>
         <span><b aria-hidden="true">🤖</b><strong>{{ t("The computer") }}</strong><small>{{ t("Always has time. No ELO at stake.") }}</small></span>
       </label>
+      <label class="play-mode">
+        <input type="radio" name="mode" value="team" {% if mode == 'team' %}checked{% endif %}>
+        <span><b aria-hidden="true">🧠💪</b><strong>{{ t("Braccio Mente") }}</strong><small>{{ t("2 against 2. One names the piece, the other moves it.") }}</small></span>
+      </label>
     </fieldset>
 
     <fieldset>
@@ -49,7 +53,42 @@
       {{ bot_cards(bots, crowns) }}
     </fieldset>
 
-    <fieldset data-against="people" {% if mode == 'computer' %}hidden disabled{% endif %}>
+    <fieldset data-against="team" {% if mode != 'team' %}hidden disabled{% endif %}>
+      <legend>{{ t("How many phones?") }}</legend>
+      <div class="play-picks">
+        {% for value, label in [('online', t("One each")), ('shared', t("One for the whole table"))] %}
+        <label class="play-pick">
+          <input type="radio" name="phones" value="{{ value }}" {% if loop.first %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="play-pitch" data-phones="online">{{ t("Start the table, and the others pick a chair from their phones.") }}</p>
+      <div class="play-crew" data-phones="shared" hidden>
+        {% for name, label in [('partner', t("Your partner")), ('mente', t("Their Mente")), ('braccio', t("Their Braccio"))] %}
+        <label>{{ label }}
+          <select name="team_{{ name }}" disabled required>
+            <option value="">{{ t("Choose a player") }}</option>
+            {% for member in opponents %}<option value="{{ member.id }}">{{ member.name }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset data-against="team" {% if mode != 'team' %}hidden disabled{% endif %}>
+      <legend>{{ t("You are") }}</legend>
+      <div class="play-picks">
+        {% for value, label in [('random', t("Surprise me")), ('mente', '🧠 ' ~ t("Mente")), ('braccio', '💪 ' ~ t("Braccio"))] %}
+        <label class="play-pick">
+          <input type="radio" name="role" value="{{ value }}" {% if loop.first %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset data-against="people" {% if mode in ('computer', 'team') %}hidden disabled{% endif %}>
       <legend>{{ t("Your victim") }}</legend>
       <div class="play-picks">
         <label class="play-pick" data-only-mode="online">
@@ -89,7 +128,7 @@
       </div>
     </fieldset>
 
-    <fieldset data-against="people" {% if mode == 'computer' %}hidden disabled{% endif %}>
+    <fieldset data-against="people team" {% if mode == 'computer' %}hidden disabled{% endif %}>
       <legend>{{ t("Does it count?") }}</legend>
       <div class="play-picks">
         {% for value, label in [('1', t("For the ELO")), ('0', t("Just for fun"))] %}

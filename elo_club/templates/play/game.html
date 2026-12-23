@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar with context %}
 {% from "play/_bots.html" import chillies with context %}
-{% block title %}{{ game.white_name or '?' }} – {{ game.black_name or '?' }}{% endblock %}
+{% block title %}{{ side_name(game, 'white') or '?' }} – {{ side_name(game, 'black') or '?' }}{% endblock %}
 {% block celebration %}{% endblock %}
 
 {# The looks of the 3D board. Their colours and pieces are in static/play/looks.js. #}
@@ -26,19 +26,31 @@
 {% for name, file in {'three': 'three-0.188.0', 'models': 'models', 'looks': 'looks', 'moves': 'moves', 'bits': 'bits', 'stage': 'stage'}.items() %}{% set _ = play_file.modules.update({name: url_for('static', filename='play/' ~ file ~ '.js')}) %}{% endfor %}
 {% set parts = dict(play_file.modules, sets=play_file.sets) %}
 
+{% macro face(chair) %}
+  {{ avatar({'id': game[chair ~ '_user_id'], 'name': game[chair ~ '_name'], 'avatar_color': game[chair ~ '_avatar_color'], 'avatar_icon': game[chair ~ '_avatar_icon']}) }}
+{% endmacro %}
+
 {% macro player_bar(color) %}
-{% set id = game[color ~ '_user_id'] %}
 <div class="play-bar" data-bar="{{ color }}">
-  {% if id or bot %}
-    {{ avatar({'id': id, 'name': game[color ~ '_name'], 'avatar_color': game[color ~ '_avatar_color'], 'avatar_icon': game[color ~ '_avatar_icon']}) }}
+  {% if game.team %}
+    <span class="play-pair">
+      {% for chair in [color, color ~ '_partner'] %}{% if game[chair ~ '_user_id'] %}{{ face(chair) }}{% else %}<span class="avatar play-empty-seat">?</span>{% endif %}{% endfor %}
+    </span>
+  {% elif game[color ~ '_user_id'] or bot %}
+    {{ face(color) }}
   {% else %}
     <span class="avatar play-empty-seat">?</span>
   {% endif %}
   <div class="play-bar-text">
+    {% if game.team %}
+    {% for chair, sign in [(color, '🧠'), (color ~ '_partner', '💪')] %}<strong data-chair="{{ chair }}"><span aria-hidden="true">{{ sign }}</span> {{ game[chair ~ '_name'] or t("Empty chair") }}</strong>{% endfor %}
+    {% else %}
     <strong>{{ game[color ~ '_name'] or game.invited_name or t("Empty chair") }}</strong>
-    <small>{% if id in ratings %}{{ ratings[id] | round | int }}{% elif bot and color == bot_color %}{{ chillies(bot.heat) }}{% endif %} <span class="play-taken" data-taken="{{ color }}"></span>{% if game.variant == 'threecheck' %}<span class="play-checks" data-checks="{{ color }}" role="img"></span>{% endif %}</small>
+    {% endif %}
+    <small>{% if color in ratings %}{{ ratings[color] | round | int }}{% elif bot and color == bot_color %}{{ chillies(bot.heat) }}{% endif %} <span class="play-taken" data-taken="{{ color }}"></span>{% if game.variant == 'threecheck' %}<span class="play-checks" data-checks="{{ color }}" role="img"></span>{% endif %}</small>
   </div>
   {% if bot and color == bot_color %}<span class="play-bubble" data-bubble role="status" hidden></span>{% endif %}
+  {% if game.team %}<span class="play-bubble" data-said="{{ color }}" hidden></span>{% endif %}
   <time class="play-clock" data-clock="{{ color }}" {% if not game.base_seconds or color == bot_color %}hidden{% endif %}></time>
   {% if game.variant == 'crazyhouse' %}<div class="play-pocket" data-pocket="{{ color }}" role="group" aria-label="{{ t('Pieces to drop') }}"></div>{% endif %}
 </div>
@@ -104,7 +116,21 @@
   'hint_duck': t("Try the {piece} from {from} to {to}, then the duck on {duck}"),
   'no_draw': t("A draw? Not on my table."),
 }) %}{% endif %}
-<div class="play-game play-{{ game.variant }}" data-play-game
+{% if game.team %}{% set _ = texts.update({
+  'waiting': t("Waiting until all four chairs are taken"),
+  'call': t("You are the Mente. Call a piece!"),
+  'hands_off': t("Hands off until {name} calls a piece"),
+  'your_piece': t("{piece}! Move one."),
+  'calling': t("{name} is choosing a piece"),
+  'call_shared': t("{name}, call a piece!"),
+  'moving': t("{name} moves: {piece}"),
+  'wins': t("{name} win"),
+  'drawer': t("{name} offer a draw"),
+  'rematch_wanted': t("{name} want revenge"),
+}) %}{% endif %}
+<div class="play-game play-{{ game.variant }}{% if game.team %} is-team{% if game.status == 'waiting' %} is-gathering{% endif %}{% endif %}" data-play-game
+  {% if game.team %}data-role="{{ role or '' }}"
+  data-chairs='{{ {'white': game.white_name, 'white_partner': game.white_partner_name, 'black': game.black_name, 'black_partner': game.black_partner_name} | tojson }}'{% endif %}
   data-url="{{ url_for('play_game', slug=group.slug, game_id=game.id) }}"
   data-games-url="{{ url_for('group_play', slug=group.slug) }}"
   data-board-src="{{ url_for('static', filename='play/board.js') }}"
@@ -116,7 +142,7 @@
   data-bot-src="{{ url_for('static', filename='play/bot.js') }}"
   data-brain-src="{{ url_for('static', filename='play/brain.js') }}"{% endif %}
   data-live="{{ 'yes' if live else '' }}"
-  data-names='{{ {'white': game.white_name, 'black': game.black_name} | tojson }}'
+  data-names='{{ {'white': side_name(game, 'white'), 'black': side_name(game, 'black')} | tojson }}'
   data-increment="{{ game.increment_seconds }}"
   data-texts='{{ texts | tojson }}'
   data-state='{{ state | tojson }}'>
@@ -134,8 +160,36 @@
 
   <aside class="play-side">
     <p class="play-status" data-status role="status"></p>
+    {% if game.team and seat %}<div class="play-call" data-call role="group" aria-label="{{ t('Call a piece') }}" hidden></div>{% endif %}
 
-    {% if game.status == 'waiting' %}
+    {% if game.status == 'waiting' and game.team %}
+    <div class="card play-waiting">
+      <div class="play-chairs">
+        {% for color, label in [('white', t("White")), ('black', t("Black"))] %}
+        <section>
+          <h3>{{ label }}</h3>
+          {% for chair, role_name in [(color, '🧠 ' ~ t("Mente")), (color ~ '_partner', '💪 ' ~ t("Braccio"))] %}
+          {% if game[chair ~ '_user_id'] %}
+          <p class="play-chair{% if game[chair ~ '_user_id'] == g.user.id %} is-mine{% endif %}">{{ face(chair) }}<span><strong>{{ game[chair ~ '_name'] }}</strong><small>{{ role_name }}</small></span></p>
+          {% else %}
+          <button class="play-chair" type="button" data-sit="{{ chair }}"><span class="avatar play-empty-seat">?</span><span><strong>{{ t("Sit here") }}</strong><small>{{ role_name }}</small></span></button>
+          {% endif %}
+          {% endfor %}
+        </section>
+        {% endfor %}
+      </div>
+      <p>{{ t("The game starts when all four chairs are taken.") }}</p>
+      {% if game.created_by == g.user.id %}
+      <img src="{{ qr }}" width="150" height="150" alt="{{ t('QR code for this game') }}">
+      <p>{{ t("The others find this table under Play. Or let them scan this.") }}</p>
+      {% endif %}
+      <div class="button-row">
+        <button class="button button-small button-secondary" type="button" data-copy="{{ link }}">{{ icon('copy') }}{{ t("Copy link") }}</button>
+        {% if game.created_by == g.user.id %}<button class="button button-small button-ghost" type="button" data-do="cancel">{{ t("Never mind") }}</button>
+        {% elif seat %}<button class="button button-small button-ghost" type="button" data-do="stand">{{ t("Stand up again") }}</button>{% endif %}
+      </div>
+    </div>
+    {% elif game.status == 'waiting' %}
     <div class="card play-waiting">
       {% if game.created_by == g.user.id %}
         <img src="{{ qr }}" width="150" height="150" alt="{{ t('QR code for this game') }}">
@@ -197,7 +251,7 @@
       <button class="icon-button" type="button" data-toggle="sound" aria-pressed="true" aria-label="{{ t('Sound') }}" title="{{ t('Sound') }}">♪</button>
     </div>
 
-    {% if game.mode == 'shared' and seat %}
+    {% if game.mode == 'shared' and seat and not game.team %}
     <div class="seg-control play-seats" data-while-playing>
       <label><input type="radio" name="table-mode" value="face" checked><span>{{ t("Face to face") }}</span></label>
       <label><input type="radio" name="table-mode" value="pass"><span>{{ t("Pass the phone") }}</span></label>
@@ -216,12 +270,24 @@
 
     {% if seat and game.status == 'playing' %}
     <div class="button-row play-actions" data-while-playing>
-      {% if bot %}<button class="button button-small button-secondary" type="button" data-hint>{{ icon('spark') }}{{ t("Hint") }}</button>{% endif %}
+      {% if bot %}<button class="button button-small button-secondary" type="button" data-hint disabled>{{ icon('spark') }}{{ t("Hint") }}</button>{% endif %}
       {% if seat == 'both' or bot %}<button class="button button-small button-secondary" type="button" data-do="undo">{{ t("Take back") }}</button>{% endif %}
       <button class="button button-small button-secondary" type="button" data-ask="draw" data-after-start>{{ icon('handshake') }}{% if seat == 'both' %}{{ t("Agree a draw") }}{% else %}{{ t("Offer draw") }}{% endif %}</button>
       <button class="button button-small button-ghost" type="button" data-ask="resign" data-after-start>{{ icon('flag') }}{{ t("Resign") }}</button>
       <button class="button button-small button-ghost" type="button" data-do="cancel" data-before-start>{{ t("Call it off") }}</button>
     </div>
+    {% endif %}
+
+    {% if game.team %}
+    <details class="card play-rules" {% if game.status == 'waiting' or not game.moves %}open{% endif %}>
+      <summary><span aria-hidden="true">🧠</span><strong>{{ t("Braccio Mente") }}</strong><small>{{ t("How it works") }}</small></summary>
+      <ul>
+        <li>{{ t("The Mente names a kind of piece. The Braccio moves one of that kind, wherever they like.") }}</li>
+        <li>{{ t("Only pieces that can move may be named.") }}</li>
+        <li>{{ t("No pointing, no coughing, no meaningful looks.") }}</li>
+        <li>{{ t("You share one clock and one ELO disaster.") }}</li>
+      </ul>
+    </details>
     {% endif %}
 
     {% if board_mode.rules %}
@@ -240,8 +306,9 @@
       <p>{% if bot %}{{ t("You will hear about this at breakfast.") }}{% else %}{{ t("Your opponent will never let you forget it.") }}{% endif %}</p>
       <div class="button-row">
         {% if seat == 'both' %}
-        <button class="button" value="white">{{ t("{name} resigns", name=game.white_name) }}</button>
-        <button class="button" value="black">{{ t("{name} resigns", name=game.black_name) }}</button>
+        {% for color in ['white', 'black'] %}
+        <button class="button" value="{{ color }}">{% if game.team %}{{ t("{name} resign", name=side_name(game, color)) }}{% else %}{{ t("{name} resigns", name=game[color ~ '_name']) }}{% endif %}</button>
+        {% endfor %}
         {% else %}
         <button class="button" value="{{ seat }}">{{ t("Resign") }}</button>
         {% endif %}
@@ -267,7 +334,7 @@
         {% if look == 'carte' and seat %}
         <div class="play-suits">
           {% for color in ['white', 'black'] if seat in (color, 'both') %}
-          <p>{% if seat == 'both' %}{{ game[color ~ '_name'] }}{% else %}{{ t("Your suit") }}{% endif %}</p>
+          <p>{% if seat == 'both' %}{{ side_name(game, color) }}{% else %}{{ t("Your suit") }}{% endif %}</p>
           <div data-suits data-color="{{ color }}">
             {% for suit, suit_name in suits %}<button type="button" data-suit="{{ suit }}" aria-pressed="false"><img src="{{ url_for('static', filename='play/sets/suit-' ~ suit ~ '.webp') }}" width="96" height="96" alt="" loading="lazy">{{ suit_name }}</button>{% endfor %}
           </div>

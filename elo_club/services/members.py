@@ -30,7 +30,7 @@ def user_has_history(db, user_id: int) -> bool:
         ("SELECT 1 FROM tournament_entries WHERE user_id = ? LIMIT 1", (user_id,)),
         ("SELECT 1 FROM tournament_games WHERE white_user_id = ? OR black_user_id = ? LIMIT 1", (user_id, user_id)),
         ("SELECT 1 FROM groups_workspace WHERE created_by = ? LIMIT 1", (user_id,)),
-        ("SELECT 1 FROM live_games WHERE created_by = ? OR invited_user_id = ? OR white_user_id = ? OR black_user_id = ? LIMIT 1", (user_id,) * 4),
+        ("SELECT 1 FROM live_games WHERE created_by = ? OR invited_user_id = ? OR white_user_id = ? OR black_user_id = ? OR white_partner_user_id = ? OR black_partner_user_id = ? LIMIT 1", (user_id,) * 6),
     ]
     return any(db.execute(sql, params).fetchone() is not None for sql, params in checks)
 

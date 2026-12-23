@@ -561,7 +561,7 @@ export class Stage {
     const kinds = {
       hill: ["crown", "#ffffff", 0.9], finish: ["flag", "#fff6e0", 0.6],
       last: ["fill", "#ffc531", 0.42], selected: ["fill", "#ffc531", 0.8], over: ["frame", "#ffffff", 0.95],
-      target: ["dot", "#ffd451", 0.95], capture: ["ring", "#ff4a3d", 0.95], castle: ["ring", "#ffd451", 0.95], check: ["glow", "#ff2a2a", 0.95], focus: ["frame", "#2b1a10", 1],
+      target: ["dot", "#ffd451", 0.95], capture: ["ring", "#ff4a3d", 0.95], castle: ["ring", "#ffd451", 0.95], offered: ["frame", "#ffd451", 0.95], check: ["glow", "#ff2a2a", 0.95], focus: ["frame", "#2b1a10", 1],
     };
     this.markMaterials = {};
     for (const [name, [picture, color, opacity]] of Object.entries(kinds)) {
@@ -577,6 +577,7 @@ export class Stage {
     const wanted = [];
     for (const square of this.zone?.squares ?? []) wanted.push([this.zone.kind, square]);
     for (const square of this.lastMove ?? []) wanted.push(["last", square]);
+    if (!this.selected) for (const square of this.offered ?? []) wanted.push(["offered", square]);
     if (this.checked) wanted.push(["check", this.checked]);
     if (this.selected) wanted.push(["selected", this.selected]);
     const mine = this.actors.get(this.selected)?.color;
@@ -616,6 +617,17 @@ export class Stage {
       if (square && this.actors.has(square) && !this.calm) this.moves.pickUp(this, this.actors.get(square), targets);
     }
     this.markSquares();
+  }
+
+  offer(squares) {
+    if (String(squares) === String(this.offered ?? [])) return;
+    this.offered = squares;
+    this.markSquares();
+  }
+
+  /* The Mente called a piece: those that can answer raise their hand. */
+  call(squares, word) {
+    this.moves.answer(this, squares.map((square) => this.actors.get(square)).filter(Boolean), word);
   }
 
   hover(square) {

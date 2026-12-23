@@ -52,6 +52,7 @@ export class Sounds {
       pick: [[...voice.step[0]].map((value, i) => (i === 1 ? value * 1.5 : i === 2 ? value * 0.5 : value))],
       bonk: [...voice.hit, ["bloop", 260, 0.4]],
       check: [["note", 880, 0.2], ["note", 698, 0.22, 0.13]],
+      call: [["note", 523, 0.18], ["note", 784, 0.22, 0.1]],
       doom: [["note", 392, 0.2], ["note", 370, 0.2, 0.24], ["note", 349, 0.2, 0.48], ["note", 330, 0.25, 0.72]],
       melt: [["bloop", 420, 0.35], ["bloop", 300, 0.35, 0.25], ["bloop", 210, 0.35, 0.5], ["bloop", 140, 0.4, 0.75]],
     }[name] ?? voice[name];

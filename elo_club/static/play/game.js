@@ -10,6 +10,9 @@ const findAll = (selector) => [...root.querySelectorAll(selector)];
 const texts = JSON.parse(root.dataset.texts);
 const names = JSON.parse(root.dataset.names);
 const { seat, url } = root.dataset;
+/* Braccio Mente: "mente" calls a piece, "braccio" moves it, "both" holds the phone for everyone. */
+const { role } = root.dataset;
+const chairs = JSON.parse(root.dataset.chairs ?? "{}");
 const increment = Number(root.dataset.increment) * 1000;
 const say = (key, values = {}) => texts[key].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
 
@@ -27,7 +30,11 @@ const sides = ["white", "black"];
 const other = (side) => (side === "white" ? "black" : "white");
 const sideOf = (color) => (color === "w" ? "white" : "black");
 const turn = () => game.turn;
-const mayMove = () => state.status === "playing" && !sending && viewing === null && (seat === "both" || seat === turn());
+const mayAct = () => state.status === "playing" && !sending && viewing === null && (seat === "both" || seat === turn());
+const mayMove = () => mayAct() && (!state.team || (Boolean(state.called) && role !== "mente"));
+const mayCall = () => mayAct() && state.team && !state.called && role !== "braccio";
+/* The kind of piece a legal move uses. */
+const kindOf = (move) => move.drop ?? piecesOf(game.position).get(move.from).type;
 
 /* --- Preferences and sound ------------------------------------------------ */
 
@@ -65,6 +72,7 @@ const board = new Board(find("[data-board]"), {
   zone: ZONES[variant],
   targets(square) {
     if (!mayMove() || unfinished || !isMine(square)) return null;
+    if (state.team && piecesOf(game.position).get(square).type !== state.called) return null;
     return [...new Set(game.legal().filter((move) => move.from === square).map((move) => move.to))];
   },
   onMove(from, to) {
@@ -143,7 +151,8 @@ function dealSuits() {
 
 /* Flat or 3D, as the settings and the way of sitting want it. */
 function chooseBoard(isFace) {
-  const wanted = settings.deep && canBeReal && !isFace;
+  /* The page starts anew when a team is complete, so the 3D board can wait for that. */
+  const wanted = settings.deep && canBeReal && !isFace && !(state.team && state.status === "waiting");
   if (wanted && !stage) raising ??= raiseStage();
   const real = wanted && Boolean(stage);
   find("[data-stage]").classList.toggle("is-3d", real);
@@ -185,6 +194,7 @@ function commit(uci) {
   const now = clocks();
   if (!game.play(uci)) return;
   unfinished = null;
+  state.called = null;
   state.moves.push(uci);
   if (state.clock) {
     if (state.clock.running) now[mover] += increment;
@@ -225,12 +235,13 @@ function drawPockets(position) {
   for (const side of sides) {
     const pocket = position.pockets[side === "white" ? 0 : 1];
     const usable = mayMove() && turn() === side;
+    const allowed = (kind) => usable && (!state.team || state.called === kind);
     find(`[data-pocket="${side}"]`).replaceChildren(...[..."pnbrq"].map((kind) => {
       const count = [...pocket].filter((one) => one === kind).length;
       const button = document.createElement("button");
       button.type = "button";
       button.className = `piece-${side[0]}`;
-      button.disabled = !count || !usable;
+      button.disabled = !count || !allowed(kind);
       button.classList.toggle("is-empty", !count);
       button.setAttribute("aria-label", `${say("drop", { piece: texts.pieces[kind] })} (${count})`);
       button.append(pieceImage(kind));
@@ -253,6 +264,66 @@ function takeFromPocket(button, kind) {
     button.classList.remove("is-selected");
     return false;
   });
+}
+
+/* --- Braccio Mente ----------------------------------------------------------- */
+
+const capital = (word) => word[0].toUpperCase() + word.slice(1);
+const actor = (part) => chairs[part === "mente" ? turn() : `${turn()}_partner`];
+function call(piece) {
+  if (!mayCall()) return;
+  state.called = piece;
+  render();
+  send("call", { piece, ply: state.moves.length });
+}
+/* The buttons of the Mente, and what everybody hears. */
+let heard = state.called;
+function drawCall() {
+  if (!state.team) return;
+  const panel = find("[data-call]");
+  const callable = mayCall() ? new Set(game.legal().map(kindOf)) : null;
+  if (panel) {
+    const key = callable && `${turn()} ${[...callable]}`;
+    panel.hidden = !callable;
+    if (callable && panel.dataset.key !== key) {
+      panel.dataset.key = key;
+      panel.replaceChildren(...[..."pnbrqk"].map((kind) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `piece-${turn()[0]}`;
+        button.disabled = !callable.has(kind);
+        button.append(pieceImage(kind), Object.assign(document.createElement("span"), { textContent: capital(texts.pieces[kind]) }));
+        button.addEventListener("click", () => call(kind));
+        return button;
+      }));
+    }
+  }
+  const called = state.status === "playing" && viewing === null && !unfinished ? state.called : null;
+  for (const side of sides) {
+    const bubble = find(`[data-said="${side}"]`);
+    bubble.hidden = !called || side !== turn();
+    if (called) bubble.textContent = `${capital(texts.pieces[called])}!`;
+    for (const part of ["", "_partner"]) {
+      const acts = state.status === "playing" && side === turn() && Boolean(part) === Boolean(state.called);
+      find(`[data-chair="${side}${part}"]`).classList.toggle("is-acting", acts);
+    }
+  }
+  const squares = called ? [...new Set(game.legal().filter((move) => move.from && kindOf(move) === called).map((move) => move.from))] : [];
+  board.offer(squares);
+  if (called && called !== heard) {
+    if (board.stage) board.stage.call(squares, `${capital(texts.pieces[called])}!`);
+    else sounds.play("call");
+  }
+  heard = called;
+}
+function teamStatus() {
+  const piece = texts.pieces[state.called];
+  if (role === "both") return state.called ? say("moving", { name: actor("braccio"), piece }) : say("call_shared", { name: actor("mente") });
+  if (seat === turn()) {
+    if (role === "mente") return state.called ? say("moving", { name: actor("braccio"), piece }) : texts.call;
+    return state.called ? say("your_piece", { piece: capital(piece) }) : say("hands_off", { name: actor("mente") });
+  }
+  return state.called ? say("moving", { name: actor("braccio"), piece }) : say("calling", { name: actor("mente") });
 }
 
 /* --- The computer -------------------------------------------------------------
@@ -311,12 +382,12 @@ async function send(action, fields = {}) {
     const answer = await request(`/${action}`, { method: "POST", body: new URLSearchParams(fields) });
     offline = false;
     if (action === "move") sending = null;
-    receive(answer, action === "move");
+    receive(answer, action === "move" || action === "call");
     if (answer.message) setStatus(answer.message);
   } catch (error) {
     if (failed(error)) return;
     /* Moves carry their number, so sending one twice is harmless. */
-    if (action === "move") setTimeout(() => send(action, fields), 1500);
+    if (action === "move" || action === "call") setTimeout(() => send(action, fields), 1500);
   }
 }
 
@@ -332,6 +403,10 @@ function receive(next, force = false) {
   if (state.status === "waiting" && next.status === "playing") {
     /* The other chair is taken. The page brings the name, rating and stakes. */
     location.reload();
+    return;
+  }
+  if (state.status === "waiting" && next.team && next.version !== state.version) {
+    location.reload(); // Somebody sat down or stood up.
     return;
   }
   if (sending && next.moves.length <= sending.ply && next.status === "playing") return;
@@ -388,7 +463,7 @@ function pause() {
   const hosted = root.dataset.live ? 4 : 1;
   if (document.hidden) return 5000 * hosted;
   if (state.status !== "playing") return 2000 * hosted;
-  return (mayMove() && seat !== "" ? 1500 : 500) * hosted;
+  return ((mayMove() || mayCall()) && seat !== "" ? 1500 : 500) * hosted;
 }
 async function poll() {
   if (!sending && (await refresh())) return;
@@ -453,6 +528,7 @@ function statusText() {
   if (state.status === "finished") return "";
   const mover = turn();
   if (unfinished) return texts.duck_now;
+  if (state.team) return seat ? teamStatus() : `${texts.watching}. ${teamStatus()}`;
   if (seat === mover) return game.position.inCheck() ? texts.your_check : texts.you_move;
   const thinking = say("they_move", { name: names[mover] });
   return seat ? thinking : `${texts.watching}. ${thinking}`;
@@ -462,7 +538,7 @@ function flippedNow() {
   /* Both sides race the same way, so everybody sees the board from there. */
   if (variant === "racingkings") return settings.flip;
   let flipped = seat === "black";
-  if (seat === "both" && settings.table === "pass" && state.status === "playing") flipped = turn() === "black";
+  if (seat === "both" && (state.team || settings.table === "pass") && state.status === "playing") flipped = turn() === "black";
   return flipped !== settings.flip;
 }
 
@@ -485,13 +561,13 @@ function render() {
   const shown = half ? unfinished.position : game.positions[ply];
   const position = piecesOf(shown);
 
-  const isFace = seat === "both" && settings.table === "face" && state.status === "playing";
+  const isFace = seat === "both" && !state.team && settings.table === "face" && state.status === "playing";
   chooseBoard(isFace);
   const step_ = half ? ply + 0.5 : ply;
   /* A move that was already on the board and now has its duck does not need to be played again. */
   const forward = shownPly >= 0 && (step_ === shownPly + 0.5 ? half : step_ === shownPly + 1);
   const flipped = flippedNow();
-  board.flip(flipped, shownPly >= 0 && step_ > shownPly && settings.table === "pass" ? 0.9 : 0);
+  board.flip(flipped, shownPly >= 0 && step_ > shownPly && (state.team || settings.table === "pass") ? 0.9 : 0);
   const top = find(`[data-bar="${flipped ? "white" : "black"}"]`);
   const bottom = find(`[data-bar="${flipped ? "black" : "white"}"]`);
   if (top.parentNode !== find("[data-bars-top]")) {
@@ -531,8 +607,9 @@ function render() {
   drawMoves(history, ply);
   drawActions(history.length);
   drawEnd();
+  drawCall();
   if (!offline) setStatus(statusText());
-  document.title = `${seat && seat !== "both" && mayMove() ? "● " : ""}${names.white ?? "?"} – ${names.black ?? "?"}`;
+  document.title = `${seat && seat !== "both" && (mayMove() || mayCall()) ? "● " : ""}${names.white ?? "?"} – ${names.black ?? "?"}`;
   tick();
   stayAwake();
   dealSuits();
@@ -595,7 +672,7 @@ function drawActions(ply) {
   findAll("[data-before-start]").forEach((node) => { node.hidden = ply >= 2; });
   findAll("[data-after-start]").forEach((node) => { node.hidden = ply < 2; });
   const undo = find('[data-do="undo"]');
-  if (undo) undo.disabled = !ply || Boolean(sending) || (bot && !state.moves[bot.seat === "white" ? 1 : 0]);
+  if (undo) undo.disabled = (!ply && !state.called) || Boolean(sending) || (bot && !state.moves[bot.seat === "white" ? 1 : 0]);
   const hint = find("[data-hint]");
   if (hint) hint.disabled = !mayMove();
   const helped = find("[data-helped]");
@@ -629,12 +706,12 @@ function drawEnd() {
   const ratings = find("[data-end-ratings]");
   ratings.replaceChildren();
   if (state.rating) {
-    for (const side of sides) {
+    for (const side of ["white", "white_partner", "black", "black_partner"]) {
       const rating = state.rating[side];
       if (!rating) continue;
       const line = document.createElement("p");
       const name = document.createElement("span");
-      name.textContent = names[side];
+      name.textContent = chairs[side] ?? names[side];
       const total = document.createElement("b");
       total.className = "numeral";
       total.textContent = rating.after;
@@ -721,6 +798,7 @@ root.addEventListener("click", (event) => {
   if (!button) return;
   const { dataset } = button;
   if (dataset.do) send(dataset.do);
+  if (dataset.sit) send("sit", { chair: dataset.sit });
   if (dataset.step) step[dataset.step]();
   if (dataset.ply) look(Number(dataset.ply));
   if (dataset.ask) find(`[data-dialog="${dataset.ask}"]`).showModal();
