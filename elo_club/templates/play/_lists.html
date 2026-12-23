@@ -11,8 +11,8 @@
 
 {% macro versus(game) %}
   <span class="play-row-faces">
-    {% if game.white_user_id %}{{ person(game, 'white') }}{% else %}<span class="avatar play-empty-seat">?</span>{% endif %}
-    {% if game.black_user_id %}{{ person(game, 'black') }}{% else %}<span class="avatar play-empty-seat">?</span>{% endif %}
+    {% if game.white_name %}{{ person(game, 'white') }}{% else %}<span class="avatar play-empty-seat">?</span>{% endif %}
+    {% if game.black_name %}{{ person(game, 'black') }}{% else %}<span class="avatar play-empty-seat">?</span>{% endif %}
   </span>
 {% endmacro %}
 
@@ -47,7 +47,7 @@
         {%- if game.status == 'waiting' %}{% if game.invited_name %}{{ t("Waiting for {name}", name=game.invited_name) }}{% else %}{{ t("Waiting for anyone") }}{% endif %}
         {%- else %}{{ game.white_name }} – {{ game.black_name }}{% endif -%}
       </strong>
-      <small>{{ clock_name(game) }}{% if game.mode == 'shared' %} · {{ t("One phone") }}{% endif %}</small>
+      <small>{{ clock_name(game) }}{% if game.bot %} · {{ t("Practice") }}{% elif game.mode == 'shared' %} · {{ t("One phone") }}{% endif %}</small>
     </span>
     {% if game.status == 'finished' %}
       <span class="chip">{{ {'white': '1-0', 'black': '0-1', 'draw': '½-½'}[game.result] }}</span>

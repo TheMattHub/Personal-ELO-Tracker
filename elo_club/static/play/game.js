@@ -166,7 +166,10 @@ function askPromotion(from, to) {
 }
 
 function play(uci) {
-  if (!mayMove()) return;
+  if (mayMove()) commit(uci);
+}
+function commit(uci) {
+  viewing = null;
   const ply = state.moves.length;
   const mover = turn();
   const now = clocks();
@@ -174,12 +177,42 @@ function play(uci) {
   state.moves.push(uci);
   if (state.clock) {
     if (state.clock.running) now[mover] += increment;
-    state.clock = { ...now, running: ply + 1 >= 2 ? other(mover) : null };
+    state.clock = { ...now, running: ply + 1 >= 2 && other(mover) !== bot?.seat ? other(mover) : null };
     receivedAt = performance.now();
   }
   sending = { move: uci, ply };
   render();
   send("move", sending);
+}
+
+/* --- The computer -------------------------------------------------------------
+
+   It thinks on this phone (bot.js) and its moves go to the server like any others. */
+
+const asGame = () => ({ moves: [...state.moves] });
+let bot = null;
+if (root.dataset.bot && seat) {
+  const { Bot } = await import(root.dataset.botSrc);
+  bot = new Bot({ address: root.dataset.brainSrc, bot: JSON.parse(root.dataset.bot), seat: other(seat), bubble: find("[data-bubble]"), play: commit });
+}
+const tellBot = () => bot?.follow({ game: asGame(), history: played, turn: turn(), playing: state.status === "playing", ready: !sending });
+
+async function showHint(button) {
+  if (!mayMove()) return;
+  button.disabled = true;
+  const ply = state.moves.length;
+  setStatus(texts.thinking);
+  const uci = await bot.advise(asGame()).catch(() => null);
+  button.disabled = false;
+  if (!uci || ply !== state.moves.length || !mayMove()) return;
+  await send("hint");
+  const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
+  setStatus(say("hint", { piece: texts.pieces[chess.get(from).type], from, to }));
+  board.select(from, [to]);
+}
+async function askBotForDraw() {
+  if (await bot.wantsDraw(asGame(), turn()).catch(() => false)) send("draw");
+  else bot.tell(texts.no_draw);
 }
 
 /* --- Talking to the server -------------------------------------------------- */
@@ -415,6 +448,7 @@ function render() {
   tick();
   stayAwake();
   dealSuits();
+  tellBot();
 }
 
 const worth = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -472,7 +506,14 @@ function drawActions(ply) {
   findAll("[data-before-start]").forEach((node) => { node.hidden = ply >= 2; });
   findAll("[data-after-start]").forEach((node) => { node.hidden = ply < 2; });
   const undo = find('[data-do="undo"]');
-  if (undo) undo.disabled = !ply || Boolean(sending);
+  if (undo) undo.disabled = !ply || Boolean(sending) || (bot && !state.moves[bot.seat === "white" ? 1 : 0]);
+  const hint = find("[data-hint]");
+  if (hint) hint.disabled = !mayMove();
+  const helped = find("[data-helped]");
+  if (helped) {
+    helped.hidden = !state.helped;
+    find("[data-unhelped]").hidden = state.helped;
+  }
   const drawButton = find('[data-ask="draw"]');
   if (drawButton) drawButton.disabled = Boolean(state.draw_offer);
   const offer = find("[data-offer]");
@@ -515,6 +556,7 @@ function drawEnd() {
       ratings.append(line);
     }
   } else if (state.pending) ratings.textContent = texts.pending;
+  else if (texts.practice) ratings.textContent = state.result === seat && !state.helped ? texts.crown : texts.practice;
   const rematch = find("[data-rematch] span");
   if (rematch && state.rematch_id) {
     const winner = state.result === "draw" ? null : state.result;
@@ -522,6 +564,7 @@ function drawEnd() {
   }
   if (celebrated) return;
   celebrated = true;
+  if (state.result !== "draw") bot?.say(state.result === bot.seat ? "wins" : "loses");
   if (board.stage && !board.stage.calm) {
     /* First the king falls. The verdict can wait for that. */
     card.hidden = true;
@@ -614,6 +657,7 @@ root.addEventListener("click", (event) => {
     render();
   }
   if ("rematch" in dataset) startRematch();
+  if ("hint" in dataset) showHint(button);
 });
 
 function wantReal() {
@@ -671,7 +715,10 @@ find('[data-dialog="resign"]').addEventListener("close", (event) => {
   event.target.returnValue = "";
 });
 find('[data-dialog="draw"]').addEventListener("close", (event) => {
-  if (event.target.returnValue) send("draw");
+  if (event.target.returnValue) {
+    if (bot) askBotForDraw();
+    else send("draw");
+  }
   event.target.returnValue = "";
 });
 findAll('[name="table-mode"]').forEach((input) => {

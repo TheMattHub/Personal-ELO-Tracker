@@ -86,7 +86,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(parse_square("h8"), 63)
 
 
-class BoardTests(ClubTestCase):
+class BoardTestCase(ClubTestCase):
     def setUp(self):
         super().setUp()
         self.alice, _ = self.register("Alice")
@@ -118,6 +118,8 @@ class BoardTests(ClubTestCase):
         self.assertEqual(self.do(self.ben, path, "accept").json["status"], "playing")
         return path
 
+
+class BoardTests(BoardTestCase):
     def test_checkmate_becomes_a_confirmed_match(self):
         self.ben.post("/groups/club/challenges", data={"action": "create", "challenged_user_id": self.user_id("Alice")})
         path = self.started()

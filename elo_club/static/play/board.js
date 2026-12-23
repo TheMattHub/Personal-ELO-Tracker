@@ -144,9 +144,9 @@ export class Board {
     this.told = key;
   }
 
-  select(square) {
+  /* `targets` narrows down where the piece may go, to show a hint. */
+  select(square, targets = square ? this.targets(square) || [] : []) {
     this.selected = square;
-    const targets = square ? this.targets(square) || [] : [];
     for (const [name, node] of this.squares) {
       node.classList.toggle("is-selected", name === square);
       node.classList.toggle("is-target", targets.includes(name));

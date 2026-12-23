@@ -9,11 +9,11 @@
 .play-start legend { padding: 0; margin-bottom: 0.45rem; font-weight: 650; }
 .play-go { justify-content: center; min-height: 3rem; font-size: 1.05rem; }
 
-.play-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.play-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
 .play-modes legend { grid-column: 1 / -1; }
-.play-mode, .play-pick { position: relative; cursor: pointer; margin: 0; }
+.play-mode, .play-pick, .play-bot { position: relative; cursor: pointer; margin: 0; }
 .play-mode[hidden], .play-pick[hidden] { display: none; }
-.play-mode input, .play-pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.play-mode input, .play-pick input, .play-bot input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .play-mode > span {
   display: grid;
   gap: 0.15rem;
@@ -38,12 +38,24 @@
   color: var(--ink-2);
 }
 .play-pick .avatar { --avatar-size: 1.8rem; margin-left: -0.45rem; font-size: 0.7rem; }
-.play-mode input:checked + span, .play-pick input:checked + span {
+.play-mode input:checked + span, .play-pick input:checked + span, .play-bot input:checked + span {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--ink);
 }
-.play-mode input:focus-visible + span, .play-pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.play-mode input:focus-visible + span, .play-pick input:focus-visible + span, .play-bot input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The computer opponents: a card each, with who has beaten them. */
+.play-bots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.play-bot > span { display: grid; justify-items: center; align-content: start; gap: 0.15rem; height: 100%; padding: 0.8rem 0.6rem; border: 2px solid var(--line-strong); border-radius: var(--radius-md); text-align: center; }
+.play-bot .avatar { --avatar-size: 4rem; }
+.play-bot strong { margin-top: 0.3rem; color: var(--ink); line-height: 1.2; }
+.play-bot small { line-height: 1.35; }
+.play-heat { font-size: 0.8rem; letter-spacing: -0.12em; }
+.play-winners { display: flex; align-items: center; justify-content: center; margin-top: 0.35rem; }
+.play-winners .avatar { --avatar-size: 1.5rem; font-size: 0.6rem; border: 2px solid var(--surface); }
+.play-winners .avatar + .avatar { margin-left: -0.4rem; }
+.play-winners small { margin-left: 0.3rem; }
 
 .play-list { display: grid; gap: 0.2rem; }
 .play-row, .play-invite { display: flex; align-items: center; gap: 0.75rem; }
@@ -119,6 +131,25 @@
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
+.play-bubble {
+  position: relative;
+  max-width: 55%;
+  padding: 0.4rem 0.75rem;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  animation: play-speak 0.25s var(--spring);
+}
+.play-bubble::before { content: ""; position: absolute; top: 50%; left: -5px; width: 12px; height: 12px; margin-top: -6px; background: inherit; rotate: 45deg; }
+.play-bar:has(.play-bubble:not([hidden])) .play-bar-text { flex: 1 1 6rem; }
+@keyframes play-speak { from { opacity: 0; scale: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .play-bubble { animation: none; } }
+/* Its words come and go. The board must not jump. */
+.play-bar:has(.play-bubble) { min-height: 3.6rem; }
+.play-helped { margin: 0; font-size: 0.88rem; }
 .play-clock.is-running { background: var(--ink); color: var(--bg); }
 .play-clock.is-running.is-low { background: var(--danger); color: #fff; }
 
@@ -314,6 +345,8 @@ body:has(.play-game) .tabbar { display: none; }
 @media (max-width: 860px) {
   .play-lobby, .play-game { grid-template-columns: minmax(0, 1fr); }
   .play-lists { order: -1; }
+  .play-modes, .play-bots { grid-template-columns: 1fr 1fr; }
+  .play-mode:last-child { grid-column: 1 / -1; }
   .play-quiet { display: none; }
   .play-game { gap: 0.5rem; }
   .play-table, .play-table:has(.is-3d) { max-width: min(100%, max(18rem, calc(100dvh - 17rem))); }

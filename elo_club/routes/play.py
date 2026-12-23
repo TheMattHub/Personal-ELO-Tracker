@@ -8,6 +8,7 @@ from ..db import get_db
 from ..definitions import TIME_CONTROL_PRESETS
 from ..invites import share_base_url
 from ..routing import Routes
+from ..services.bots import BOTS, bot_for_page, crowns
 from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 from ..services.play import (
@@ -15,6 +16,8 @@ from ..services.play import (
     Outdated,
     PlayError,
     act,
+    bot_color,
+    create_bot_game,
     create_game,
     game_state,
     get_game,
@@ -27,7 +30,7 @@ from ..services.stats import get_group_leaderboard
 
 routes = Routes()
 
-ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch,suit"
+ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch,suit,hint"
 
 
 def game_or_404(group, game_id: int):
@@ -44,14 +47,17 @@ def group_play(slug: str):
     db = get_db()
     if request.method == "POST":
         opponent = request.form.get("opponent", "")
+        chosen = {"color": request.form.get("color", ""), "clock": request.form.get("clock", "")}
         try:
-            game_id = create_game(
-                db, group, g.user["id"],
-                mode=request.form.get("mode", ""),
-                opponent_id=int(opponent) if opponent.isdecimal() else None,
-                color=request.form.get("color", ""),
-                clock=request.form.get("clock", ""),
-            )
+            if request.form.get("mode") == "computer":
+                game_id = create_bot_game(db, group, g.user["id"], bot=request.form.get("bot", ""), **chosen)
+            else:
+                game_id = create_game(
+                    db, group, g.user["id"],
+                    mode=request.form.get("mode", ""),
+                    opponent_id=int(opponent) if opponent.isdecimal() else None,
+                    **chosen,
+                )
         except PlayError as error:
             flash(str(error), "danger")
             return redirect(url_for("group_play", slug=slug))
@@ -60,10 +66,11 @@ def group_play(slug: str):
 
     opponents = [member for member in get_match_eligible_group_members(db, group["id"]) if member["id"] != g.user["id"]]
     chosen_opponent = request.args.get("opponent", "")
-    # Made-up players cannot answer an invitation, so a visitor of the demo starts on one phone.
-    one_phone = is_demo_club(group) and bool(opponents) and all(member["is_placeholder"] for member in opponents)
-    if one_phone and not chosen_opponent:
-        chosen_opponent = str(opponents[0]["id"])
+    # Alone in the club, or in a demo where the others are made up: the computer always has time.
+    nobody_else = all(member["is_placeholder"] for member in opponents) and (is_demo_club(group) or not opponents)
+    mode = request.args.get("mode")
+    if mode not in {"online", "shared", "computer"}:
+        mode = "online" if not nobody_else else "shared" if chosen_opponent else "computer"
     presets = {preset["value"]: preset for preset in TIME_CONTROL_PRESETS}
     return render_template(
         "play/lobby.html",
@@ -72,7 +79,9 @@ def group_play(slug: str):
         opponents=opponents,
         clocks=[presets.get(value) for value in CLOCK_CHOICES],
         chosen_opponent=chosen_opponent,
-        one_phone=one_phone,
+        mode=mode,
+        bots=BOTS,
+        crowns=crowns(db, group["id"]),
     )
 
 
@@ -107,6 +116,8 @@ def play_game(slug: str, game_id: int):
         ratings=ratings,
         stakes=stakes,
         link=link,
+        bot=bot_for_page(game["bot"]) if game["bot"] else None,
+        bot_color=bot_color(game),
         qr=segno.make(link, error="m").svg_data_uri(scale=5, border=2) if game["status"] == "waiting" else None,
         # The hosted app pushes changes; see cloudflare/front/src/live-game.js.
         live=current_app.config["HOSTED"],
@@ -134,7 +145,7 @@ def play_action(slug: str, game_id: int, action: str):
     try:
         rematch_id = act(db, group, game, g.user["id"], action, request.form)
         # Backups and snapshot files can wait until the game has a result.
-        if action in {"move", "suit"} and get_game(db, group["id"], game_id)["status"] == "playing":
+        if action in {"move", "suit", "hint"} and get_game(db, group["id"], game_id)["status"] == "playing":
             db.after_commit = None
         db.commit()
     except Outdated:
