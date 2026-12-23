@@ -26,7 +26,7 @@ from ..services.stats import get_group_leaderboard
 
 routes = Routes()
 
-ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch"
+ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch,suit"
 
 
 def game_or_404(group, game_id: int):
@@ -126,7 +126,7 @@ def play_action(slug: str, game_id: int, action: str):
     try:
         rematch_id = act(db, group, game, g.user["id"], action, request.form)
         # Backups and snapshot files can wait until the game has a result.
-        if action == "move" and get_game(db, group["id"], game_id)["status"] == "playing":
+        if action in {"move", "suit"} and get_game(db, group["id"], game_id)["status"] == "playing":
             db.after_commit = None
         db.commit()
     except Outdated:

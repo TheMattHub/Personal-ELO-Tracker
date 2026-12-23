@@ -264,6 +264,8 @@ CREATE TABLE IF NOT EXISTS live_games (
     end_reason TEXT,
     match_id INTEGER,
     rematch_id INTEGER,
+    white_suit TEXT,
+    black_suit TEXT,
     version INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (group_id) REFERENCES groups_workspace (id),
@@ -374,4 +376,6 @@ ADDED_COLUMNS = [
     ("coffee_ledger", "entry_type", "TEXT NOT NULL DEFAULT 'manual'"),
     ("coffee_ledger", "source_match_id", "INTEGER"),
     ("challenges", "source", "TEXT NOT NULL DEFAULT 'manual'"),
+    ("live_games", "white_suit", "TEXT"),
+    ("live_games", "black_suit", "TEXT"),
 ]

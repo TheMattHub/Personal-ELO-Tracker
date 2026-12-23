@@ -12,18 +12,18 @@ import time
 from datetime import datetime
 
 from ..definitions import TIME_CONTROL_PRESETS
-from ..elo import calculate_elo_change, recalculate_group_ratings
+from ..elo import calculate_elo_change
 from ..presentation import build_time_control_label, tr
-from .achievements import evaluate_group_achievements
 from .chess_rules import IllegalMove, ending, replay
-from .coffee import sync_match_coffee_debts
-from .matches import complete_challenge_for_match, save_match_record
+from .matches import apply_saved_match, complete_challenge_for_match, save_match_record
 from .members import get_match_eligible_group_members
 from .openings import find_opening
 from .stats import get_active_season
 
 COLORS = ("white", "black")
 # Offered in the start form. "none" is a game without clocks.
+# The suits of Italian cards, for the pieces on the 3D board.
+SUITS = ("coppe", "spade", "denari", "bastoni")
 CLOCK_CHOICES = ("60|0", "180|2", "300|0", "600|0", "900|10", "none")
 ABANDONED_MS = 3 * 24 * 60 * 60 * 1000
 INVITATION_IS_FRESH = "lg.created_at > datetime('now', '-1 day')"
@@ -110,6 +110,7 @@ def game_state(db, game) -> dict:
         "result": game["result"],
         "reason": game["end_reason"],
         "rematch_id": game["rematch_id"],
+        "suits": {color: game[f"{color}_suit"] for color in COLORS},
         "rating": None,
         "pending": False,
     }
@@ -250,7 +251,7 @@ def act(db, group, game, user_id: int, action: str, form) -> int | None:
     """Carry out what a player asked for. Returns the id of a rematch, if that is what they wanted."""
     actions = {
         "accept": _accept, "decline": _decline, "cancel": _cancel, "move": _move, "undo": _undo,
-        "resign": _resign, "draw": _draw, "no-draw": _refuse_draw, "flag": _flag, "rematch": _rematch,
+        "resign": _resign, "draw": _draw, "no-draw": _refuse_draw, "flag": _flag, "rematch": _rematch, "suit": _suit,
     }
     return actions[action](db, group, game, user_id, form)
 
@@ -379,6 +380,16 @@ def _end_on_time(db, group, game) -> None:
     _finish(db, group, game, winner if can_win else "draw", "time" if can_win else "time_material", **{f"{loser}_ms": 0})
 
 
+def _suit(db, group, game, user_id, form) -> None:
+    """Pick the suit of one's pieces. A move made at the same moment must not be lost, so no version check."""
+    seat = seat_of(game, user_id)
+    color = form.get("color") if seat == "both" else seat
+    _require(color in COLORS and form.get("suit") in SUITS and game["status"] != "cancelled")
+    db.execute(
+        f"UPDATE live_games SET {color}_suit = ?, version = version + 1 WHERE id = ?", (form["suit"], game["id"])
+    )
+
+
 def _rematch(db, group, game, user_id, form) -> int:
     seat = seat_of(game, user_id)
     _require(seat and game["status"] == "finished", "Only the players can do that.")
@@ -394,6 +405,11 @@ def _rematch(db, group, game, user_id, form) -> int:
     rematch_id = _insert_game(
         db, group["id"], user_id, game["mode"], opponent_id, "black" if was_white else "white",
         game["base_seconds"], game["increment_seconds"],
+    )
+    # Everyone keeps their suit, on the other side of the board.
+    db.execute(
+        "UPDATE live_games SET white_suit = ?, black_suit = ? WHERE id = ?",
+        (game["black_suit"], game["white_suit"], rematch_id),
     )
     _update(db, game, rematch_id=rematch_id)
     return rematch_id
@@ -452,10 +468,7 @@ def _finish(db, group, game, result: str, reason: str, **changes) -> None:
     )
     db.execute("UPDATE live_games SET match_id = ? WHERE id = ?", (match_id, game["id"]))
     complete_challenge_for_match(db, group["id"], match_id, payload)
-    sync_match_coffee_debts(db, group["id"], match_id)
-    db.commit()
-    recalculate_group_ratings(db, group["id"])
-    evaluate_group_achievements(db, group["id"], source_match_id=match_id)
+    apply_saved_match(db, group["id"], match_id)
 
 
 def _signatures(db, game, result: str) -> tuple[int, int | None]:

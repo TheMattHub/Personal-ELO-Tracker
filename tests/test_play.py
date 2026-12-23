@@ -1,6 +1,11 @@
 """The in-app board: rules, live games, clocks and what a result does."""
 
+import gzip
+import html
+import json
+import re
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from test_foundations import ClubTestCase
@@ -223,6 +228,25 @@ class BoardTests(ClubTestCase):
         game = self.query("SELECT * FROM live_games WHERE id = ?", (rematch,))[0]
         self.assertEqual((game["status"], game["white_user_id"]), ("playing", self.user_id("Ben")))
 
+    def test_everyone_picks_their_own_suit(self):
+        path = self.start(self.alice)
+        self.assertEqual(self.do(self.alice, path, "suit", suit="denari", color="black").json["suits"], {"white": "denari", "black": None})
+        self.do(self.ben, path, "accept")
+        self.do(self.alice, path, "move", move="e2e4", ply=0)
+        state = self.do(self.ben, path, "suit", suit="coppe").json
+        self.assertEqual((state["suits"], state["moves"]), ({"white": "denari", "black": "coppe"}, ["e2e4"]))
+        self.assertEqual(self.do(self.cleo, path, "suit", suit="spade", color="white").status_code, 409)
+        self.assertEqual(self.do(self.alice, path, "suit", suit="hearts").status_code, 409)
+        self.do(self.ben, path, "resign")
+        rematch = self.do(self.ben, path, "rematch").json["rematch_id"]
+        state = self.alice.get(f"/groups/club/play/{rematch}/state").json
+        self.assertEqual(state["suits"], {"white": "coppe", "black": "denari"})
+        path = self.start(self.alice, mode="shared")
+        self.assertEqual(self.do(self.alice, path, "suit", suit="spade").status_code, 409)
+        self.do(self.alice, path, "suit", suit="spade", color="white")
+        state = self.do(self.alice, path, "suit", suit="spade", color="black").json
+        self.assertEqual(state["suits"], {"white": "spade", "black": "spade"})
+
     def test_one_phone_follows_the_confirmation_rule(self):
         path = self.start(self.ben, opponent="Alice", mode="shared")
         moves = SCHOLARS_MATE[:-1]
@@ -267,6 +291,33 @@ class BoardTests(ClubTestCase):
             play._update(db, stale, draw_offer="white")
             with self.assertRaises(play.Outdated):
                 play._update(db, stale, status="cancelled")
+
+    def test_every_look_of_the_3d_board_has_its_files(self):
+        static = Path(self.app.static_folder) / "play"
+        page = self.alice.get(self.started()).get_data(as_text=True)
+        offered = re.findall(r'data-look="(\w+)"|data-picture="(\w+)"', page)
+        looks: dict[str, list[str]] = {}
+        for look, flavour in offered:
+            if look:
+                looks[look] = []
+            else:
+                looks[list(looks)[-1]].append(flavour)
+        self.assertEqual([len(flavours) for flavours in looks.values()], [3, 3, 3, 3, 3])
+        source = (static / "looks.js").read_text(encoding="utf-8")
+        known = re.findall(r"^  (\w+): \{\n    (?:set|kind)|^      (\w+): \{\n", source, re.M)
+        self.assertEqual([a or b for a, b in known], [name for look in looks for name in (look, *looks[look])])
+        for look, flavours in looks.items():
+            for name in play.SUITS if look == "carte" else [look]:
+                data = gzip.decompress((static / "sets" / f"{name}.bin").read_bytes())
+                header = json.loads(data[4 : 4 + int.from_bytes(data[:4], "little")])
+                self.assertEqual(set(header), set("pnbrqk"))
+            for flavour in flavours:
+                self.assertTrue((static / "sets" / f"{look}-{flavour}.webp").exists())
+        for suit in play.SUITS:
+            self.assertTrue((static / "sets" / f"suit-{suit}.webp").exists())
+        for address in json.loads(html.unescape(re.search(r"data-parts='([^']+)'", page)[1])).values():
+            for file in address.values() if isinstance(address, dict) else [address]:
+                self.assertEqual(self.alice.get(file).status_code, 200)
 
     def test_games_survive_an_export(self):
         path = self.started()

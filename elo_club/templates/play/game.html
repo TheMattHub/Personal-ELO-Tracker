@@ -4,6 +4,27 @@
 {% block title %}{{ game.white_name or '?' }} – {{ game.black_name or '?' }}{% endblock %}
 {% block celebration %}{% endblock %}
 
+{# The looks of the 3D board. Their colours and pieces are in static/play/looks.js. #}
+{% set looks = [
+  ('club', t("Classic"), [('walnut', t("Walnut")), ('marble', t("Marble")), ('trophy', t("Trophy"))]),
+  ('lunch', t("Lunch"), [('trattoria', t("Trattoria")), ('breakfast', t("Breakfast")), ('midnight', t("Midnight snack"))]),
+  ('pals', t("Jelly pals"), [('berries', t("Berries")), ('garden', t("Garden")), ('ghosts', t("Ghosts and pumpkins"))]),
+  ('arcade', t("Arcade"), [('neon', t("Neon")), ('pocket', t("Pocket console")), ('lava', t("Lava and ice"))]),
+  ('carte', t("Italian cards"), [('osteria', t("Osteria")), ('piazza', t("Piazza")), ('notte', t("Late night"))]),
+] %}
+{% set suits = [('coppe', t("Cups")), ('spade', t("Swords")), ('denari', t("Coins")), ('bastoni', t("Batons"))] %}
+{% set swatches = {
+  'walnut': ['#e8bd7c', '#5a3220'], 'marble': ['#f4f1ec', '#23252b'], 'trophy': ['#f0b94c', '#59677a'],
+  'trattoria': ['#fff4df', '#c8372d'], 'breakfast': ['#ffe27a', '#5b6fd0'], 'midnight': ['#8ef0d2', '#ff5f9e'],
+  'berries': ['#ffb3c8', '#5a6cf0'], 'garden': ['#d8f47a', '#8a4fd0'], 'ghosts': ['#e6fff6', '#ff8a2a'],
+  'neon': ['#35e0ff', '#ff3fa8'], 'pocket': ['#d3e08a', '#35502c'], 'lava': ['#a8e8ff', '#ff6a1f'],
+  'osteria': ['#f8ebcb', '#b5342f'], 'piazza': ['#fdf4dc', '#2f78b8'], 'notte': ['#d9ccb0', '#2c2440'],
+} %}
+{% set play_file = namespace(sets={}, modules={}) %}
+{% for set in ['club', 'lunch', 'pals', 'arcade', 'coppe', 'spade', 'denari', 'bastoni'] %}{% set _ = play_file.sets.update({set: url_for('static', filename='play/sets/' ~ set ~ '.bin')}) %}{% endfor %}
+{% for name, file in {'three': 'three-0.188.0', 'models': 'models', 'looks': 'looks', 'moves': 'moves', 'bits': 'bits', 'stage': 'stage'}.items() %}{% set _ = play_file.modules.update({name: url_for('static', filename='play/' ~ file ~ '.js')}) %}{% endfor %}
+{% set parts = dict(play_file.modules, sets=play_file.sets) %}
+
 {% macro player_bar(color) %}
 {% set id = game[color ~ '_user_id'] %}
 <div class="play-bar" data-bar="{{ color }}">
@@ -61,6 +82,8 @@
   data-url="{{ url_for('play_game', slug=group.slug, game_id=game.id) }}"
   data-games-url="{{ url_for('group_play', slug=group.slug) }}"
   data-board-src="{{ url_for('static', filename='play/board.js') }}"
+  data-sounds-src="{{ url_for('static', filename='play/sounds.js') }}"
+  data-parts='{{ parts | tojson }}'
   data-seat="{{ seat or '' }}"
   data-live="{{ 'yes' if live else '' }}"
   data-names='{{ {'white': game.white_name, 'black': game.black_name} | tojson }}'
@@ -71,7 +94,8 @@
   <div class="play-table">
     <a class="play-back" href="{{ url_for('group_play', slug=group.slug) }}">{{ icon('chevron-right') }}{{ group.name }}</a>
     <div data-bars-top>{{ player_bar('black') }}</div>
-    <div class="play-stage">
+    <div class="play-stage" data-stage>
+      <div class="play-real" data-real aria-hidden="true"></div>
       <div class="play-board" data-board aria-label="{{ t('Chessboard') }}"></div>
       <div class="play-promotion" data-promotion hidden role="group" aria-label="{{ t('Promote to') }}"></div>
     </div>
@@ -136,6 +160,7 @@
       <span class="play-tools-gap"></span>
       <button class="icon-button" type="button" data-toggle="flip" aria-pressed="false" aria-label="{{ t('Turn the board') }}" title="{{ t('Turn the board') }}">⇅</button>
       <button class="icon-button" type="button" data-toggle="deep" aria-pressed="false" aria-label="{{ t('3D board') }}" title="{{ t('3D board') }}">3D</button>
+      <button class="icon-button" type="button" data-looks aria-label="{{ t('Change the look') }}" title="{{ t('Change the look') }}">{{ icon('palette') }}</button>
       <button class="icon-button" type="button" data-toggle="sound" aria-pressed="true" aria-label="{{ t('Sound') }}" title="{{ t('Sound') }}">♪</button>
     </div>
 
@@ -172,6 +197,35 @@
         <button class="button button-ghost" value="" autofocus>{{ t("Fight on") }}</button>
       </div>
     </form>
+  </dialog>
+  <dialog class="card play-looks" data-dialog="looks" aria-label="{{ t('Change the look') }}">
+    <div class="play-looks-head">
+      <h2>{{ t("What's on the table?") }}</h2>
+      <form method="dialog"><button class="button button-small">{{ t("Done") }}</button></form>
+    </div>
+    <div class="play-look-list">
+      {% for look, name, flavours in looks %}
+      <div class="play-look" data-look="{{ look }}">
+        <button type="button" data-flavour="{{ flavours[0][0] }}">
+          {% for flavour, flavour_name in flavours %}<img data-picture="{{ flavour }}" src="{{ url_for('static', filename='play/sets/' ~ look ~ '-' ~ flavour ~ '.webp') }}" width="320" height="240" alt="" loading="lazy" {% if not loop.first %}hidden{% endif %}>{% endfor %}
+          <span>{{ name }}</span>
+        </button>
+        <div class="play-flavours">
+          {% for flavour, flavour_name in flavours %}<button type="button" data-flavour="{{ flavour }}" aria-pressed="false" aria-label="{{ name }}: {{ flavour_name }}" title="{{ flavour_name }}"><i style="--one:{{ swatches[flavour][0] }};--two:{{ swatches[flavour][1] }}"></i></button>{% endfor %}
+        </div>
+        {% if look == 'carte' and seat %}
+        <div class="play-suits">
+          {% for color in ['white', 'black'] if seat in (color, 'both') %}
+          <p>{% if seat == 'both' %}{{ game[color ~ '_name'] }}{% else %}{{ t("Your suit") }}{% endif %}</p>
+          <div data-suits data-color="{{ color }}">
+            {% for suit, suit_name in suits %}<button type="button" data-suit="{{ suit }}" aria-pressed="false"><img src="{{ url_for('static', filename='play/sets/suit-' ~ suit ~ '.webp') }}" width="96" height="96" alt="" loading="lazy">{{ suit_name }}</button>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
   </dialog>
   <dialog class="card play-dialog" data-dialog="draw">
     <form method="dialog">

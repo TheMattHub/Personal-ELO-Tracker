@@ -127,7 +127,7 @@ body:has(.play-game) { --tabbar-h: 0px; padding-bottom: 0; }
 body:has(.play-game) .tabbar { display: none; }
 
 /* --- Board --------------------------------------------------------------------------- */
-.play-stage { position: relative; perspective: 75rem; }
+.play-stage { position: relative; }
 .play-board {
   position: relative;
   display: grid;
@@ -138,10 +138,8 @@ body:has(.play-game) .tabbar { display: none; }
   margin: 5px;
   user-select: none;
   -webkit-user-select: none;
-  transform-style: preserve-3d;
-  transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
 }
-.is-interactive .play-board { touch-action: none; }
+.is-interactive .play-board, .is-interactive .play-board.is-real { touch-action: none; }
 .sq { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; cursor: default; font: inherit; }
 .is-interactive .sq { cursor: pointer; }
 .sq-light { background: var(--sq-light); color: #55704f; }
@@ -162,7 +160,7 @@ body:has(.play-game) .tabbar { display: none; }
 .sq.is-check { background-image: radial-gradient(circle, rgba(214, 40, 40, 0.95) 15%, rgba(214, 40, 40, 0.35) 72%); }
 .sq:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; z-index: 1; border-radius: 0; }
 
-.play-pieces { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; }
+.play-pieces { position: absolute; inset: 0; pointer-events: none; }
 .piece {
   position: absolute;
   width: 12.5%;
@@ -170,7 +168,6 @@ body:has(.play-game) .tabbar { display: none; }
   display: grid;
   place-items: center;
   transition: left 0.18s ease-out, top 0.18s ease-out;
-  transform-style: preserve-3d;
 }
 .piece > span { width: 88%; height: 88%; display: block; transition: rotate 0.35s; transform-origin: 50% 90%; }
 .piece svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -193,43 +190,30 @@ body:has(.play-game) .tabbar { display: none; }
 .piece-shine { fill: none; stroke: var(--piece-shine); stroke-width: 3; }
 .piece-dot { fill: var(--piece-detail); stroke: none; }
 
-/* 3D: the board lies down, the pieces stand up. */
-.play-board.is-deep { transform: translateY(-2%) rotateX(42deg) scale(0.95); box-shadow: 0 0 0 5px var(--board-edge); }
-.play-stage:has(.is-deep) { margin-block: -8% -6%; }
-.play-board.is-deep::after {
+/* 3D: the scene (stage.js) fills the space, and the squares lie over it, unseen. */
+.play-real { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-md); opacity: 0; transition: opacity 0.4s; }
+.play-real canvas { display: block; width: 100%; height: 100%; }
+.play-stage.is-3d { width: var(--real-w); height: var(--real-h); margin-left: calc((100% - var(--real-w)) / 2); --real-w: 100%; --real-h: min(94vw, 100dvh - 15.5rem); }
+.play-table:has(.is-3d) { max-width: min(100%, max(18rem, calc((100dvh - 15.5rem) * 1.16))); }
+.is-3d .play-real { opacity: 1; }
+.is-3d .play-board { position: absolute; inset: 0; margin: 0; aspect-ratio: auto; grid-template-rows: repeat(8, 1fr); box-shadow: none; }
+.is-3d .sq { opacity: 0; aspect-ratio: auto; }
+.is-3d .play-pieces { display: none; }
+.play-board.is-real { touch-action: pan-y; }
+.play-stage.is-dressing::after {
   content: "";
   position: absolute;
-  left: -5px;
-  right: -5px;
-  top: calc(100% + 5px);
-  height: 1.5rem;
-  background: linear-gradient(var(--board-edge), #1c110c);
-  border-radius: 0 0 6px 6px;
-  transform-origin: top;
-  transform: rotateX(-90deg);
-}
-.is-deep .piece::before {
-  content: "";
-  position: absolute;
-  left: 16%;
-  right: 8%;
-  top: 48%;
-  height: 40%;
+  inset: 50% auto auto 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -1.25rem;
+  border: 5px solid var(--surface);
+  border-top-color: var(--mark);
   border-radius: 50%;
-  background: rgba(20, 10, 4, 0.38);
-  filter: blur(3px);
+  animation: play-spin 0.8s linear infinite;
+  pointer-events: none;
 }
-/* Browsers draw tilted parts once, at their layout size, and stretch the picture. Pieces are
-   laid out three times too large and shrunk again, which keeps their edges sharp. */
-.is-deep .piece > span {
-  position: absolute;
-  left: -82%;
-  top: -82%;
-  width: 264%;
-  height: 264%;
-  translate: 0 -31.4%;
-  transform: rotateX(-42deg) scale(0.3733);
-}
+@keyframes play-spin { to { rotate: 1turn; } }
 
 /* One phone between two people: Black's half faces Black. */
 .is-face [data-bars-top] .play-bar, .is-face .piece-b > span { rotate: 180deg; }
@@ -290,6 +274,37 @@ body:has(.play-game) .tabbar { display: none; }
 .play-dialog::backdrop { background: rgba(20, 10, 4, 0.55); }
 .play-dialog .button-row { margin-top: 1rem; }
 
+/* Choosing a look: a sheet at the bottom, so the board stays in sight. */
+.play-looks { margin: auto auto 0; width: min(44rem, 100vw); max-width: none; max-height: 62dvh; overflow-y: auto; padding: 1rem; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.play-looks::backdrop { background: none; }
+.play-looks-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.7rem; }
+.play-looks-head h2 { margin: 0; }
+.play-look-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
+.play-look { padding: 0; border: 3px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-2); overflow: hidden; }
+.play-look.is-current { border-color: var(--accent); }
+.play-look > button { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.play-look > button span { display: block; padding: 0.35rem 0.5rem 0.1rem; }
+.play-look img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.play-flavours { display: flex; justify-content: center; gap: 0.1rem; padding: 0 0.3rem 0.35rem; }
+.play-flavours button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.play-flavours i { width: 1.65rem; height: 1.65rem; border-radius: 50%; border: 2px solid var(--line-strong); background: linear-gradient(135deg, var(--one) 50%, var(--two) 50%); }
+.play-flavours [aria-pressed="true"] i { border-color: var(--surface); box-shadow: 0 0 0 3px var(--accent); }
+/* The cards come last and take a row of their own: they also ask for a suit. */
+.play-look[data-look="carte"] { grid-column: 1 / -1; display: grid; grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; }
+.play-look[data-look="carte"] .play-suits { grid-area: 1 / 2 / 3 / 3; padding: 0.6rem; }
+.play-suits p { margin: 0 0 0.3rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.play-suits [data-suits] + p { margin-top: 0.6rem; }
+.play-suits [data-suits] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.play-suits button { display: grid; justify-items: center; gap: 0.15rem; padding: 0.35rem 0.1rem; border: 3px solid transparent; border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.play-suits button[aria-pressed="true"] { border-color: var(--accent); }
+.play-suits img { width: 100%; max-width: 4.5rem; aspect-ratio: 1; border-radius: 50%; }
+@media (max-width: 600px) {
+  .play-look-list { grid-template-columns: 1fr 1fr; }
+  .play-look[data-look="carte"] { grid-template-columns: minmax(0, 1fr); }
+  .play-look[data-look="carte"] .play-suits { grid-area: auto; }
+  .play-look[data-look="carte"] [data-picture] { aspect-ratio: 2 / 1; }
+}
+
 .play-confetti { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: none; }
 .play-confetti i { position: absolute; top: -3rem; font-style: normal; color: var(--accent); animation: play-fall 3.2s ease-in forwards; }
 .play-confetti i:nth-child(3n) { color: #f0b323; }
@@ -301,8 +316,10 @@ body:has(.play-game) .tabbar { display: none; }
   .play-lists { order: -1; }
   .play-quiet { display: none; }
   .play-game { gap: 0.5rem; }
-  .play-table { max-width: min(100%, max(18rem, calc(100dvh - 17rem))); }
+  .play-table, .play-table:has(.is-3d) { max-width: min(100%, max(18rem, calc(100dvh - 17rem))); }
   .play-stage { margin: 0 -0.5rem; }
+  .play-stage.is-3d { --real-w: 100vw; --real-h: min(94vw, 100dvh - 17rem); }
+  .play-stage.is-3d .play-real { border-radius: 0; }
   .page:has(.play-game) { padding-top: 0.4rem; }
   .play-moves { max-height: 8rem; }
   /* The moves in one flowing line, like a scoresheet in the paper. */

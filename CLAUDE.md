@@ -28,6 +28,12 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
 - `elo_club/services/play.py`, `chess_rules.py`, `static/play/`: the in-app board. The
   server checks every move and clock; the browser uses chess.js only to show legal moves.
   Hosted, `cloudflare/front/src/live-game.js` pushes changes. Elsewhere the page polls.
+- The 3D board, all in `static/play/`: `stage.js` (scene, camera, touch), `moves.js` (animations
+  per piece and per set), `looks.js` (colours of each look), `bits.js` (particles), `sounds.js`.
+  They get each other and their URLs from `game.js`: a plain `import` between them would miss the
+  version in the URL and go stale. `board.js` stays underneath for keyboards and screen readers.
+- `assets/pieces/`: Blender scripts that make the pieces in `static/play/sets/`, and the README
+  for adding a look. Never edit the `.bin` files or `three-*.js` by hand.
 - `elo_club/locales/{it,fr,es}.py`: translations, keyed by the English text.
 - `elo_club/definitions.py`: achievements, as families with levels. After a change there, run
   `scripts/draw_icons.py`, which draws every medal and avatar. Never edit those SVGs by hand.
