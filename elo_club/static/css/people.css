@@ -202,7 +202,7 @@ a.person-name:hover { color: var(--accent); }
 .rival small, .rival-note { font-size: 0.84rem; color: var(--muted); }
 .color-split { display: grid; gap: 0.6rem; }
 .color-split-row { display: grid; grid-template-columns: 3.6rem 1fr auto; align-items: center; gap: 0.8rem; font-size: 0.92rem; }
-.color-split-bar { height: 1.1rem; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.color-split-bar { height: 1.1rem; border: 1.5px solid var(--line-strong); border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .color-split-bar i { display: block; height: 100%; border-radius: 99px; }
 .color-split-white i { background: #fffdf7; }
 .color-split-black i { background: var(--black-side); }
