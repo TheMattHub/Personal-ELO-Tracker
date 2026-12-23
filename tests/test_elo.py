@@ -1,6 +1,7 @@
 import io
 import json
 import re
+import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +16,7 @@ from werkzeug.security import generate_password_hash
 
 class EloAppTests(unittest.TestCase):
     def setUp(self):
-        self.temp_dir = Path.cwd() / "instance" / "test-data"
+        self.temp_dir = Path(tempfile.mkdtemp(prefix="elo-test-"))
         self.temp_dir.mkdir(parents=True, exist_ok=True)
         database_path = self.temp_dir / "test.sqlite3"
         snapshot_dir = self.temp_dir / "snapshots"
