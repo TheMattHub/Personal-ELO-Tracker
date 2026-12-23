@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
     -- Unused since memberships.is_retired. Kept so old exports can still be imported.
     is_former_employee INTEGER NOT NULL DEFAULT 0,
     is_site_admin INTEGER NOT NULL DEFAULT 0,
+    -- Visitors and made-up players of the public demo. See services/demo.py.
+    is_guest INTEGER NOT NULL DEFAULT 0,
     placeholder_created_by INTEGER,
     selected_title TEXT,
     bio TEXT,
@@ -34,6 +36,8 @@ CREATE TABLE IF NOT EXISTS groups_workspace (
     starting_rating INTEGER NOT NULL DEFAULT 1200,
     default_k_factor INTEGER NOT NULL DEFAULT 24,
     created_by INTEGER NOT NULL,
+    -- The day a demo club is deleted. NULL for real clubs, which never are.
+    demo_expires_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (created_by) REFERENCES users (id)
 );
@@ -316,7 +320,35 @@ CREATE INDEX IF NOT EXISTS idx_tournament_games_tournament ON tournament_games (
 CREATE INDEX IF NOT EXISTS idx_live_games_group ON live_games (group_id, status);
 CREATE INDEX IF NOT EXISTS idx_live_games_status ON live_games (status);
 CREATE INDEX IF NOT EXISTS idx_failed_attempts ON failed_attempts (bucket, created_at);
+CREATE INDEX IF NOT EXISTS idx_user_achievements_group ON user_achievements (group_id);
+CREATE INDEX IF NOT EXISTS idx_seasons_group ON seasons (group_id);
+CREATE INDEX IF NOT EXISTS idx_tournaments_group ON tournaments (group_id);
+CREATE INDEX IF NOT EXISTS idx_teams_group ON teams (group_id);
 """
+
+# The demo deletes clubs and people every day. For each deleted row SQLite looks for others that
+# still point to it, and without an index it would read whole tables to do so.
+DEMO_INDEX_SQL = "".join(
+    f"CREATE INDEX IF NOT EXISTS demo_{table}_{column} ON {table} ({column}) WHERE {column} IS NOT NULL;\n"
+    for table, columns in {
+        "users": ["placeholder_created_by"],
+        "groups_workspace": ["created_by", "demo_expires_at"],
+        "memberships": ["team_id"],
+        "matches": ["season_id", "white_user_id", "white_partner_user_id", "black_user_id", "black_partner_user_id",
+                    "confirmed_by", "reported_by"],
+        "rating_history": ["season_id", "user_id"],
+        "tournaments": ["created_by", "winner_user_id"],
+        "tournament_entries": ["user_id"],
+        "tournament_games": ["white_user_id", "black_user_id"],
+        "challenges": ["challenger_user_id", "challenged_user_id", "match_id"],
+        "coffee_ledger": ["debtor_user_id", "creditor_user_id", "source_match_id", "created_by"],
+        "signup_notifications": ["new_user_id"],
+        "signup_notification_reads": ["user_id"],
+        "user_achievements": ["source_match_id", "source_season_id"],
+        "live_games": ["created_by", "invited_user_id", "white_user_id", "black_user_id", "match_id", "rematch_id"],
+    }.items()
+    for column in columns
+)
 
 # Tables included in exports, in an order that satisfies foreign keys.
 TRACKED_TABLES = [
@@ -345,6 +377,8 @@ ADDED_COLUMNS = [
     ("users", "is_placeholder", "INTEGER NOT NULL DEFAULT 0"),
     ("users", "is_former_employee", "INTEGER NOT NULL DEFAULT 0"),
     ("users", "is_site_admin", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "is_guest", "INTEGER NOT NULL DEFAULT 0"),
+    ("groups_workspace", "demo_expires_at", "TEXT"),
     ("users", "placeholder_created_by", "INTEGER"),
     ("users", "selected_title", "TEXT"),
     ("users", "avatar_upload_data", "TEXT"),

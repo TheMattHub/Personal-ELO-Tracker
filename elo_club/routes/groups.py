@@ -5,7 +5,7 @@ import secrets
 import unicodedata
 from datetime import datetime
 
-from flask import flash, g, redirect, render_template, request, session, url_for
+from flask import current_app, flash, g, redirect, render_template, request, session, url_for
 
 from ..access import (
     group_admin_required,
@@ -23,6 +23,7 @@ from ..invites import (
 )
 from ..presentation import tr
 from ..routing import Routes
+from ..services.demo import MAX_CLUBS_PER_GUEST, new_expiry_date
 from ..services.members import get_signup_notifications, get_user_groups
 from ..services.stats import (
     get_activity_nudges,
@@ -36,6 +37,7 @@ from ..services.stats import (
     get_standing,
     get_weekly_missions,
 )
+from .auth import is_first_account
 
 routes = Routes()
 
@@ -67,7 +69,8 @@ def free_group_slug(db, name: str) -> str:
 @routes.route("/")
 def index():
     if g.user is None:
-        return render_template("home.html")
+        needs_setup = current_app.config["DEMO"] and is_first_account(get_db())
+        return render_template("home.html", needs_setup=needs_setup)
     db = get_db()
     groups = get_user_groups(db, g.user["id"])
     signup_notifications = get_signup_notifications(db, g.user["id"]) if g.user["is_site_admin"] else []
@@ -94,6 +97,7 @@ def create_group():
         invite_code = new_invite_code()
         db = get_db()
         error = None
+        demo_expires_at = new_expiry_date(db, g.user["id"]) if g.user["is_guest"] else None
 
         if not name:
             error = "Group name is required."
@@ -103,13 +107,16 @@ def create_group():
             error = "Slug is already in use."
         elif rating_settings_error(starting_rating, default_k_factor):
             error = rating_settings_error(starting_rating, default_k_factor)
+        elif g.user["is_guest"] and len(get_user_groups(db, g.user["id"])) >= MAX_CLUBS_PER_GUEST:
+            error = "Three clubs are plenty for a demo."
 
         if error is None:
             group_id = db.insert_and_get_id(
                 """
                 INSERT INTO groups_workspace
-                (name, slug, description, company_domain, invite_code, starting_rating, default_k_factor, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (name, slug, description, company_domain, invite_code, starting_rating, default_k_factor, created_by,
+                 demo_expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     name,
@@ -120,6 +127,7 @@ def create_group():
                     starting_rating,
                     default_k_factor,
                     g.user["id"],
+                    demo_expires_at,
                 ),
             )
             db.execute(

@@ -34,6 +34,9 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
   version in the URL and go stale. `board.js` stays underneath for keyboards and screen readers.
 - `assets/pieces/`: Blender scripts that make the pieces in `static/play/sets/`, and the README
   for adding a look. Never edit the `.bin` files or `three-*.js` by hand.
+- `elo_club/services/demo.py`: the public demo (`DEMO=1`, on for elo.matteobrunetti.eu). It may
+  only delete clubs with a `demo_expires_at` and people with `is_guest`. A new table with a
+  `group_id` must be added to `_delete_clubs`, and new foreign keys to `DEMO_INDEX_SQL`.
 - `elo_club/locales/{it,fr,es}.py`: translations, keyed by the English text.
 - `elo_club/definitions.py`: achievements, as families with levels. After a change there, run
   `scripts/draw_icons.py`, which draws every medal and avatar. Never edit those SVGs by hand.

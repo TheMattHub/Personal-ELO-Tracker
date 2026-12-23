@@ -148,6 +148,7 @@ def system_data():
         """
         SELECT u.id, u.name, u.email, u.created_at
         FROM users u
+        WHERE u.is_guest = 0
         ORDER BY u.created_at DESC, u.id DESC
         LIMIT 20
         """
@@ -157,6 +158,7 @@ def system_data():
         SELECT g.id, g.name, g.slug, g.created_at, owner.name AS owner_name
         FROM groups_workspace g
         LEFT JOIN users owner ON owner.id = g.created_by
+        WHERE g.demo_expires_at IS NULL
         ORDER BY lower(g.name)
         """
     ).fetchall()
@@ -171,7 +173,7 @@ def system_data():
         SELECT u.id, u.name, u.email, u.created_at
         FROM users u
         LEFT JOIN memberships m ON m.user_id = u.id AND m.is_active = 1
-        WHERE m.id IS NULL
+        WHERE m.id IS NULL AND u.is_guest = 0
         ORDER BY u.created_at DESC, lower(u.name)
         """
     ).fetchall()

@@ -128,6 +128,7 @@ class Club(DurableObject):
                 "PUBLIC_URL": public_url,
                 "SETUP_CODE": getattr(self.env, "SETUP_CODE", None) or "",
                 "OPEN_REGISTRATION": False,
+                "DEMO": getattr(self.env, "DEMO", None) == "1",
             }
         )
 

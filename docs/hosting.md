@@ -21,7 +21,9 @@ one Durable Object. While people play on the board, a small second object per ga
 
 You need a domain whose DNS is on Cloudflare.
 
-1. For your own copy of this project, change the address in two places:
+1. For your own copy of this project, first remove `"DEMO": "1"` from
+   [cloudflare/app/wrangler.jsonc](../cloudflare/app/wrangler.jsonc), unless you want a
+   [public demo](#public-demo). Then change the address in two places:
    `PUBLIC_URL` in [cloudflare/app/wrangler.jsonc](../cloudflare/app/wrangler.jsonc) and
    `routes` in [cloudflare/front/wrangler.jsonc](../cloudflare/front/wrangler.jsonc).
    The address must not have a DNS record yet: Cloudflare creates it.
@@ -51,6 +53,29 @@ variables and run `scripts/deploy_cloudflare.sh`.
   requests or 100,000 written rows. A club of friends stays far below both.
   [Current limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 - **Setup code:** it does nothing once the first account exists.
+
+## Public demo
+
+The app in this repository's Cloudflare settings is a demo that anyone can try. The setting is
+`DEMO=1`, on every kind of hosting. **Never turn it on for a real club.**
+
+- **Try the demo** gives each visitor a sample club of their own, without a sign-up or an email
+  address. Only they and the people they invite can see it.
+- A demo club is deleted on its 30th day, with its people and games. The visitor can also end it
+  at once from their menu. On Cloudflare the clean-up runs just after midnight UTC. Elsewhere it
+  runs whenever someone starts a demo, or when you send a POST to `/demo/tidy`.
+- Visitors cannot upload photos, send email, or enter anyone's real address. They can start 5
+  clubs a day per network and 40 a day in total, and one network can only write so much. The
+  numbers are at the top of [services/demo.py](../elo_club/services/demo.py).
+- Accounts and clubs made outside the demo are never deleted. There are no daily backups, because
+  they would keep what the demo promised to delete, so keep nothing important there.
+- The limits do not count page views. If someone hammers the site, the free plan stops answering
+  until midnight UTC, at no cost. A
+  [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) for the domain
+  helps against that.
+- Cloudflare itself can
+  [restore a database](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)
+  to any point in the last 30 days. Only the owner of the Cloudflare account can do so.
 
 ## Docker
 

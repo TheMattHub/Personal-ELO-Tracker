@@ -8,6 +8,8 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   "routes": [{ "pattern": "elo.matteobrunetti.eu", "custom_domain": true }],
+  // Just after midnight (UTC), the public demo deletes the clubs whose time is up.
+  "triggers": { "crons": ["5 0 * * *"] },
   // "wrangler dev" then sees requests the way the live site does.
   "dev": { "upstream_protocol": "https" },
   "assets": { "directory": "public" },

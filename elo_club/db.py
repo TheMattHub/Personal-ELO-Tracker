@@ -11,7 +11,7 @@ from pathlib import Path
 from flask import current_app, g
 
 from .definitions import AVATAR_COLORS, RENAMED_TITLES
-from .schema import ADDED_COLUMNS, INDEX_SQL, SCHEMA_SQL, TRACKED_TABLES
+from .schema import ADDED_COLUMNS, DEMO_INDEX_SQL, INDEX_SQL, SCHEMA_SQL, TRACKED_TABLES
 from .storage import DBConnection
 
 SNAPSHOT_VERSION = 1
@@ -51,6 +51,8 @@ def init_db() -> None:
         if column not in columns[table_name]:
             db.execute(f"ALTER TABLE {table_name} ADD COLUMN {column} {definition}")
     db.executescript(INDEX_SQL)
+    if current_app.config["DEMO"]:
+        db.executescript(DEMO_INDEX_SQL)
     ensure_site_admin(db)
     upgrade_old_data(db)
     db.commit()
@@ -66,7 +68,7 @@ def ensure_site_admin(db: DBConnection) -> None:
         SELECT u.id
         FROM users u
         LEFT JOIN groups_workspace g ON g.created_by = u.id
-        WHERE u.is_placeholder = 0
+        WHERE u.is_placeholder = 0 AND u.is_guest = 0
         ORDER BY g.id IS NULL, g.id, u.id
         LIMIT 1
         """
@@ -251,6 +253,9 @@ def read_backup(db: DBConnection, backup_id: int) -> dict | None:
 
 def _after_commit(db: DBConnection) -> None:
     """Keep one backup per day of use, plus optional JSON files next to the app."""
+    if current_app.config["DEMO"]:
+        # A backup would keep what the demo promised to delete.
+        return
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     if not db.execute("SELECT 1 FROM backups WHERE reason = 'daily' AND day = ?", (today,)).fetchone():
         create_backup(db, "daily")

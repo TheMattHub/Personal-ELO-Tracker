@@ -136,3 +136,6 @@
 .color-person { display: grid; gap: 0.35rem; }
 .opening-result { display: grid; gap: 0.2rem; width: min(13rem, 48%); flex: none; }
 .pgn-game summary { cursor: pointer; padding: 0.4rem 0; font-size: 0.9rem; color: var(--muted); }
+
+/* The line under "Try the demo" */
+.hero-text form + .subtle-note { margin-top: 0.9rem; }

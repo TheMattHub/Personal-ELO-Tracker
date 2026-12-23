@@ -22,6 +22,7 @@ from ..presentation import (
 )
 from ..services.achievements import evaluate_group_achievements
 from ..services.coffee import sync_match_coffee_debts
+from ..services.demo import MAX_MEMBERS, create_made_up_player, is_demo_club, member_count
 from ..services.members import get_group_members
 
 
@@ -94,6 +95,14 @@ def parse_match_form(form) -> dict:
 
 
 def resolve_guest_player(db, group, email: str, *, created_by_user_id: int, name: str = "") -> tuple[int, str | None]:
+    if is_demo_club(group):
+        # No real addresses in the demo, and no way to find out which ones the site knows.
+        if member_count(db, group["id"]) >= MAX_MEMBERS:
+            raise ValueError("This demo club is full.")
+        guest_id = create_made_up_player(db, name or tr("Mystery Guest"))
+        add_member(db, group["id"], guest_id)
+        return guest_id, None
+
     normalized_email = email.strip().lower()
     if not normalized_email:
         raise ValueError("Guest email is required.")

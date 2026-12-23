@@ -547,7 +547,13 @@ def evaluate_group_achievements(
     stats_by_user = build_user_achievement_stats(db, group_id)
     already_unlocked = {
         (row["user_id"], row["achievement_key"])
-        for row in db.execute("SELECT user_id, achievement_key FROM user_achievements").fetchall()
+        for row in db.execute(
+            """
+            SELECT user_id, achievement_key FROM user_achievements
+            WHERE user_id IN (SELECT user_id FROM memberships WHERE group_id = ?)
+            """,
+            (group_id,),
+        ).fetchall()
     }
     unlocked_ids: list[int] = []
     for user_id, stats in stats_by_user.items():

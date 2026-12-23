@@ -17,11 +17,11 @@
     <fieldset class="play-modes">
       <legend>{{ t("How do you play?") }}</legend>
       <label class="play-mode">
-        <input type="radio" name="mode" value="online" checked>
+        <input type="radio" name="mode" value="online" {% if not one_phone %}checked{% endif %}>
         <span><b aria-hidden="true">📱📱</b><strong>{{ t("Two phones") }}</strong><small>{{ t("Counts the moment it ends.") }}</small></span>
       </label>
       <label class="play-mode">
-        <input type="radio" name="mode" value="shared">
+        <input type="radio" name="mode" value="shared" {% if one_phone %}checked{% endif %}>
         <span><b aria-hidden="true">📱</b><strong>{{ t("One phone") }}</strong><small>{{ t("Put it on the table between you.") }}</small></span>
       </label>
     </fieldset>

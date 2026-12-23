@@ -27,7 +27,8 @@ def placeholder_name_from_email(email: str) -> str:
 
 
 def send_app_email(recipient: str, subject: str, body: str, reply_to: str | None = None) -> str:
-    if not recipient:
+    if not recipient or current_app.config["DEMO"]:
+        # Strangers use the demo, so it must not send mail for them.
         return "skipped"
     smtp_host = current_app.config.get("SMTP_HOST", "").strip()
     sender = current_app.config.get("MAIL_SENDER", "").strip()

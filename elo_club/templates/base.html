@@ -63,9 +63,16 @@
                 <hr>
                 {% include "_preferences.html" %}
                 <hr>
+                {% if is_demo and g.user.is_guest %}
+                  {# A guest has no password, so signing out would lock them out for good. #}
+                  <form method="post" action="{{ url_for('demo_end') }}" data-confirm="{{ t('End the demo? Your demo club is deleted right away.') }}">
+                    <button type="submit">{{ icon('signout') }}{{ t("End the demo") }}</button>
+                  </form>
+                {% else %}
                 <form method="post" action="{{ url_for('logout') }}">
                   <button type="submit">{{ icon('signout') }}{{ t("Sign out") }}</button>
                 </form>
+                {% endif %}
               </div>
             </details>
           {% else %}
@@ -73,7 +80,7 @@
               <summary class="icon-button" aria-label="{{ t('Language and theme') }}">{{ icon('globe') }}</summary>
               <div class="menu-panel">{% include "_preferences.html" %}</div>
             </details>
-            {% if request.endpoint != 'login' %}<a class="button button-small button-secondary" href="{{ url_for('login') }}">{{ t("Sign in") }}</a>{% endif %}
+            {% if request.endpoint != 'login' and not is_demo %}<a class="button button-small button-secondary" href="{{ url_for('login') }}">{{ t("Sign in") }}</a>{% endif %}
           {% endif %}
         </div>
       </div>
@@ -84,6 +91,7 @@
     {% block hero %}{% endblock %}
 
     <div class="page-clip"><main class="wrap page" id="main">
+      {% if club and is_demo_club(club) and request.endpoint != 'play_game' %}{% include "_demo_bar.html" %}{% endif %}
       {% block content %}{% endblock %}
     </main></div>
 
@@ -108,6 +116,7 @@
       <div class="wrap">
         <span>Lunchbreak ELO</span>
         <span>{{ t("No pawns were harmed. Several egos were.") }}</span>
+        {% if is_demo and not g.user %}<a href="{{ url_for('login') }}">{{ t("Sign in") }}</a>{% endif %}
       </div>
     </footer>
 

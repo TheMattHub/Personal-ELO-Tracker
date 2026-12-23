@@ -60,4 +60,8 @@ check "new group" 302 "$(status -H "Cookie: $cookie" -H "Sec-Fetch-Site: same-or
   --data "name=Smoke&slug=smoke&description=&company_domain=&starting_rating=1200&default_k_factor=24" "$base/groups/create")"
 public="$(sed -n 's/.*"PUBLIC_URL": "\([^"]*\)".*/\1/p' "$app/wrangler.jsonc")"
 check "live game" "pushed" "$(node "$root/tests/cloudflare/live.mjs" "$base/groups/smoke/play" "$cookie" "$public")"
+check "demo club" 302 "$(status -c "$work/guest" -H "Sec-Fetch-Site: same-origin" -X POST "$base/demo")"
+guest="$(awk '$6 == "session" { print "session=" $7 }' "$work/guest")"
+check "demo page" 1 "$(curl --silent --location -H "Cookie: $guest" "$base/" | grep -c -m1 'This is a demo')"
+check "nightly clean-up" 200 "$(status "$base/cdn-cgi/handler/scheduled")"
 echo "Cloudflare smoke test passed"

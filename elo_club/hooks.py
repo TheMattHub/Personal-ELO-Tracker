@@ -42,6 +42,7 @@ from .presentation import (
 )
 from .security import add_security_headers, load_session_user, reject_cross_site_writes
 from .services.achievements import get_pending_achievement_unlocks
+from .services.demo import DAILY_LIMIT, count_writes, is_demo_club, limit_visitors
 from .services.members import get_user_groups
 from .services.play import waiting_for_user
 
@@ -67,6 +68,10 @@ def register_hooks(app) -> None:
     @app.before_request
     def load_logged_in_user() -> None:
         g.user = None if request.endpoint == "static" else load_session_user()
+
+    if app.config["DEMO"]:
+        app.before_request(limit_visitors)
+        app.after_request(count_writes)
 
     @app.before_request
     def load_pending_achievement_unlocks() -> None:
@@ -120,6 +125,8 @@ def register_hooks(app) -> None:
             "achievement_badge": achievement_badge,
             "endpoints": current_app.view_functions,
             "my_groups": my_groups,
+            "is_demo": current_app.config["DEMO"],
+            "is_demo_club": is_demo_club,
             "placement_tier": placement_tier,
             "game_type_label": game_type_label,
             "match_side_label": match_side_label,
@@ -159,6 +166,8 @@ def register_hooks(app) -> None:
             413: tr("That file is too large."),
             429: tr("Too many attempts. Take a coffee break and try again in 15 minutes."),
         }
+        if current_app.config["DEMO"] and error.description == DAILY_LIMIT:
+            messages[429] = tr("That was a lot of clicking for one day. The demo opens again tomorrow.")
         message = messages.get(error.code, tr("That move is not allowed."))
         return render_template("error.html", code=error.code, message=message), error.code
 

@@ -8,6 +8,7 @@ from ..mail import default_challenge_message, send_challenge_email
 from ..presentation import challenge_age_label, tr
 from ..routing import Routes
 from ..services.achievements import evaluate_group_achievements
+from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 
 routes = Routes()
@@ -47,12 +48,14 @@ def group_challenges(slug: str):
                     challenge_source = request.form.get("challenge_source", "manual").strip()
                     if challenge_source not in {"manual", "suggestion"}:
                         challenge_source = "manual"
+                    # The made-up players of the demo never answer, so they always say yes.
+                    status = "accepted" if is_demo_club(group) and opponent["is_placeholder"] else "open"
                     db.execute(
                         """
-                        INSERT INTO challenges (group_id, challenger_user_id, challenged_user_id, source, message)
-                        VALUES (?, ?, ?, ?, ?)
+                        INSERT INTO challenges (group_id, challenger_user_id, challenged_user_id, source, message, status)
+                        VALUES (?, ?, ?, ?, ?, ?)
                         """,
-                        (group["id"], g.user["id"], challenged_user_id, challenge_source, message),
+                        (group["id"], g.user["id"], challenged_user_id, challenge_source, message, status),
                     )
                     email_status = send_challenge_email(group, g.user, opponent, message)
                     evaluate_group_achievements(db, group["id"])

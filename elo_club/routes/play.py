@@ -8,6 +8,7 @@ from ..db import get_db
 from ..definitions import TIME_CONTROL_PRESETS
 from ..invites import share_base_url
 from ..routing import Routes
+from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 from ..services.play import (
     CLOCK_CHOICES,
@@ -57,14 +58,21 @@ def group_play(slug: str):
         db.commit()
         return redirect(url_for("play_game", slug=slug, game_id=game_id))
 
+    opponents = [member for member in get_match_eligible_group_members(db, group["id"]) if member["id"] != g.user["id"]]
+    chosen_opponent = request.args.get("opponent", "")
+    # Made-up players cannot answer an invitation, so a visitor of the demo starts on one phone.
+    one_phone = is_demo_club(group) and bool(opponents) and all(member["is_placeholder"] for member in opponents)
+    if one_phone and not chosen_opponent:
+        chosen_opponent = str(opponents[0]["id"])
     presets = {preset["value"]: preset for preset in TIME_CONTROL_PRESETS}
     return render_template(
         "play/lobby.html",
         group=group,
         lists=lobby(db, group["id"], g.user["id"]),
-        opponents=[member for member in get_match_eligible_group_members(db, group["id"]) if member["id"] != g.user["id"]],
+        opponents=opponents,
         clocks=[presets.get(value) for value in CLOCK_CHOICES],
-        chosen_opponent=request.args.get("opponent", ""),
+        chosen_opponent=chosen_opponent,
+        one_phone=one_phone,
     )
 
 

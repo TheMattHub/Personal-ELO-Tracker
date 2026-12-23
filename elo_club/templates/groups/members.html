@@ -20,7 +20,7 @@
         {% if member.selected_title %}<small>{{ t(member.selected_title) }}</small>{% endif %}
         <span class="meta-row">
           {% if member.role != 'member' %}<span class="chip chip-gold">{{ role_label(member.role) }}</span>{% endif %}
-          {% if member.is_placeholder %}<span class="chip chip-warning">{{ t("Guest") }}</span>{% endif %}
+          {% if member.is_placeholder and not member.is_guest %}<span class="chip chip-warning">{{ t("Guest") }}</span>{% endif %}
         </span>
       </span>
       <span class="ladder-score">
@@ -32,7 +32,7 @@
       <details class="menu" data-auto-close>
         <summary class="icon-button" aria-label="{{ t('Manage {name}', name=member.name) }}">⋯</summary>
         <div class="menu-panel">
-          <p class="menu-note">{{ member.email }}</p>
+          {% if not member.is_guest %}<p class="menu-note">{{ member.email }}</p>{% endif %}
           {% if not member.is_placeholder and not member.is_retired %}
             {{ command('role', member, t("Make member again") if member.role == 'admin' else t("Make admin"), 'crown') }}
           {% endif %}
