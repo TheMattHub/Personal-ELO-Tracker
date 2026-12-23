@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flask import current_app, g
 
-from .definitions import RENAMED_TITLES
+from .definitions import AVATAR_COLORS, RENAMED_TITLES
 from .schema import ADDED_COLUMNS, INDEX_SQL, SCHEMA_SQL, TRACKED_TABLES
 from .storage import DBConnection
 
@@ -52,7 +52,7 @@ def init_db() -> None:
             db.execute(f"ALTER TABLE {table_name} ADD COLUMN {column} {definition}")
     db.executescript(INDEX_SQL)
     ensure_site_admin(db)
-    rename_old_titles(db)
+    upgrade_old_data(db)
     db.commit()
     db.after_commit = _after_commit
 
@@ -73,6 +73,52 @@ def ensure_site_admin(db: DBConnection) -> None:
     ).fetchone()
     if candidate:
         db.execute("UPDATE users SET is_site_admin = 1 WHERE id = ?", (candidate["id"],))
+
+
+def upgrade_old_data(db: DBConnection) -> None:
+    """Bring data from older versions up to date, at start and after an import. Safe to repeat."""
+    rename_old_titles(db)
+    retire_former_employees(db)
+    spread_default_colors(db)
+
+
+def retire_former_employees(db: DBConnection) -> None:
+    """Being retired used to mark the whole account. Now it belongs to one club."""
+    if not db.execute("SELECT 1 FROM users WHERE is_former_employee = 1 LIMIT 1").fetchone():
+        return
+    db.execute("UPDATE memberships SET is_retired = 1 WHERE user_id IN (SELECT id FROM users WHERE is_former_employee = 1)")
+    db.execute(
+        """
+        UPDATE users
+        SET is_former_employee = 0,
+            selected_title = CASE WHEN selected_title = 'Former Employee' THEN NULL ELSE selected_title END,
+            tagline = CASE WHEN tagline = 'Former Employee' THEN NULL ELSE tagline END,
+            avatar_icon = CASE WHEN avatar_icon = 'former-employee-tombstone' THEN 'initials' ELSE avatar_icon END
+        WHERE is_former_employee = 1
+        """
+    )
+
+
+def spread_default_colors(db: DBConnection) -> None:
+    """Accounts used to start with the same colour, so whole clubs looked alike. Runs once."""
+    if db.execute("SELECT 1 FROM app_meta WHERE key = 'default_colors_spread'").fetchone():
+        return
+    for row in db.execute("SELECT id FROM users WHERE avatar_color = ?", (AVATAR_COLORS[0],)).fetchall():
+        db.execute("UPDATE users SET avatar_color = ? WHERE id = ?", (starting_color(row["id"]), row["id"]))
+    db.execute("INSERT INTO app_meta (key, value) VALUES ('default_colors_spread', '1')")
+
+
+def create_user(db: DBConnection, name: str, email: str, password_hash: str) -> int:
+    user_id = db.insert_and_get_id(
+        "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)", (name, email, password_hash)
+    )
+    db.execute("UPDATE users SET avatar_color = ? WHERE id = ?", (starting_color(user_id), user_id))
+    return user_id
+
+
+def starting_color(user_id: int) -> str:
+    """A step of 3 keeps people who joined one after another apart."""
+    return AVATAR_COLORS[user_id * 3 % len(AVATAR_COLORS)]
 
 
 def rename_old_titles(db: DBConnection) -> None:
@@ -152,7 +198,7 @@ def import_data_snapshot(db: DBConnection, snapshot: dict, *, keep_admin_id: int
             )
     admin_id = _restore_admin(db, admin) if admin else None
     ensure_site_admin(db)
-    rename_old_titles(db)
+    upgrade_old_data(db)
     db.commit()
     return admin_id
 
@@ -165,10 +211,9 @@ def _restore_admin(db: DBConnection, admin) -> int:
             (admin["password_hash"], existing["id"]),
         )
         return existing["id"]
-    return db.insert_and_get_id(
-        "INSERT INTO users (name, email, password_hash, is_site_admin) VALUES (?, ?, ?, 1)",
-        (admin["name"], admin["email"], admin["password_hash"]),
-    )
+    admin_id = create_user(db, admin["name"], admin["email"], admin["password_hash"])
+    db.execute("UPDATE users SET is_site_admin = 1 WHERE id = ?", (admin_id,))
+    return admin_id
 
 
 def create_backup(db: DBConnection, reason: str) -> None:

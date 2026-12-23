@@ -19,7 +19,7 @@ def group_seasons(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()

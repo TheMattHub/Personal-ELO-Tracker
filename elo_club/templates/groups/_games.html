@@ -1,0 +1,25 @@
+{# One finished game in a list. Import "with context". Call it with extra buttons inside:
+   {% call game_row(match) %}<a class="icon-button">…</a>{% endcall %} #}
+{% macro game_row(match, by=none) %}
+  <div class="match-row">
+    <span class="match-outcome match-outcome-{{ match.result }}">{{ {'white': '1–0', 'black': '0–1'}.get(match.result, '½') }}</span>
+    <div class="match-main">
+      <div class="match-players">
+        <span class="{% if match.result == 'white' %}match-winner{% elif match.result == 'black' %}match-loser{% endif %}">{{ match_side_label(match, 'white') }}</span>
+        <span class="match-vs">vs</span>
+        <span class="{% if match.result == 'black' %}match-winner{% elif match.result == 'white' %}match-loser{% endif %}">{{ match_side_label(match, 'black') }}</span>
+      </div>
+      <p class="match-facts">
+        {{- day(match.played_at) }}
+        {%- if match.game_type == 'one_arm_one_brain' %} · 2v2{% endif %}
+        {%- if time_control_label(match) %} · {{ time_control_label(match) }}{% endif %}
+        {%- if match.opening_name or match.opening_code %} · {{ match.opening_name or match.opening_code }}{% endif %}
+        {%- if by %} · {{ t("Logged by {name}", name=by) }}{% endif -%}
+      </p>
+      {% if match.confirmation_status == 'pending' and not by %}<span class="chip chip-warning">{{ t("Waiting for a yes") }}</span>{% endif %}
+      {% for side in ['white', 'black'] if match_role_summary(match, side) %}<p class="match-facts">{{ match_role_summary(match, side) }}</p>{% endfor %}
+      {% if match.notes %}<p class="match-note">“{{ match.notes }}”</p>{% endif %}
+    </div>
+    <div class="row-actions">{{ caller() }}</div>
+  </div>
+{% endmacro %}

@@ -39,7 +39,7 @@
         <div><dt>{{ t("Weapon of choice") }}</dt><dd data-card="favorite_opening" data-empty="{{ t('Improvised') }}">{{ person.favorite_opening or t("Improvised") }}</dd></div>
         {% if stats %}<div><dt>{{ t("Record") }}</dt><dd>{{ stats.wins }}W · {{ stats.draws }}D · {{ stats.losses }}L</dd></div>{% endif %}
         <div><dt>{{ t("Medals") }}</dt><dd>{{ shelf.earned }} / {{ shelf.total }}</dd></div>
-        {% if club %}<div><dt>{{ t("Playing since") }}</dt><dd>{{ person.joined_at[:10] }}</dd></div>{% endif %}
+        {% if club %}<div><dt>{{ t("Playing since") }}</dt><dd>{{ day(person.joined_at) }}</dd></div>{% endif %}
       </dl>
     </div>
   </div>

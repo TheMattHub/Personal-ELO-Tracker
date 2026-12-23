@@ -16,6 +16,14 @@ SUPPORTED_LANGUAGES = {
     "es": "Español",
 }
 
+# Short month names, January first
+MONTHS = {
+    "en": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
+    "it": "gen feb mar apr mag giu lug ago set ott nov dic".split(),
+    "fr": "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split(),
+    "es": "ene feb mar abr may jun jul ago sept oct nov dic".split(),
+}
+
 
 def translate_text(lang: str, key: str, **kwargs) -> str:
     text = CATALOGUES.get(lang, {}).get(key, key)

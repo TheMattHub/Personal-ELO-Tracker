@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ t("Create group") }} · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("Create club") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <div class="form-page-shell">
   <section class="page-intro">
     <div>
-      <h1>{{ t("Start a group") }}</h1>
+      <h1>{{ t("Start a club") }}</h1>
       <p>{{ t("Give it a name. Everything else can wait.") }}</p>
     </div>
   </section>
 
   <form class="card form-card" method="post">
-    <label>{{ t("Group name") }}
+    <label>{{ t("Club name") }}
       <input type="text" name="name" maxlength="80" value="{{ values.name or '' }}" placeholder="{{ t('The Tuesday Blunder Club') }}" required autofocus>
     </label>
     <details class="optional-panel" {% if values %}open{% endif %}>
@@ -45,7 +45,7 @@
         </label>
       </div>
     </details>
-    <button class="button button-wide" type="submit">{{ icon('plus') }}{{ t("Create group") }}</button>
+    <button class="button button-wide" type="submit">{{ icon('plus') }}{{ t("Create club") }}</button>
   </form>
 </div>
 {% endblock %}

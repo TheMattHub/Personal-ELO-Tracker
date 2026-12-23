@@ -1,110 +1,71 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar with context %}
+{% from "groups/_games.html" import game_row with context %}
 {% block title %}{{ t("Head to head") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
+{% macro corner(player, wins, side) %}
+  <a class="h2h-player" href="{{ url_for('group_member_profile', slug=group.slug, user_id=player.id) }}">
+    {{ avatar(player, 'avatar-xl') }}
+    <strong>{{ player.name }}</strong>
+    <span class="numeral h2h-big h2h-big-{{ side }}">{{ wins }}</span>
+  </a>
+{% endmacro %}
 {% block content %}
-<section class="page-intro">
-  <div>
-    <p class="eyebrow">{{ t("Rivalries") }}</p>
-    <h1>{{ t("Head-to-head breakdown") }}</h1>
-    <p>{{ t("Compare any two players and inspect their direct history.") }}</p>
-  </div>
-</section>
-
-<form class="card" method="get" style="margin-bottom: 1.05rem;">
-  <div class="form-grid h2h-form">
-    <label>{{ t("Player one") }}
-      <select name="left">
-        <option value="">{{ t("Choose a player") }}</option>
-        {% for member in members %}
-          <option value="{{ member.id }}" {% if left_id == member.id|string %}selected{% endif %}>{{ member.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>{{ t("Player two") }}
-      <select name="right">
-        <option value="">{{ t("Choose a player") }}</option>
-        {% for member in members %}
-          <option value="{{ member.id }}" {% if right_id == member.id|string %}selected{% endif %}>{{ member.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button class="button" type="submit">{{ icon('versus') }}{{ t("Compare") }}</button>
-  </div>
-</form>
-
-{% if summary %}
-  <article class="card" style="margin-bottom: 1.05rem;">
-    <p class="eyebrow">{{ t("Rivalry snapshot") }}</p>
-    <div class="h2h-versus-head">
-      <div class="h2h-player">
-        {{ avatar(summary.left_player, 'avatar-lg') }}
-        <strong>{{ summary.left_player.name }}</strong>
-        <span class="h2h-big" style="color: var(--series-1);">{{ summary.left_wins }}</span>
-      </div>
-      <div class="h2h-mid">
-        <span class="chip chip-muted">{{ summary.total_games }} {{ t("Games") }}</span>
-        <span class="h2h-big" style="font-size: 1.3rem; color: var(--muted);">{{ summary.draws }}</span>
-        <span class="subtle-note">{{ t("Draws") }}</span>
-      </div>
-      <div class="h2h-player h2h-player-right">
-        {{ avatar(summary.right_player, 'avatar-lg') }}
-        <strong>{{ summary.right_player.name }}</strong>
-        <span class="h2h-big" style="color: var(--series-6);">{{ summary.right_wins }}</span>
-      </div>
+<div class="form-page-shell">
+  <section class="page-intro">
+    <div>
+      <h1>{{ t("Head to head") }}</h1>
+      <p>{{ t("Pick two players and settle it with facts.") }}</p>
     </div>
-    {% if summary.total_games > 0 %}
-      <div class="h2h-bar" role="img" aria-label="{{ summary.left_wins }} - {{ summary.draws }} - {{ summary.right_wins }}">
-        {% if summary.left_wins %}<span class="h2h-left" style="flex: {{ summary.left_wins }}"></span>{% endif %}
-        {% if summary.draws %}<span class="h2h-draw" style="flex: {{ summary.draws }}"></span>{% endif %}
-        {% if summary.right_wins %}<span class="h2h-right" style="flex: {{ summary.right_wins }}"></span>{% endif %}
-      </div>
-      <div class="h2h-scale">
-        <span>{{ summary.left_player.name }}</span>
-        {% if summary.latest_match %}<span>{{ t("Latest match") }}: {{ summary.latest_match.played_at }}</span>{% endif %}
-        <span>{{ summary.right_player.name }}</span>
-      </div>
-    {% endif %}
-  </article>
+  </section>
 
-  <article class="card">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('clock') }}{{ t("Match history") }}</h2>
-    </div>
-    <div class="list-stack">
-      {% for match in comparison %}
-        <div class="match-row">
-          <span class="match-outcome match-outcome-{{ match.result }}">
-            {% if match.result == 'white' %}1-0{% elif match.result == 'black' %}0-1{% else %}½{% endif %}
-          </span>
-          <div class="match-main">
-            <div class="match-players">
-              <span class="{% if match.result == 'white' %}match-winner{% elif match.result == 'black' %}match-loser{% endif %}">{{ match.white_name }}</span>
-              <span class="match-vs">vs</span>
-              <span class="{% if match.result == 'black' %}match-winner{% elif match.result == 'white' %}match-loser{% endif %}">{{ match.black_name }}</span>
-            </div>
-            <span class="person-sub">{{ result_label(match.result, match.white_name, match.black_name) }}</span>
-            <div class="meta-row">
-              <span class="chip chip-muted">{{ icon('calendar') }}{{ match.played_at }}</span>
-              {% if match.opening_name %}<span class="chip chip-muted">{{ match.opening_name }}</span>{% endif %}
-            </div>
-          </div>
+  <form class="card h2h-form" method="get" data-auto-submit>
+    {% for name, chosen, label in [('left', left_id, t("In this corner")), ('right', right_id, t("And in the other"))] %}
+      <label>{{ label }}
+        <select name="{{ name }}">
+          <option value="">{{ t("Choose a player") }}</option>
+          {% for member in members %}
+            <option value="{{ member.id }}" {% if chosen == member.id|string %}selected{% endif %}>{{ member.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    {% endfor %}
+    <noscript><button class="button" type="submit">{{ t("Compare") }}</button></noscript>
+  </form>
+
+  {% if summary %}
+    <article class="card h2h-card">
+      <div class="h2h-versus-head">
+        {{ corner(summary.left_player, summary.left_wins, 'left') }}
+        <div class="h2h-mid">{{ icon('versus') }}<span>{{ t("Draws") }}</span><span class="numeral">{{ summary.draws }}</span></div>
+        {{ corner(summary.right_player, summary.right_wins, 'right') }}
+      </div>
+      {% if summary.total_games %}
+        <div class="h2h-bar" role="img" aria-label="{{ summary.left_wins }} – {{ summary.draws }} – {{ summary.right_wins }}">
+          {% if summary.left_wins %}<span class="h2h-left" style="flex: {{ summary.left_wins }}"></span>{% endif %}
+          {% if summary.draws %}<span class="h2h-draw" style="flex: {{ summary.draws }}"></span>{% endif %}
+          {% if summary.right_wins %}<span class="h2h-right" style="flex: {{ summary.right_wins }}"></span>{% endif %}
         </div>
+        <p class="h2h-verdict">
+          {% if summary.left_wins == summary.right_wins %}{{ t("Dead even. Somebody has to blink.") }}
+          {% else %}
+            {% set ahead, behind = (summary.left_player, summary.right_player) if summary.left_wins > summary.right_wins else (summary.right_player, summary.left_player) %}
+            {{ t("{winner} has {loser}'s number.", winner=ahead.name.split()[0], loser=behind.name.split()[0]) }}
+          {% endif %}
+        </p>
       {% else %}
-        <div class="empty-state">
-          {{ icon('versus') }}
-          <p>{{ t("These players have not faced each other yet.") }}</p>
+        <p class="h2h-verdict">{{ t("They have never played. What are they waiting for?") }}</p>
+      {% endif %}
+    </article>
+    {% if comparison %}
+      <article class="card">
+        <h2 class="card-title">{{ t("Every game so far") }}</h2>
+        <div class="list-stack">
+          {% for match in comparison %}{% call game_row(match) %}{% endcall %}{% endfor %}
         </div>
-      {% endfor %}
-    </div>
-  </article>
-{% elif comparison is not none %}
-  <article class="card">
-    <div class="empty-state">
-      {{ icon('versus') }}
-      <p>{{ t("These players have not faced each other yet.") }}</p>
-    </div>
-  </article>
-{% endif %}
+      </article>
+    {% endif %}
+  {% endif %}
+</div>
 {% endblock %}

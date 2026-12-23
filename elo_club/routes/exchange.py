@@ -69,7 +69,7 @@ def export_matches(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     rows = get_recent_matches(get_db(), group["id"], limit=5000)
@@ -106,7 +106,7 @@ def export_leaderboard(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     rows = get_group_leaderboard(get_db(), group["id"])

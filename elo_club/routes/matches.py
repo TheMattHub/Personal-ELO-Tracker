@@ -79,7 +79,7 @@ def group_matches(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
@@ -231,7 +231,7 @@ def edit_match(slug: str, match_id: int):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
@@ -248,7 +248,7 @@ def edit_match(slug: str, match_id: int):
 
     if request.method == "POST":
         payload = parse_match_form(request.form)
-        error = validate_match_payload(db, group["id"], payload, allow_former_employees=True)
+        error = validate_match_payload(db, group["id"], payload, allow_retired=True)
         if error is not None:
             flash(tr(error), "danger")
             return render_edit_form(db, group, match_row, request.form.to_dict())
@@ -285,7 +285,7 @@ def delete_match(slug: str, match_id: int):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()

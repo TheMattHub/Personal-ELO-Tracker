@@ -81,51 +81,6 @@
     });
   });
 
-  /* Sortable tables */
-  document.querySelectorAll("[data-sortable-table]").forEach((table) => {
-    const tbody = table.querySelector("tbody");
-    const buttons = table.querySelectorAll("[data-sort-column]");
-    if (!tbody || !buttons.length) return;
-    let activeColumn = table.dataset.defaultSort || buttons[0].dataset.sortColumn;
-    let activeDirection = "desc";
-
-    const camel = (column) => "sort" + column.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
-    const valueFor = (row, column, type) => {
-      const value = row.dataset[camel(column)] || "";
-      if (type === "number") return Number.parseFloat(value) || 0;
-      if (type === "date") return value ? Date.parse(value) : 0;
-      return value.toLocaleLowerCase();
-    };
-    const update = () => {
-      buttons.forEach((button) => {
-        const indicator = button.querySelector(".sort-indicator");
-        const isActive = button.dataset.sortColumn === activeColumn;
-        if (indicator) indicator.textContent = isActive ? (activeDirection === "asc" ? "▲" : "▼") : "↕";
-        button.setAttribute("aria-sort", isActive ? (activeDirection === "asc" ? "ascending" : "descending") : "none");
-      });
-    };
-    buttons.forEach((button) => {
-      button.addEventListener("click", () => {
-        const column = button.dataset.sortColumn;
-        const type = button.dataset.sortType;
-        activeDirection = activeColumn === column && activeDirection === "asc" ? "desc" : "asc";
-        activeColumn = column;
-        const direction = activeDirection === "asc" ? 1 : -1;
-        Array.from(tbody.querySelectorAll("tr"))
-          .sort((left, right) => {
-            const a = valueFor(left, column, type);
-            const b = valueFor(right, column, type);
-            if (a < b) return -direction;
-            if (a > b) return direction;
-            return 0;
-          })
-          .forEach((row) => tbody.appendChild(row));
-        update();
-      });
-    });
-    update();
-  });
-
   /* Auto-submit filter selects */
   document.querySelectorAll("form[data-auto-submit] select").forEach((select) => {
     select.addEventListener("change", () => select.form.submit());

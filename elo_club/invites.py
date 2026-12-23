@@ -106,12 +106,12 @@ def pending_invite_group(db):
 
 def join_error(db, group, user) -> str | None:
     if group["company_domain"] and not user["email"].endswith(f"@{group['company_domain']}"):
-        return tr("Only @{domain} accounts can join this group.", domain=group["company_domain"])
+        return tr("Only @{domain} accounts can join this club.", domain=group["company_domain"])
     if db.execute(
         "SELECT 1 FROM memberships WHERE group_id = ? AND user_id = ? AND is_active = 1",
         (group["id"], user["id"]),
     ).fetchone():
-        return tr("You are already in this group.")
+        return tr("You are already in this club.")
     return None
 
 
@@ -120,7 +120,7 @@ def add_member(db, group_id: int, user_id: int) -> None:
     db.execute(
         """
         INSERT INTO memberships (group_id, user_id, role) VALUES (?, ?, 'member')
-        ON CONFLICT (group_id, user_id) DO UPDATE SET is_active = 1, role = 'member'
+        ON CONFLICT (group_id, user_id) DO UPDATE SET is_active = 1, is_retired = 0, role = 'member'
         WHERE is_active = 0
         """,
         (group_id, user_id),

@@ -4,112 +4,85 @@
 {% block title %}{{ t("Hall of Fame") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
+{% set champion = hall_of_fame.champion %}
 <section class="page-intro">
   <div>
-    <p class="eyebrow">{{ t("Recognition") }}</p>
     <h1>{{ t("Hall of Fame") }}</h1>
-    <p>{{ t("Champions, records, and season winners.") }}</p>
+    <p>{{ t("People who will not stop talking about it.") }}</p>
   </div>
 </section>
 
-<section class="grid">
-  <article class="card">
-    <div class="winner-hero">
-      {{ icon('crown', 'winner-crown') }}
-      {% if hall_of_fame.champion %}
-        {{ avatar(hall_of_fame.champion, 'avatar-xl') }}
-        <h2 style="margin-top: 0.4rem;">{{ hall_of_fame.champion.name }}</h2>
-        <div class="podium-rating">{{ hall_of_fame.champion.rating|round|int }}</div>
-        <span class="chip chip-gold">{{ icon('crown') }}{{ t("Current champion") }}</span>
-      {% else %}
-        <p class="subtle-note">{{ t("No champion yet.") }}</p>
-      {% endif %}
-    </div>
-  </article>
+{% if champion %}
+  <section class="fame-hero cloth">
+    <a class="fame-champion" href="{{ url_for('group_member_profile', slug=group.slug, user_id=champion.id) }}">
+      {{ icon('crown') }}
+      {{ avatar(champion, 'avatar-xl') }}
+      <h2>{{ champion.name }}</h2>
+      <span class="numeral">{{ champion.rating|round|int }}</span>
+      <p>{{ t("Current champion. Do not mention it, they will.") }}</p>
+    </a>
+    <div class="scene3d fame-scene"><canvas data-scene3d="piece" aria-hidden="true" data-pieces="{{ [{'piece': 'king', 'color': champion.avatar_color, 'trim': '#f0b323'}] | tojson | forceescape }}"></canvas></div>
+  </section>
+{% else %}
+  <article class="card"><div class="empty-state">{{ icon('crown') }}<strong>{{ t("The throne is empty.") }}</strong><p>{{ t("Win one game and it is yours.") }}</p></div></article>
+{% endif %}
 
-  <article class="card">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('medal', 'tint-ember') }}{{ t("Group records") }}</h2>
-    </div>
-    <div class="list-stack">
-      <div class="list-item">
-        <div class="person-cell">
-          <span class="rank">{{ icon('swords') }}</span>
-          <div>
-            <strong>{{ hall_of_fame.most_wins.name if hall_of_fame.most_wins else "—" }}</strong>
-            <p>{{ t("Most wins") }}{% if hall_of_fame.most_wins %} · {{ hall_of_fame.most_wins.total }}{% endif %}</p>
-          </div>
-        </div>
-      </div>
-      <div class="list-item">
-        <div class="person-cell">
-          <span class="rank">{{ icon('bolt') }}</span>
-          <div>
-            <strong>{{ hall_of_fame.busiest.name if hall_of_fame.busiest else "—" }}</strong>
-            <p>{{ t("Most active") }}{% if hall_of_fame.busiest %} · {{ hall_of_fame.busiest.total }} {{ t("Games") | lower }}{% endif %}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </article>
+<div class="club-life fame-tiles">
+  <div class="tile card-mustard">
+    {{ icon('belt') }}<small>{{ t("Belt holder") }}</small>
+    <strong>{{ belt.current_holder_name or t("Unclaimed") }}</strong>
+    <p>{% if belt.current_holder_name %}{{ t("Since {when}", when=ago(belt.history[0].played_at)) }}{% else %}{{ t("Win a game and it is yours.") }}{% endif %}</p>
+  </div>
+  <div class="tile card-tomato">
+    {{ icon('swords') }}<small>{{ t("Most wins") }}</small>
+    <strong>{{ hall_of_fame.most_wins.name if hall_of_fame.most_wins else t("Nobody") }}</strong>
+    <p>{% if hall_of_fame.most_wins %}{{ t("Wins: {count}", count=hall_of_fame.most_wins.total) }}{% endif %}</p>
+  </div>
+  <div class="tile card-basil">
+    {{ icon('bolt') }}<small>{{ t("Most active") }}</small>
+    <strong>{{ hall_of_fame.busiest.name if hall_of_fame.busiest else t("Nobody") }}</strong>
+    <p>{% if hall_of_fame.busiest %}{{ t("Games: {count}", count=hall_of_fame.busiest.total) }}{% endif %}</p>
+  </div>
+  <div class="tile card-plum">
+    {{ icon('target') }}<small>{{ t("Biggest upset") }}</small>
+    <strong>{{ records.biggest_upset.winner_name if records.biggest_upset else t("Nobody") }}</strong>
+    <p>{% if records.biggest_upset %}{{ t("Beat {name}, {points} points above.", name=records.biggest_upset.loser_name, points=records.biggest_upset.gap|round|int) }}{% else %}{{ t("The favorites keep winning. Boring.") }}{% endif %}</p>
+  </div>
+</div>
 
+<section class="grid-halves">
   <article class="card">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('trophy', 'tint-gold') }}{{ t("Tournament title holders") }}</h2>
-    </div>
-    <div class="list-stack">
-      {% for winner in hall_of_fame.tournament_winners %}
-        <div class="list-item">
-          <div class="person-cell">
-            <span class="rank rank-gold">{{ icon('trophy') }}</span>
-            <div>
-              <strong>{{ winner.name }}</strong>
-              <p>{{ winner.titles }} {{ t("titles") }}</p>
-            </div>
-          </div>
-        </div>
-      {% else %}
-        <div class="empty-state">
-          {{ icon('trophy', 'tint-gold') }}
-          <p>{{ t("No tournament champions yet.") }}</p>
-        </div>
-      {% endfor %}
-    </div>
-  </article>
-
-  <article class="card span-3">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('calendar') }}{{ t("Season winners") }}</h2>
-    </div>
-    <div class="list-stack">
+    <h2>{{ t("Season winners") }}</h2>
+    <div class="list-stack list-plain">
       {% for season in season_summaries %}
         <div class="list-item">
           <div>
             <strong>{{ season.season_name }}</strong>
-            {% if season.is_active %}
-              <p>{{ t("Season is not closed yet.") }}
-                {% if season.end_date %}{{ t("Ends on {end_date}.", end_date=season.end_date) }}{% endif %}
-                {% if season.player_name %}{{ t("Current leader: {player_name} on {rating}.", player_name=season.player_name, rating=season.rating_after|round|int) }}{% else %}{{ t("No leader yet.") }}{% endif %}
-              </p>
-            {% elif season.player_name %}
-              <p>{{ season.player_name }} finished on {{ season.rating_after|round|int }}</p>
-            {% else %}
-              <p>{{ t("No leader yet.") }}</p>
-            {% endif %}
+            <p>
+              {% if season.is_active %}
+                {% if season.player_name %}{{ t("{name} leads with {rating}.", name=season.player_name, rating=season.rating_after|round|int) }}{% else %}{{ t("No leader yet.") }}{% endif %}
+                {% if season.end_date %}{{ t("Ends on {end_date}.", end_date=day(season.end_date)) }}{% endif %}
+              {% elif season.player_name %}{{ t("{name} finished on {rating}.", name=season.player_name, rating=season.rating_after|round|int) }}
+              {% else %}{{ t("Nobody played. A quiet year.") }}{% endif %}
+            </p>
           </div>
-          {% if season.is_active %}
-            <span class="chip chip-success">{{ icon('check') }}{{ t("Active") }}</span>
-          {% else %}
-            <span class="chip chip-gold">{{ icon('trophy', 'tint-gold') }}{{ t("Closed") }}</span>
-          {% endif %}
+          {% if season.is_active %}<span class="chip chip-success">{{ t("Now") }}</span>{% elif season.player_name %}{{ icon('trophy', 'tint-gold') }}{% endif %}
         </div>
       {% else %}
-        <div class="empty-state">
-          {{ icon('calendar') }}
-          <p>{{ t("Season winners will appear after seasons accumulate games.") }}</p>
-        </div>
+        <p class="subtle-note">{{ t("No seasons yet.") }}</p>
+      {% endfor %}
+    </div>
+  </article>
+  <article class="card">
+    <h2>{{ t("Cup winners") }}</h2>
+    <div class="list-stack list-plain">
+      {% for winner in hall_of_fame.tournament_winners %}
+        <div class="list-item"><strong>{{ winner.name }}</strong><span class="chip chip-gold">{{ icon('trophy') }}{{ winner.titles }}</span></div>
+      {% else %}
+        <p class="subtle-note">{{ t("No cup has been won yet.") }} <a class="text-link" href="{{ url_for('group_tournaments', slug=group.slug) }}">{{ t("Start one") }}</a></p>
       {% endfor %}
     </div>
   </article>
 </section>
 {% endblock %}
+{% block scripts %}{% if champion %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endif %}{% endblock %}

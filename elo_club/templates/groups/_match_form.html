@@ -8,7 +8,7 @@
   <select name="{{ name }}" data-side-field="{{ side }}" {% if required %}required{% endif %}>
     <option value="">{{ t("Choose a player") }}</option>
     {% for member in field_members %}
-      <option value="{{ member.id }}"{% if chosen == member.id|string %} selected{% endif %}>{{ member.name }}{% if member.is_former_employee %} ({{ t("Former Employee") }}){% elif member.is_placeholder %} ({{ t("Unclaimed") }}){% endif %}</option>
+      <option value="{{ member.id }}"{% if chosen == member.id|string %} selected{% endif %}>{{ member.name }}{% if member.is_retired %} ({{ t("Retired") }}){% elif member.is_placeholder %} ({{ t("Guest") }}){% endif %}</option>
     {% endfor %}
   </select>
 {% endmacro %}

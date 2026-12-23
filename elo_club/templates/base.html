@@ -100,7 +100,7 @@
       {% endif %}
     {% endwith %}
 
-    {% block celebration %}{% include ["_celebration.html", "_unlocks.html"] %}{% endblock %}
+    {% block celebration %}{% if request.endpoint in ['index', 'group_dashboard', 'group_member_profile', 'group_coffee'] %}{% include "_celebration.html" %}{% endif %}{% endblock %}
     {% include "play/_nudge.html" ignore missing %}
 
     <footer class="app-footer">

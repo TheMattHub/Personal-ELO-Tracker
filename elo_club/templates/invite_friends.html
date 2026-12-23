@@ -5,9 +5,8 @@
 {% block content %}
 <section class="page-intro">
   <div>
-    <p class="eyebrow">{{ t("Invitation") }}</p>
     <h1>{{ t("Invite friends") }}</h1>
-    <p>{{ t("One link per group. More victims, better ratings.") }}</p>
+    <p>{{ t("One link per club. More victims, better ratings.") }}</p>
   </div>
 </section>
 
@@ -19,8 +18,8 @@
       <div class="empty-state">
         {{ icon('link') }}
         <strong>{{ t("No invite links yet") }}</strong>
-        <p>{{ t("Create or join a group first.") }}</p>
-        <a class="button" href="{{ url_for('create_group') }}">{{ t("Create group") }}</a>
+        <p>{{ t("Create or join a club first.") }}</p>
+        <a class="button" href="{{ url_for('create_group') }}">{{ t("Create club") }}</a>
       </div>
     </article>
   {% endfor %}

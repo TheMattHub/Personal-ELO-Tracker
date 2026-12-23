@@ -82,6 +82,9 @@
 .menu-panel > a:hover, .menu-panel > button:hover, .menu-panel > form > button:hover { background: var(--surface-2); }
 .menu-panel > .is-active, .menu-panel > .is-active .icon { color: var(--accent); }
 
+.menu-panel .is-danger, .menu-panel .is-danger .icon { color: var(--danger); }
+.menu-note { margin: 0; padding: 0.4rem 0.7rem; font-size: 0.86rem; color: var(--muted); overflow-wrap: anywhere; }
+
 .club-menu { min-width: 0; }
 .club-menu > summary { gap: 0.3rem; padding: 0.4rem 0.5rem; font-family: var(--font-display); font-size: 1.12rem; min-width: 0; }
 .club-menu > summary:hover, .club-menu[open] > summary { background: var(--surface-2); }
@@ -138,6 +141,8 @@
 .app-footer .wrap { display: flex; justify-content: space-between; gap: 0.3rem 1rem; flex-wrap: wrap; padding: 1.1rem 0 1.6rem; }
 
 @media (max-width: 860px) {
+  .subnav-row a { padding-inline: 0.55rem; }
+  .subnav-row a:first-child { margin-left: -0.55rem; }
   .section-nav, .header-log { display: none; }
   .club-menu { flex: 1; }
   .club-menu > summary { width: fit-content; max-width: 100%; }

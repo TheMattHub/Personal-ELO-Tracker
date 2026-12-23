@@ -85,7 +85,7 @@ def index():
 @login_required
 def create_group():
     if request.method == "POST":
-        name = request.form["name"].strip()
+        name = request.form["name"].strip()[:80]
         slug = request.form.get("slug", "").strip().lower() or free_group_slug(get_db(), name)
         description = request.form.get("description", "").strip()
         company_domain = request.form.get("company_domain", "").strip().lower()
@@ -134,7 +134,7 @@ def create_group():
                 (group_id, tr("Launch Season"), datetime.now().strftime("%Y-%m-%d")),
             )
             db.commit()
-            flash(tr("Group created. Share the invite link to fill the board."), "success")
+            flash(tr("Club created. Share the invite link to fill the board."), "success")
             return redirect(url_for("group_dashboard", slug=slug))
 
         flash(tr(error), "danger")
@@ -151,12 +151,12 @@ def join_group():
     invite_code = request.values.get("invite_code", pending.get("invite_code", "")).strip()
     group = find_invited_group(db, slug, invite_code) if slug and invite_code else None
     if request.method == "POST":
-        error = tr("Group or invite code not found.") if group is None else join_error(db, group, g.user)
+        error = tr("Club or invite code not found.") if group is None else join_error(db, group, g.user)
         if error is None:
             add_member(db, group["id"], g.user["id"])
             db.commit()
             session.pop("pending_invite", None)
-            flash(tr("You joined the group."), "success")
+            flash(tr("You joined the club."), "success")
             return redirect(url_for("group_dashboard", slug=group["slug"]))
         flash(error, "danger")
 
@@ -186,12 +186,16 @@ def group_dashboard(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
-    leaderboard = get_group_leaderboard(db, group["id"])
-    braccio_leaderboard = get_ladder_leaderboard(db, group["id"], ladder_type="braccio_mente")
+    leaderboard = [player for player in get_group_leaderboard(db, group["id"]) if not player["is_retired"]]
+    braccio_leaderboard = [
+        player
+        for player in get_ladder_leaderboard(db, group["id"], ladder_type="braccio_mente")
+        if player["games"] and not player["is_retired"]
+    ]
     recent_matches = get_recent_matches(db, group["id"], limit=6)
     suggestions = get_match_suggestions(db, group["id"], user_id=g.user["id"], limit=3)
     belt = get_belt_history(db, group["id"])
@@ -231,7 +235,7 @@ def group_dashboard(slug: str):
         "groups/dashboard.html",
         group=group,
         leaderboard=leaderboard,
-        braccio_leaderboard=[player for player in braccio_leaderboard if player["games"]],
+        braccio_leaderboard=braccio_leaderboard,
         standing=get_standing(leaderboard, g.user["id"]),
         sparklines=sparklines,
         braccio_sparklines=braccio_sparklines,
@@ -253,7 +257,7 @@ def group_settings(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
@@ -272,10 +276,11 @@ def group_settings(slug: str):
         db.execute(
             """
             UPDATE groups_workspace
-            SET description = ?, company_domain = ?, starting_rating = ?, default_k_factor = ?
+            SET name = ?, description = ?, company_domain = ?, starting_rating = ?, default_k_factor = ?
             WHERE id = ?
             """,
             (
+                request.form.get("name", "").strip()[:80] or group["name"],
                 request.form["description"].strip(),
                 request.form["company_domain"].strip().lower() or None,
                 starting_rating,

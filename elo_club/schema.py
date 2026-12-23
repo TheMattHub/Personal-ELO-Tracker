@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     is_placeholder INTEGER NOT NULL DEFAULT 0,
+    -- Unused since memberships.is_retired. Kept so old exports can still be imported.
     is_former_employee INTEGER NOT NULL DEFAULT 0,
     is_site_admin INTEGER NOT NULL DEFAULT 0,
     placeholder_created_by INTEGER,
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS memberships (
     team_id INTEGER,
     role TEXT NOT NULL DEFAULT 'member',
     is_active INTEGER NOT NULL DEFAULT 1,
+    is_retired INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(group_id, user_id),
     FOREIGN KEY (group_id) REFERENCES groups_workspace (id),
@@ -362,6 +364,7 @@ ADDED_COLUMNS = [
     ("matches", "confirmed_by", "INTEGER"),
     ("matches", "pgn_text", "TEXT"),
     ("memberships", "team_id", "INTEGER"),
+    ("memberships", "is_retired", "INTEGER NOT NULL DEFAULT 0"),
     ("seasons", "end_date", "TEXT"),
     ("rating_history", "ladder_type", "TEXT NOT NULL DEFAULT 'standard'"),
     ("coffee_ledger", "entry_type", "TEXT NOT NULL DEFAULT 'manual'"),

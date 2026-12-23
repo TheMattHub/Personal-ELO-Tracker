@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ t("Group invite") }} · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("Club invite") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="auth-shell">
   <div class="scene3d auth-scene"><canvas data-scene3d="piece" aria-hidden="true" data-pieces='[{"piece": "queen", "color": "#6f3a72", "trim": "#f0b323"}]'></canvas></div>
@@ -11,7 +11,7 @@
         <h1>{{ group.name }}</h1>
       </div>
       {% if group.description %}<p>{{ group.description }}</p>{% endif %}
-      <p class="subtle-note">{{ t("Create an account or sign in, and you are in the group.") }}</p>
+      <p class="subtle-note">{{ t("Create an account or sign in, and you are in the club.") }}</p>
       <div class="button-row">
         <a class="button" href="{{ url_for('register') }}">{{ icon('plus') }}{{ t("Create account") }}</a>
         <a class="button button-secondary" href="{{ url_for('login') }}">{{ t("I already have one") }}</a>
@@ -20,7 +20,7 @@
       <div class="empty-state">
         {{ icon('link') }}
         <strong>{{ t("This invite no longer works") }}</strong>
-        <p>{{ t("The group has a newer link. Ask whoever invited you to send it again.") }}</p>
+        <p>{{ t("The club has a newer link. Ask whoever invited you to send it again.") }}</p>
       </div>
     {% endif %}
   </article>

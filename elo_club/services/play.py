@@ -201,7 +201,7 @@ def create_game(db, group, user_id: int, *, mode: str, opponent_id: int | None, 
     if opponent_id is not None:
         members = {member["id"]: member for member in get_match_eligible_group_members(db, group["id"])}
         if opponent_id == user_id or opponent_id not in members:
-            raise PlayError(tr("Choose another member of this group."))
+            raise PlayError(tr("Choose another member of this club."))
         if mode == "online" and members[opponent_id]["is_placeholder"]:
             raise PlayError(tr("This player has no account yet. Play on one phone instead."))
     if color not in COLORS:
@@ -390,7 +390,7 @@ def _rematch(db, group, game, user_id, form) -> int:
     was_white = game["white_user_id"] == user_id
     opponent_id = game["black_user_id"] if was_white else game["white_user_id"]
     eligible = {member["id"] for member in get_match_eligible_group_members(db, group["id"])}
-    _require(opponent_id in eligible, "Choose another member of this group.")
+    _require(opponent_id in eligible, "Choose another member of this club.")
     rematch_id = _insert_game(
         db, group["id"], user_id, game["mode"], opponent_id, "black" if was_white else "white",
         game["base_seconds"], game["increment_seconds"],

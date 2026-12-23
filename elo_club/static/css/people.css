@@ -195,17 +195,32 @@ a.person-name:hover { color: var(--accent); }
 .stat-tile .wdl-bar { margin-top: 0.4rem; }
 .stat-tile-value .form-dots { gap: 5px; vertical-align: middle; }
 .stat-tile-value .form-dot { width: 0.95rem; height: 0.95rem; border-radius: 5px; }
-.rivals { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.8rem; }
-.rival { display: flex; align-items: center; gap: 0.75rem; }
-.rival > span:last-child { min-width: 0; display: grid; line-height: 1.3; }
-.rival strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rival small, .rival-note { font-size: 0.84rem; color: var(--muted); }
+.foes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.8rem; }
+.foe { display: flex; align-items: center; gap: 0.75rem; }
+.foe > span:last-child { min-width: 0; display: grid; line-height: 1.3; }
+.foe strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foe small, .foe-note { font-size: 0.84rem; color: var(--muted); }
 .color-split { display: grid; gap: 0.6rem; }
 .color-split-row { display: grid; grid-template-columns: 3.6rem 1fr auto; align-items: center; gap: 0.8rem; font-size: 0.92rem; }
 .color-split-bar { height: 1.1rem; border: 1.5px solid var(--line-strong); border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .color-split-bar i { display: block; height: 100%; border-radius: 99px; }
 .color-split-white i { background: #fffdf7; }
 .color-split-black i { background: var(--black-side); }
+
+/* People in a list, one line each */
+.roster { list-style: none; margin: 0; padding: 0; }
+.roster-row { display: flex; align-items: center; gap: 0.6rem; border-bottom: 1px solid var(--line); }
+.roster-row:last-child { border-bottom: 0; }
+.roster-row.is-me { background: var(--accent-soft); border-radius: var(--radius-sm); margin: 0 -0.6rem; padding: 0 0.6rem; }
+.roster-person { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0; }
+.roster-name { flex: 1; min-width: 0; display: grid; gap: 0.1rem; line-height: 1.3; }
+.roster-name strong { overflow-wrap: anywhere; }
+.roster-row .menu > summary { font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.roster-row select { width: auto; max-width: 9.5rem; }
+.prey-rating { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.team-form { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; gap: 0.8rem; }
+.team-form input[type="color"] { width: 100%; height: 2.9rem; padding: 0.25rem; }
+.form-page-shell > .card + .card, .form-page-shell > * + .fold { margin-top: var(--gap); }
 
 /* --------------------------------------------------------------------------
    Profile editor

@@ -13,7 +13,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..db import get_db
+from ..db import create_user, get_db
 from ..i18n import SUPPORTED_LANGUAGES
 from ..invites import add_member, join_error, pending_invite_group
 from ..mail import email_looks_valid
@@ -99,7 +99,7 @@ def continue_after_sign_in(db, user):
     if error is None:
         add_member(db, group["id"], user["id"])
         db.commit()
-        flash(tr("You joined the group."), "success")
+        flash(tr("You joined the club."), "success")
     elif db.execute(
         "SELECT 1 FROM memberships WHERE group_id = ? AND user_id = ? AND is_active = 1", (group["id"], user["id"])
     ).fetchone() is None:
@@ -134,7 +134,7 @@ def register():
         elif existing_user and not existing_user["is_placeholder"]:
             error = "An account with this email already exists."
         elif existing_user and not can_claim_placeholder(db, existing_user["id"]):
-            error = "Someone already logged games for this email. Open your group's invite link first, then register to claim them."
+            error = "Someone already logged games for this email. Open your club's invite link first, then register to claim them."
 
         if error is None:
             password_hash = generate_password_hash(password)
@@ -149,10 +149,7 @@ def register():
                     (name, password_hash, user_id),
                 )
             else:
-                user_id = db.insert_and_get_id(
-                    "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-                    (name, email, password_hash),
-                )
+                user_id = create_user(db, name, email, password_hash)
             if state == "setup":
                 db.execute("UPDATE users SET is_site_admin = 1 WHERE id = ?", (user_id,))
             db.execute("INSERT INTO signup_notifications (new_user_id) VALUES (?)", (user_id,))

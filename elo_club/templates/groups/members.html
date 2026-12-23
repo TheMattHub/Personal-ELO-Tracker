@@ -1,89 +1,84 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar, delta_chip with context %}
-{% block title %}{{ t("Members") }} · {{ group.name }}{% endblock %}
+{% set is_admin = group.membership_role in ['owner', 'admin'] %}
+{% macro command(action, member, label, symbol, style='', question='') %}
+  <form method="post" {% if question %}data-confirm="{{ question }}"{% endif %}>
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="member_id" value="{{ member.id }}">
+    {% if action == 'role' %}<input type="hidden" name="role" value="{{ 'member' if member.role == 'admin' else 'admin' }}">{% endif %}
+    <button type="submit" {% if style %}class="{{ style }}"{% endif %}>{{ icon(symbol) }}{{ label }}</button>
+  </form>
+{% endmacro %}
+{% macro row(member) %}
+  {% set stats = stats_by_user.get(member.id) %}
+  <li class="roster-row{% if member.id == g.user.id %} is-me{% endif %}">
+    <a class="roster-person avatar-profile-link" href="{{ url_for('group_member_profile', slug=group.slug, user_id=member.id) }}">
+      {{ avatar(member) }}
+      <span class="roster-name">
+        <strong>{{ member.name }}</strong>
+        {% if member.selected_title %}<small>{{ t(member.selected_title) }}</small>{% endif %}
+        <span class="meta-row">
+          {% if member.role != 'member' %}<span class="chip chip-gold">{{ role_label(member.role) }}</span>{% endif %}
+          {% if member.is_placeholder %}<span class="chip chip-warning">{{ t("Guest") }}</span>{% endif %}
+        </span>
+      </span>
+      <span class="ladder-score">
+        <span class="numeral">{{ stats.rating|round|int if stats else group.starting_rating }}</span>
+        {% if stats and stats.games %}{{ delta_chip(stats.last_delta) }}{% endif %}
+      </span>
+    </a>
+    {% if is_admin and member.role != 'owner' %}
+      <details class="menu" data-auto-close>
+        <summary class="icon-button" aria-label="{{ t('Manage {name}', name=member.name) }}">⋯</summary>
+        <div class="menu-panel">
+          <p class="menu-note">{{ member.email }}</p>
+          {% if not member.is_placeholder and not member.is_retired %}
+            {{ command('role', member, t("Make member again") if member.role == 'admin' else t("Make admin"), 'crown') }}
+          {% endif %}
+          {% if member.is_retired %}
+            {{ command('unretire', member, t("Bring back"), 'fire') }}
+          {% elif member.id != g.user.id %}
+            {{ command('retire', member, t("Retire"), 'ghost', '', t("Retire this player? They leave the leaderboard and new games, and keep their history. You can bring them back.")) }}
+          {% endif %}
+          {% if group.membership_role == 'owner' %}
+            {{ command('remove', member, t("Remove from the club"), 'trash', 'is-danger', t("Remove this player from the club? They lose access, and everyone needs a new invite link.")) }}
+          {% endif %}
+        </div>
+      </details>
+    {% endif %}
+  </li>
+{% endmacro %}
+{% block title %}{{ t("Players") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
-<section class="page-intro">
-  <div>
-    <p class="eyebrow">{{ t("Roster") }}</p>
-    <h1>{{ t("{group_name} members", group_name=group.name) }}</h1>
-  </div>
-  <span class="chip chip-accent">{{ icon('users') }}{{ members | length }}</span>
-</section>
+{% set active = members | rejectattr('is_retired') | list %}
+{% set retired = members | selectattr('is_retired') | list %}
+<div class="form-page-shell">
+  <section class="page-intro">
+    <div>
+      <h1>{{ t("Players") }}</h1>
+      <p>{% if active | length > 1 %}{{ t("{count} people, one throne.", count=active | length) }}{% else %}{{ t("Just you so far. Undefeated.") }}{% endif %}</p>
+    </div>
+    <div class="page-actions">
+      <a class="button" href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
+    </div>
+  </section>
 
-<article class="card">
-  <div class="table-scroll">
-    <table class="table-stack">
-      <thead>
-        <tr>
-          <th>{{ t("Player") }}</th>
-          {% if group.membership_role in ['owner', 'admin'] %}<th class="lb-optional">{{ t("Email") }}</th>{% endif %}
-          <th class="num">{{ t("Rating") }}</th>
-          <th class="num lb-optional">{{ t("Games") }}</th>
-          <th class="num">±</th>
-          {% if group.membership_role in ['owner', 'admin'] %}<th>{{ t("Manage") }}</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for member in members %}
-          {% set stats = stats_by_user.get(member.id) %}
-          <tr {% if member.id == g.user.id %}class="lb-row-me"{% endif %}>
-            <td>
-              <div class="person-cell">
-                <a class="avatar-link avatar-profile-link" aria-label="{{ t('View profile') }}: {{ member.name }}" href="{{ url_for('group_member_profile', slug=group.slug, user_id=member.id) }}">{{ avatar(member) }}</a>
-                <div>
-                  <a class="person-name" href="{{ url_for('group_member_profile', slug=group.slug, user_id=member.id) }}">{{ member.name }}</a>
-                  <span class="meta-row" style="margin-top: 0.15rem;">
-                    <span class="chip chip-muted">{{ role_label(member.role) }}</span>
-                    {% if member.is_former_employee %}<span class="chip chip-muted">{{ t("Former Employee") }}</span>{% endif %}
-                    {% if member.is_placeholder %}<span class="chip chip-warning">{{ t("Unclaimed") }}</span>{% endif %}
-                    {% if member.selected_title %}<span class="chip chip-gold">{{ icon('crown') }}{{ t(member.selected_title) }}</span>{% endif %}
-                  </span>
-                </div>
-              </div>
-            </td>
-            {% if group.membership_role in ['owner', 'admin'] %}<td class="lb-optional">{{ member.email }}</td>{% endif %}
-            <td class="num"><span class="lb-rating">{{ stats.rating|round|int if stats else group.starting_rating }}</span></td>
-            <td class="num lb-optional">{{ stats.games if stats else 0 }}</td>
-            <td class="num">{{ delta_chip(stats.last_delta if stats else 0) }}</td>
-            {% if group.membership_role in ['owner', 'admin'] %}
-              <td class="{{ 'stack-wide' if member.role != 'owner' else 'lb-optional' }}">
-                {% if member.role != 'owner' %}
-                  <div class="row-actions">
-                    <form method="post" class="inline-form">
-                      <input type="hidden" name="action" value="role">
-                      <input type="hidden" name="member_id" value="{{ member.id }}">
-                      <select name="role" style="width: auto; padding: 0.28rem 1.8rem 0.28rem 0.55rem; font-size: 0.8rem;">
-                        <option value="member" {% if member.role == 'member' %}selected{% endif %}>{{ t("Member") }}</option>
-                        <option value="admin" {% if member.role == 'admin' %}selected{% endif %}>{{ t("Admin") }}</option>
-                      </select>
-                      <button class="button button-small button-secondary" type="submit">{{ t("Save") }}</button>
-                    </form>
-                    {% if not member.is_former_employee %}
-                      <form method="post">
-                        <input type="hidden" name="action" value="mark_former_employee">
-                        <input type="hidden" name="member_id" value="{{ member.id }}">
-                        <button class="button button-small button-ghost" type="submit">{{ t("Mark former") }}</button>
-                      </form>
-                    {% endif %}
-                    {% if group.membership_role == 'owner' %}
-                      <form method="post" data-confirm="{{ t('Remove this member from the group?') }}">
-                        <input type="hidden" name="action" value="remove">
-                        <input type="hidden" name="member_id" value="{{ member.id }}">
-                        <button class="button button-small button-danger-ghost" type="submit">{{ icon('trash') }}{{ t("Remove") }}</button>
-                      </form>
-                    {% endif %}
-                  </div>
-                {% else %}
-                  <span class="chip chip-gold">{{ icon('crown') }}{{ t("Owner") }}</span>
-                {% endif %}
-              </td>
-            {% endif %}
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</article>
+  <article class="card">
+    <ul class="roster">{% for member in active %}{{ row(member) }}{% endfor %}</ul>
+  </article>
+  {% if retired %}
+    <details class="card fold roster-retired">
+      <summary>{{ icon('chevron-down') }}<h2>{{ t("Retired legends") }} ({{ retired | length }})</h2></summary>
+      <ul class="roster">{% for member in retired %}{{ row(member) }}{% endfor %}</ul>
+    </details>
+  {% endif %}
+  {% if group.membership_role != 'owner' %}
+    <form class="delete-row" method="post" data-confirm="{{ t('Leave this club? You need a new invite to come back.') }}">
+      <input type="hidden" name="action" value="leave">
+      <button class="button button-small button-danger-ghost" type="submit">{{ icon('signout') }}{{ t("Leave this club") }}</button>
+    </form>
+  {% endif %}
+</div>
 {% endblock %}

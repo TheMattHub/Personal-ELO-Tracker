@@ -6,25 +6,21 @@ from flask import flash, g, redirect, render_template, request, url_for
 
 from ..access import group_membership_or_404, login_required
 from ..db import get_db
-from ..presentation import result_label, tr
+from ..presentation import tr
 from ..routing import Routes
 from ..services.members import get_group_members
 from ..services.stats import (
     build_rating_series,
     get_achievements,
-    get_activity_nudges,
     get_belt_history,
     get_color_stats,
     get_group_leaderboard,
     get_group_records,
     get_hall_of_fame,
-    get_ladder_leaderboard,
     get_match_suggestions,
     get_monthly_activity,
     get_opening_stats,
-    get_player_trends,
     get_recent_matches,
-    get_team_standings,
 )
 
 routes = Routes()
@@ -36,11 +32,10 @@ def group_stats(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash(tr("You do not have access to this group."), "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
-    members = get_group_members(db, group["id"])
     match_rows = get_recent_matches(db, group["id"], limit=500)
     ratings = db.execute(
         """
@@ -82,72 +77,41 @@ def group_stats(slug: str):
     rivalry_rows = db.execute(
         """
         SELECT
-            MIN(u1.name, u2.name) AS player_one,
-            MAX(u1.name, u2.name) AS player_two,
-            COUNT(*) AS games,
-            SUM(CASE WHEN m.result = 'draw' THEN 1 ELSE 0 END) AS draws
+            u1.id AS left_id,
+            u2.id AS right_id,
+            u1.name AS player_one,
+            u2.name AS player_two,
+            COUNT(*) AS games
         FROM matches m
-        JOIN users u1 ON u1.id = m.white_user_id
-        JOIN users u2 ON u2.id = m.black_user_id
-        WHERE m.group_id = ? AND m.deleted_at IS NULL AND m.confirmation_status = 'confirmed'
-        GROUP BY player_one, player_two
-        HAVING COUNT(*) > 0
+        JOIN users u1 ON u1.id = MIN(m.white_user_id, m.black_user_id)
+        JOIN users u2 ON u2.id = MAX(m.white_user_id, m.black_user_id)
+        WHERE m.group_id = ? AND m.deleted_at IS NULL AND m.confirmation_status = 'confirmed' AND m.game_type = 'standard'
+        GROUP BY u1.id, u2.id
         ORDER BY games DESC, player_one
         LIMIT 10
         """,
         (group["id"],),
     ).fetchall()
 
-    busiest_day = db.execute(
-        """
-        SELECT played_at, COUNT(*) AS total
-        FROM matches
-        WHERE group_id = ? AND deleted_at IS NULL AND confirmation_status = 'confirmed'
-        GROUP BY played_at
-        ORDER BY total DESC, played_at DESC
-        LIMIT 1
-        """,
-        (group["id"],),
-    ).fetchone()
-
     chart_data = build_rating_series(ratings)
     braccio_chart_data = build_rating_series(braccio_ratings)
     monthly_activity = get_monthly_activity(db, group["id"])
 
-    average_games = round(mean([row["games"] for row in get_group_leaderboard(db, group["id"])]) if members else 0, 1)
     leaderboard = get_group_leaderboard(db, group["id"])
-    braccio_average_games = round(mean([row["games"] for row in get_ladder_leaderboard(db, group["id"], "braccio_mente")]) if members else 0, 1)
-    color_stats = get_color_stats(db, group["id"])
-    opening_stats = get_opening_stats(db, group["id"])
-    belt = get_belt_history(db, group["id"])
-    trends = get_player_trends(db, group["id"])
-    records = get_group_records(db, group["id"])
-    nudges = get_activity_nudges(db, group["id"])
-    achievements = get_achievements(db, group["id"])
-    team_standings = get_team_standings(db, group["id"])
-
     return render_template(
         "groups/stats.html",
         group=group,
-        members=members,
         match_rows=match_rows,
         rivalry_rows=rivalry_rows,
-        busiest_day=busiest_day,
         chart_data=chart_data,
         braccio_chart_data=braccio_chart_data,
         monthly_activity=monthly_activity,
-        leaderboard=leaderboard,
-        average_games=average_games,
-        braccio_average_games=braccio_average_games,
-        braccio_leaderboard=get_ladder_leaderboard(db, group["id"], "braccio_mente"),
-        color_stats=color_stats,
-        opening_stats=opening_stats,
-        belt=belt,
-        trends=trends,
-        records=records,
-        nudges=nudges,
-        achievements=achievements,
-        team_standings=team_standings,
+        average_games=round(mean(row["games"] for row in leaderboard), 1),
+        color_stats=get_color_stats(db, group["id"]),
+        opening_stats=get_opening_stats(db, group["id"]),
+        belt=get_belt_history(db, group["id"]),
+        records=get_group_records(db, group["id"]),
+        achievements=get_achievements(db, group["id"]),
     )
 
 
@@ -155,8 +119,21 @@ def group_stats(slug: str):
 @login_required
 def group_suggestions(slug: str):
     group = group_membership_or_404(slug)
-    suggestions = get_match_suggestions(get_db(), group["id"], limit=12, user_id=g.user["id"])
-    return render_template("groups/suggestions.html", group=group, suggestions=suggestions)
+    db = get_db()
+    challenged = db.execute(
+        """
+        SELECT CASE WHEN challenger_user_id = ? THEN challenged_user_id ELSE challenger_user_id END AS user_id
+        FROM challenges
+        WHERE group_id = ? AND status IN ('open', 'accepted') AND ? IN (challenger_user_id, challenged_user_id)
+        """,
+        (g.user["id"], group["id"], g.user["id"]),
+    ).fetchall()
+    return render_template(
+        "groups/suggestions.html",
+        group=group,
+        suggestions=get_match_suggestions(db, group["id"], limit=12, user_id=g.user["id"]),
+        challenged_ids={row["user_id"] for row in challenged},
+    )
 
 
 @routes.route("/groups/<slug>/head-to-head")
@@ -167,6 +144,22 @@ def group_head_to_head(slug: str):
     members = get_group_members(db, group["id"])
     left_id = request.args.get("left", "").strip()
     right_id = request.args.get("right", "").strip()
+    if not left_id and not right_id:
+        # Open on something worth reading: me against the person I play most
+        rival = db.execute(
+            """
+            SELECT CASE WHEN white_user_id = ? THEN black_user_id ELSE white_user_id END AS id
+            FROM matches
+            WHERE group_id = ? AND deleted_at IS NULL AND confirmation_status = 'confirmed'
+              AND game_type = 'standard' AND (white_user_id = ? OR black_user_id = ?)
+            GROUP BY 1
+            ORDER BY COUNT(*) DESC, MAX(id) DESC
+            LIMIT 1
+            """,
+            (g.user["id"], group["id"], g.user["id"], g.user["id"]),
+        ).fetchone()
+        if rival:
+            left_id, right_id = str(g.user["id"]), str(rival["id"])
     comparison = None
     summary = None
     selected_players = None
@@ -220,7 +213,6 @@ def group_head_to_head(slug: str):
         selected_players=selected_players,
         left_id=left_id,
         right_id=right_id,
-        result_label=result_label,
     )
 
 
@@ -255,4 +247,11 @@ def group_winners(slug: str):
         """,
         (group["id"], group["id"]),
     ).fetchall()
-    return render_template("groups/winners.html", group=group, hall_of_fame=hall_of_fame, season_summaries=season_summaries)
+    return render_template(
+        "groups/winners.html",
+        group=group,
+        hall_of_fame=hall_of_fame,
+        season_summaries=season_summaries,
+        belt=get_belt_history(db, group["id"]),
+        records=get_group_records(db, group["id"]),
+    )

@@ -22,6 +22,10 @@
   dialog.addEventListener("close", () => {
     fetch(read.action, { method: "POST", redirect: "manual", keepalive: true }).catch(() => {});
   });
-  dialog.showModal();
-  show(0);
+  /* On the page of a game that was just saved, the new ratings come first. */
+  const wait = document.querySelector(".saved-card") ? 1800 : 400;
+  setTimeout(() => {
+    dialog.showModal();
+    show(0);
+  }, wait);
 })();

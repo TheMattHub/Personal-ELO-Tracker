@@ -64,7 +64,7 @@ def system_data():
             member_id = int(request.form["member_id"])
             owned_group = owner_group_or_none(group_id)
             if owned_group is None:
-                flash(tr("Only group owners can remove members."), "danger")
+                flash(tr("Only club owners can remove members."), "danger")
                 return redirect(url_for("system_data"))
             if member_id == g.user["id"]:
                 flash(tr("You cannot remove yourself from this page."), "danger")
@@ -79,10 +79,10 @@ def system_data():
                 (group_id, member_id),
             ).fetchone()
             if target_member is None:
-                flash(tr("Member not found in this group."), "danger")
+                flash(tr("Member not found in this club."), "danger")
                 return redirect(url_for("system_data"))
             if target_member["role"] == "owner":
-                flash(tr("Owners cannot be removed from their group."), "danger")
+                flash(tr("Owners cannot be removed from their club."), "danger")
                 return redirect(url_for("system_data"))
             db.execute(
                 """
@@ -105,9 +105,9 @@ def system_data():
                 g.user["email"],
             )
             if removed_from_db:
-                flash(tr("Member removed from the group and deleted from the database."), "success")
+                flash(tr("Member removed from the club and deleted from the database."), "success")
             else:
-                flash(tr("Member removed from the group. Account kept in the database to preserve history."), "success")
+                flash(tr("Member removed from the club. Account kept in the database to preserve history."), "success")
             if email_status == "sent":
                 flash(tr("Removal email sent."), "success")
             elif email_status == "logged":
@@ -131,7 +131,7 @@ def system_data():
                 (user_id,),
             ).fetchone()["total"]
             if active_memberships > 0:
-                flash(tr("This account still belongs to an active group."), "danger")
+                flash(tr("This account still belongs to an active club."), "danger")
                 return redirect(url_for("system_data"))
             if not can_delete_user_fully(db, user_id):
                 flash(tr("This account cannot be deleted because it has historical records."), "danger")

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from flask import g
 
+from ..db import create_user
 from ..definitions import TIME_CONTROL_PRESETS
 from ..invites import add_member, invite_url
 from ..mail import (
@@ -104,21 +105,14 @@ def resolve_guest_player(db, group, email: str, *, created_by_user_id: int, name
         ).fetchone()
         if membership:
             return existing_user["id"], None
-        raise ValueError("This email already belongs to a registered account. Ask that player to join the group first.")
+        raise ValueError("This email already belongs to a registered account. Ask that player to join the club first.")
 
     invite_status = None
     if existing_user is None:
-        user_id = db.insert_and_get_id(
-            """
-            INSERT INTO users (name, email, password_hash, is_placeholder, placeholder_created_by)
-            VALUES (?, ?, ?, 1, ?)
-            """,
-            (
-                name or placeholder_name_from_email(normalized_email),
-                normalized_email,
-                "!",  # Not a hash, so no password ever matches.
-                created_by_user_id,
-            ),
+        # "!" is not a hash, so no password ever matches.
+        user_id = create_user(db, name or placeholder_name_from_email(normalized_email), normalized_email, "!")
+        db.execute(
+            "UPDATE users SET is_placeholder = 1, placeholder_created_by = ? WHERE id = ?", (created_by_user_id, user_id)
         )
         existing_user = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     membership = db.execute(
@@ -159,10 +153,10 @@ def resolve_match_payload_players(db, group, payload: dict, *, created_by_user_i
     return None, invite_statuses
 
 
-def validate_match_payload(db, group_id: int, payload: dict, *, allow_former_employees: bool = False) -> str | None:
+def validate_match_payload(db, group_id: int, payload: dict, *, allow_retired: bool = False) -> str | None:
     members = get_group_members(db, group_id)
     member_ids = {member["id"] for member in members}
-    former_employee_ids = {member["id"] for member in members if member["is_former_employee"]}
+    retired_ids = {member["id"] for member in members if member["is_retired"]}
     participant_ids = [payload["white_user_id"], payload["black_user_id"]]
     if payload["white_partner_user_id"]:
         participant_ids.append(payload["white_partner_user_id"])
@@ -174,9 +168,9 @@ def validate_match_payload(db, group_id: int, payload: dict, *, allow_former_emp
     if payload["white_user_id"] == payload["black_user_id"]:
         return "A match needs two different players."
     if any(player_id not in member_ids for player_id in participant_ids):
-        return "All selected players must be members of the group."
-    if not allow_former_employees and any(player_id in former_employee_ids for player_id in participant_ids):
-        return "Former employee accounts cannot be selected for new matches."
+        return "All selected players must be members of the club."
+    if not allow_retired and any(player_id in retired_ids for player_id in participant_ids):
+        return "Retired players cannot play new games. Bring them back first."
     if len(participant_ids) != len(set(participant_ids)):
         return "Each player can only appear once in a match."
     if payload["game_type"] == "one_arm_one_brain" and (
@@ -192,7 +186,7 @@ def validate_match_payload(db, group_id: int, payload: dict, *, allow_former_emp
     if payload["season_id"] is not None and db.execute(
         "SELECT 1 FROM seasons WHERE id = ? AND group_id = ?", (payload["season_id"], group_id)
     ).fetchone() is None:
-        return "Choose a season of this group."
+        return "Choose a season of this club."
     if payload["time_control_base_seconds"] is not None and payload["time_control_base_seconds"] <= 0:
         return "Time control needs a positive starting time."
     if payload["time_control_increment_seconds"] is not None and payload["time_control_increment_seconds"] < 0:

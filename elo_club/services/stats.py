@@ -59,7 +59,7 @@ def get_ladder_leaderboard(db, group_id: int, ladder_type: str = "standard"):
             )
             GROUP BY user_id
          )
-        SELECT u.id, u.name, u.email, u.avatar_color, u.avatar_icon, u.tagline, COALESCE(latest.rating_after, g.starting_rating) AS rating,
+        SELECT u.id, u.name, u.email, u.avatar_color, u.avatar_icon, u.tagline, m.is_retired, COALESCE(latest.rating_after, g.starting_rating) AS rating,
                 COALESCE(latest.delta, 0) AS last_delta, COALESCE(stats.games, 0) AS games,
                 COALESCE(stats.wins, 0) AS wins, COALESCE(stats.draws, 0) AS draws,
                 COALESCE(stats.games, 0) - COALESCE(stats.wins, 0) - COALESCE(stats.draws, 0) AS losses
@@ -362,7 +362,7 @@ def get_activity_nudges(db, group_id: int):
             UNION ALL
             SELECT black_partner_user_id AS user_id, played_at FROM matches WHERE group_id = ? AND deleted_at IS NULL AND confirmation_status = 'confirmed' AND black_partner_user_id IS NOT NULL
         ) played ON played.user_id = u.id
-        WHERE ms.group_id = ? AND ms.is_active = 1
+        WHERE ms.group_id = ? AND ms.is_active = 1 AND ms.is_retired = 0
         GROUP BY u.id, u.name
         ORDER BY (last_played IS NOT NULL) DESC, last_played ASC, lower(u.name)
         """,
@@ -372,10 +372,10 @@ def get_activity_nudges(db, group_id: int):
 
 
 def get_achievements(db, group_id: int):
-    leaderboard = get_group_leaderboard(db, group_id)
+    leaderboard = [row for row in get_group_leaderboard(db, group_id) if not row["is_retired"]]
     trends = get_player_trends(db, group_id)
     results = []
-    if leaderboard:
+    if leaderboard and leaderboard[0]["games"]:
         top = leaderboard[0]
         results.append({"title": "Table Boss", "player": top["name"], "description": tr("Current rating leader.")})
     most_draws = max(leaderboard, key=lambda row: row["draws"], default=None)
@@ -503,7 +503,7 @@ def get_team_standings(db, group_id: int):
 
 
 def get_match_suggestions(db, group_id: int, limit: int = 4, user_id: int | None = None):
-    players = get_group_leaderboard(db, group_id)
+    players = [player for player in get_group_leaderboard(db, group_id) if not player["is_retired"]]
     group_row = db.execute(
         "SELECT default_k_factor FROM groups_workspace WHERE id = ?",
         (group_id,),
@@ -564,7 +564,7 @@ def get_match_suggestions(db, group_id: int, limit: int = 4, user_id: int | None
 
 
 def get_hall_of_fame(db, group_id: int):
-    champions = get_group_leaderboard(db, group_id)
+    champions = [player for player in get_group_leaderboard(db, group_id) if player["games"] and not player["is_retired"]]
     champion = champions[0] if champions else None
     most_wins = db.execute(
         """

@@ -82,7 +82,7 @@ def group_coffee(slug: str):
                 db.commit()
                 flash(tr("Coffee debt recorded."), "success")
             else:
-                flash(tr("Pick two different players from this group."), "danger")
+                flash(tr("Pick two different players from this club."), "danger")
         elif action == "optimize":
             if group["membership_role"] not in {"owner", "admin"}:
                 flash(tr("Only admins can optimize coffee debts."), "danger")
@@ -180,5 +180,5 @@ def group_coffee(slug: str):
         balances=balances,
         coffee_summary=coffee_summary,
         treat_units=TREAT_UNIT_VALUES,
-        eligible_members=[member for member in members if not member["is_former_employee"]],
+        eligible_members=[member for member in members if not member["is_retired"]],
     )

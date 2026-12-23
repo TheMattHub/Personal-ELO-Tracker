@@ -40,6 +40,7 @@
 {% endmacro %}
 
 {% block content %}
+{% set alone = leaderboard | length < 2 %}
 {% set trend_map = {} %}
 {% for trend in trends %}{% set _ = trend_map.update({trend.user_id: trend}) %}{% endfor %}
 {% set people = {} %}
@@ -92,18 +93,19 @@
           </div>
         </div>
         <p class="you-line">
-          {% if not standing.player.games %}{{ t("No games yet. Everybody is a grandmaster until move one.") }}
+          {% if alone %}{{ t("Undefeated, because nobody else is here. Send the link and find a victim.") }}
+          {% elif not standing.player.games %}{{ t("No games yet. Everybody is a grandmaster until move one.") }}
           {% elif standing.above %}{{ t("{points} points behind {name}. Rude of them, really.", points=standing.gap_above, name=standing.above.name) }}
           {% elif standing.gap_below is not none %}{{ t("Top of the table, {points} points clear. Everyone wants your chair.", points=standing.gap_below) }}
           {% else %}{{ t("First out of one. A flawless record.") }}{% endif %}
         </p>
         <div class="button-row">
-          {% if leaderboard | length > 1 %}
+          {% if not alone %}
             {% set rival = standing.above or leaderboard[1] %}
             {% if 'group_play' in endpoints %}<a class="button button-basil" href="{{ url_for('group_play', slug=group.slug) }}">{{ icon('pawn') }}{{ t("Play now") }}</a>
             {% else %}<a class="button button-basil" href="{{ url_for('group_challenges', slug=group.slug, opponent=rival.id) }}">{{ icon('target') }}{{ t("Challenge {name}", name=rival.name.split()[0]) }}</a>{% endif %}
           {% else %}
-            <a class="button button-secondary" href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
+            <a class="button" href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
           {% endif %}
         </div>
       </article>
@@ -123,6 +125,7 @@
   </div>
 </section>
 
+{% if not alone %}
 <article class="card ladder-card">
   <div class="section-head">
     <h2>{{ t("Leaderboard") }}</h2>
@@ -160,7 +163,7 @@
       <strong>{{ t("Nobody") }}</strong><p>{{ t("The kitchen is cold. Win two in a row.") }}</p>
     {% endif %}
   </a>
-  {% set missing = nudges.inactive_players | first %}
+  {% set missing = nudges.inactive_players | rejectattr('last_played', 'none') | first or nudges.inactive_players | first %}
   <a class="tile card-plum" href="{{ url_for('group_challenges', slug=group.slug) }}">
     {{ icon('ghost') }}<small>{{ t("Missing in action") }}</small>
     <strong>{{ missing.name if missing else t("Nobody") }}</strong>
@@ -230,5 +233,6 @@
     </article>
   </div>
 </div>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endblock %}

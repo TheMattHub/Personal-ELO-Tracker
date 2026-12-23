@@ -22,10 +22,6 @@ TREAT_UNIT_VALUES = {
 
 ACHIEVEMENT_BACKFILL_KEY = "achievement_backfill_v2026_12_23"
 
-FORMER_EMPLOYEE_AVATAR_ICON = "former-employee-tombstone"
-
-FORMER_EMPLOYEE_TITLE = "Former Employee"
-
 BASE_AVATAR_CHOICES = [
     ("initials", "Initials"),
     ("king", "King"),
@@ -274,4 +270,4 @@ def achievement_avatar_key(icon_name: str | None) -> str | None:
         return icon_name.split(":", 1)[1]
     return None
 
-valid_avatar_icons = {code for code, _ in BASE_AVATAR_CHOICES} | reward_avatar_icon_codes | {"uploaded", FORMER_EMPLOYEE_AVATAR_ICON}
+valid_avatar_icons = {code for code, _ in BASE_AVATAR_CHOICES} | reward_avatar_icon_codes | {"uploaded"}

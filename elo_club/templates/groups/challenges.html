@@ -53,6 +53,7 @@
     <h1>{{ t("Challenges") }}</h1>
     <p>{{ t("Pick a victim. Politely.") }}</p>
   </div>
+  <div class="page-actions"><a class="button button-secondary button-small" href="{{ url_for('group_suggestions', slug=group.slug) }}">{{ icon('spark') }}{{ t("Who is worth the most?") }}</a></div>
 </section>
 
 <div class="log-layout">

@@ -131,7 +131,7 @@ def create_tournament(db, group, members) -> str:
     if not name or tournament_format not in FORMATS:
         raise ValueError(tr("Give the tournament a name and a format."))
     if len(selected) < 2 or not selected <= {member["id"] for member in members}:
-        raise ValueError(tr("Pick at least two players from this group."))
+        raise ValueError(tr("Pick at least two players from this club."))
     seeded = [row["id"] for row in get_group_leaderboard(db, group["id"]) if row["id"] in selected]
     tournament_id = db.insert_and_get_id(
         "INSERT INTO tournaments (group_id, name, format, status, created_by) VALUES (?, ?, ?, 'active', ?)",

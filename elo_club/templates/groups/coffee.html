@@ -5,19 +5,19 @@
   <div class="treat-meter">
     {% if breakdown.cakes %}
       <span class="treat-pill">
-        <img src="{{ url_for('static', filename='icons/treat-cake.png') }}" alt="cake">
+        <img src="{{ url_for('static', filename='icons/treat-cake.svg') }}" alt="cake">
         <strong>{{ breakdown.cakes }}</strong>
       </span>
     {% endif %}
     {% if breakdown.pizzas %}
       <span class="treat-pill">
-        <img src="{{ url_for('static', filename='icons/treat-pizza.png') }}" alt="pizza">
+        <img src="{{ url_for('static', filename='icons/treat-pizza.svg') }}" alt="pizza">
         <strong>{{ breakdown.pizzas }}</strong>
       </span>
     {% endif %}
     {% if breakdown.coffees or total_coffees == 0 %}
       <span class="treat-pill">
-        <img src="{{ url_for('static', filename='icons/treat-coffee.png') }}" alt="coffee">
+        <img src="{{ url_for('static', filename='icons/treat-coffee.svg') }}" alt="coffee">
         <strong>{{ breakdown.coffees if total_coffees else 0 }}</strong>
       </span>
     {% endif %}
@@ -28,21 +28,21 @@
     {% if breakdown.cakes %}
       <div class="coffee-balance-icon-row">
         {% for _ in range(breakdown.cakes) %}
-          <img class="coffee-token coffee-token-cake" src="{{ url_for('static', filename='icons/treat-cake.png') }}" alt="" style="animation-delay: {{ (loop.index0 * 0.08)|round(2) }}s;">
+          <img class="coffee-token coffee-token-cake" src="{{ url_for('static', filename='icons/treat-cake.svg') }}" alt="" style="animation-delay: {{ (loop.index0 * 0.08)|round(2) }}s;">
         {% endfor %}
       </div>
     {% endif %}
     {% if breakdown.pizzas %}
       <div class="coffee-balance-icon-row">
         {% for _ in range(breakdown.pizzas) %}
-          <img class="coffee-token coffee-token-pizza" src="{{ url_for('static', filename='icons/treat-pizza.png') }}" alt="" style="animation-delay: {{ (breakdown.cakes * 0.08 + loop.index0 * 0.08)|round(2) }}s;">
+          <img class="coffee-token coffee-token-pizza" src="{{ url_for('static', filename='icons/treat-pizza.svg') }}" alt="" style="animation-delay: {{ (breakdown.cakes * 0.08 + loop.index0 * 0.08)|round(2) }}s;">
         {% endfor %}
       </div>
     {% endif %}
     {% if breakdown.coffees %}
       <div class="coffee-balance-icon-row">
         {% for _ in range(breakdown.coffees) %}
-          <img class="coffee-token coffee-token-coffee" src="{{ url_for('static', filename='icons/treat-coffee.png') }}" alt="" style="animation-delay: {{ ((breakdown.cakes + breakdown.pizzas) * 0.08 + loop.index0 * 0.08)|round(2) }}s;">
+          <img class="coffee-token coffee-token-coffee" src="{{ url_for('static', filename='icons/treat-coffee.svg') }}" alt="" style="animation-delay: {{ ((breakdown.cakes + breakdown.pizzas) * 0.08 + loop.index0 * 0.08)|round(2) }}s;">
         {% endfor %}
       </div>
     {% endif %}
@@ -67,7 +67,7 @@
         {{ avatar({"id": first.creditor_user_id, "name": first.creditor_name, "avatar_color": first.creditor_avatar_color, "avatar_icon": first.creditor_avatar_icon}, 'avatar-sm') }}
       </span>
       <div class="debt-story">
-        <strong>{{ first.debtor_name }} {{ t("owes") }} {{ first.creditor_name }}</strong>
+        <strong>{{ t("{debtor} owes {creditor}", debtor=first.debtor_name, creditor=first.creditor_name) }}</strong>
         {{ treat_meter(pair.breakdown, pair.total) }}
       </div>
       {% if pair.can_settle %}
@@ -79,13 +79,13 @@
       {% endif %}
     </div>
     {% if pair.debts|length == 1 %}
-      <p class="debt-why">{{ pair.label }}{% if first.reason %} · {{ first.reason }}{% endif %} · {{ first.created_at[:10] }}</p>
+      <p class="debt-why">{{ pair.label }}{% if first.reason %} · {{ first.reason }}{% endif %} · {{ day(first.created_at) }}</p>
     {% else %}
       <details class="debt-lines">
         <summary>{{ pair.label }} · {{ t("see each one") }}</summary>
         {% for debt in pair.debts %}
           <div class="debt-line">
-            <span>{{ debt.amount_label }}{% if debt.reason %} · {{ debt.reason }}{% endif %} · {{ debt.created_at[:10] }}</span>
+            <span>{{ debt.amount_label }}{% if debt.reason %} · {{ debt.reason }}{% endif %} · {{ day(debt.created_at) }}</span>
             {% if pair.can_settle %}
               <form method="post">
                 <input type="hidden" name="action" value="settle">
@@ -152,7 +152,7 @@
         <label class="result-choice choice-box">
           <input type="radio" name="unit" value="{{ unit }}" {% if loop.first %}checked{% endif %}>
           <span>
-            <img src="{{ url_for('static', filename='icons/treat-' ~ unit ~ '.png') }}" alt="">
+            <img src="{{ url_for('static', filename='icons/treat-' ~ unit ~ '.svg') }}" alt="">
             <strong>{{ label }}</strong>
             {% if treat_units[unit] > 1 %}<small>= {{ treat_units[unit] }} ☕</small>{% endif %}
           </span>
@@ -197,17 +197,18 @@
       <div class="list-stack">
         {% for pair in debt_pairs if pair.is_mine %}{{ debt_card(pair) }}{% endfor %}
         {% set others = debt_pairs|rejectattr('is_mine')|list %}
-        {% if others and others|length < debt_pairs|length %}
+        {% if others and others|length == debt_pairs|length %}
+          <p class="subtle-note">{{ t("You owe nothing and nobody owes you. Suspicious.") }}</p>
+        {% endif %}
+        {% if others %}
           <details class="fold">
             <summary>{{ icon('chevron-down') }}<strong>{{ t("Everyone else's tabs") }} ({{ others|length }})</strong></summary>
             <div class="list-stack">{% for pair in others %}{{ debt_card(pair) }}{% endfor %}</div>
           </details>
-        {% else %}
-          {% for pair in others %}{{ debt_card(pair) }}{% endfor %}
         {% endif %}
         {% if not debt_pairs %}
           <div class="empty-state">
-            <img src="{{ url_for('static', filename='icons/treat-cake.png') }}" alt="" style="width: 2.6rem; height: 2.6rem; object-fit: contain;">
+            <img src="{{ url_for('static', filename='icons/treat-cake.svg') }}" alt="" style="width: 2.6rem; height: 2.6rem; object-fit: contain;">
             <strong>{{ t("Nothing outstanding. Respect.") }}</strong>
             <p>{{ t("The board is clear, the coffee machine is calm, and nobody owes dessert.") }}</p>
           </div>

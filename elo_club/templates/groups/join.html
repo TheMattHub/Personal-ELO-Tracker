@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ t("Join group") }} · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("Join club") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="auth-shell">
   <form class="card form-card" method="post" action="{{ url_for('join_group') }}">
@@ -14,12 +14,9 @@
       <input type="hidden" name="invite_code" value="{{ invite_code }}">
       <button class="button" type="submit">{{ icon('key') }}{{ t("Join {group_name}", group_name=invited_group.name) }}</button>
     {% else %}
-      <div>
-        <p class="eyebrow">{{ t("Invitation") }}</p>
-        <h1>{{ t("Join a group") }}</h1>
-      </div>
+      <h1>{{ t("Join a club") }}</h1>
       <p class="subtle-note">{{ t("The easy way is to open the invite link you were sent. You can also type its two parts here.") }}</p>
-      <label>{{ t("Group slug") }}
+      <label>{{ t("Club name in the link") }}
         <input type="text" name="slug" value="{{ slug }}" autocapitalize="none" required>
       </label>
       <label>{{ t("Invite code") }}

@@ -7,12 +7,11 @@ from flask import current_app, g, url_for
 from .assets import static_version
 from .db import get_db
 from .definitions import (
-    FORMER_EMPLOYEE_AVATAR_ICON,
     TIME_CONTROL_PRESETS,
     TREAT_UNIT_VALUES,
     achievement_avatar_key,
 )
-from .i18n import translate_text
+from .i18n import MONTHS, translate_text
 
 
 def existing_icon(name: str) -> str | None:
@@ -43,8 +42,6 @@ def avatar_asset(icon_name: str | None, user_id: int | None = None) -> str | Non
         return None
     if icon_name == "uploaded" and user_id:
         return url_for("uploaded_avatar", user_id=user_id, v=uploaded_avatar_version(user_id))
-    if icon_name == FORMER_EMPLOYEE_AVATAR_ICON:
-        return url_for("static", filename="icons/avatar-former-employee-tombstone.png")
     achievement_key = achievement_avatar_key(icon_name)
     if achievement_key:
         return achievement_reward_asset(achievement_key)
@@ -222,6 +219,23 @@ def ago_label(played_at: str | None) -> str:
     if days < 365:
         return tr("{count} months ago", count=days // 30)
     return tr("over a year ago")
+
+
+def month_label(month_key: str, short: bool = False) -> str:
+    """2026-03 as "Mar 2026", or "Mar" when ``short``."""
+    year, month = month_key.split("-")[:2]
+    name = MONTHS[getattr(g, "lang", "en")][int(month) - 1]
+    return name if short else f"{name} {year}"
+
+
+def day_label(day: str | None) -> str:
+    """2026-03-26 as "26 Mar", with the year unless it is this one."""
+    try:
+        date = datetime.fromisoformat((day or "")[:10]).date()
+    except ValueError:
+        return day or ""
+    label = f"{date.day} {MONTHS[getattr(g, 'lang', 'en')][date.month - 1]}"
+    return label if date.year == datetime.now().year else f"{label} {date.year}"
 
 
 def challenge_age_label(created_at: str | None) -> str:

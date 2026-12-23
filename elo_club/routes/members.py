@@ -4,7 +4,6 @@ from flask import flash, g, redirect, render_template, request, url_for
 
 from ..access import group_admin_required, group_membership_or_404, login_required
 from ..db import get_db
-from ..definitions import FORMER_EMPLOYEE_AVATAR_ICON, FORMER_EMPLOYEE_TITLE
 from ..presentation import tr
 from ..routing import Routes
 from ..services.achievements import get_trophy_shelf
@@ -27,16 +26,32 @@ def group_members(slug: str):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash("You do not have access to this group.", "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
     if request.method == "POST":
         action = request.form.get("action", "role")
+        if action == "leave":
+            left = db.execute(
+                """
+                UPDATE memberships
+                SET is_active = 0, team_id = NULL
+                WHERE group_id = ? AND user_id = ? AND role != 'owner'
+                RETURNING id
+                """,
+                (group["id"], g.user["id"]),
+            ).fetchall()
+            db.commit()
+            if not left:
+                flash(tr("The owner cannot leave the club."), "danger")
+                return redirect(url_for("group_members", slug=slug))
+            flash(tr("You left {group_name}. The door stays open.", group_name=group["name"]), "success")
+            return redirect(url_for("index"))
         member_id = int(request.form["member_id"])
         if action == "remove":
             if group["membership_role"] != "owner":
-                flash(tr("Only group owners can remove members."), "danger")
+                flash(tr("Only club owners can remove members."), "danger")
                 return redirect(url_for("group_members", slug=slug))
             db.execute(
                 """
@@ -48,47 +63,31 @@ def group_members(slug: str):
             )
             db.execute("UPDATE groups_workspace SET invite_code = ? WHERE id = ?", (new_invite_code(), group["id"]))
             db.commit()
-            flash(tr("Member removed. The group has a new invite link, so the old one stopped working."), "success")
+            flash(tr("Member removed. The club has a new invite link, so the old one stopped working."), "success")
             return redirect(url_for("group_members", slug=slug))
 
-        if action == "mark_former_employee":
+        if action in {"retire", "unretire"}:
             try:
                 group_admin_required(group)
             except PermissionError:
-                flash(tr("Only admins can update member accounts."), "danger")
+                flash(tr("Only admins can retire players."), "danger")
                 return redirect(url_for("group_members", slug=slug))
-            if member_id == g.user["id"]:
-                flash(tr("You cannot mark your own account as former employee."), "danger")
-                return redirect(url_for("group_members", slug=slug))
-            target_member = db.execute(
+            changed = db.execute(
                 """
-                SELECT u.id, m.role
-                FROM memberships m
-                JOIN users u ON u.id = m.user_id
-                WHERE m.group_id = ? AND m.user_id = ? AND m.is_active = 1
+                UPDATE memberships
+                SET is_retired = ?
+                WHERE group_id = ? AND user_id = ? AND user_id != ? AND is_active = 1 AND role != 'owner'
+                RETURNING id
                 """,
-                (group["id"], member_id),
-            ).fetchone()
-            if target_member is None:
-                flash(tr("Member not found in this group."), "danger")
-                return redirect(url_for("group_members", slug=slug))
-            if target_member["role"] == "owner":
-                flash(tr("Owners cannot be marked as former employees from this page."), "danger")
-                return redirect(url_for("group_members", slug=slug))
-            db.execute(
-                """
-                UPDATE users
-                SET is_former_employee = 1,
-                    selected_title = ?,
-                    avatar_icon = ?,
-                    avatar_color = '#5e6973',
-                    tagline = COALESCE(NULLIF(tagline, ''), ?)
-                WHERE id = ?
-                """,
-                (FORMER_EMPLOYEE_TITLE, FORMER_EMPLOYEE_AVATAR_ICON, FORMER_EMPLOYEE_TITLE, member_id),
-            )
+                (int(action == "retire"), group["id"], member_id, g.user["id"]),
+            ).fetchall()
             db.commit()
-            flash(tr("Member marked as former employee."), "success")
+            if not changed:
+                flash(tr("That player cannot be retired."), "danger")
+            elif action == "retire":
+                flash(tr("Retired. The history stays, the trash talk too."), "success")
+            else:
+                flash(tr("Back from retirement. The comeback is on."), "success")
             return redirect(url_for("group_members", slug=slug))
 
         try:
@@ -124,13 +123,13 @@ def group_member_profile(slug: str, user_id: int):
     try:
         group = group_membership_or_404(slug)
     except PermissionError:
-        flash("You do not have access to this group.", "danger")
+        flash(tr("You do not have access to this club."), "danger")
         return redirect(url_for("index"))
 
     db = get_db()
     profile = get_group_member_profile(db, group["id"], user_id)
     if profile is None:
-        flash(tr("Member not found in this group."), "danger")
+        flash(tr("Member not found in this club."), "danger")
         return redirect(url_for("group_members", slug=slug))
 
     leaderboard = get_group_leaderboard(db, group["id"])
@@ -139,7 +138,8 @@ def group_member_profile(slug: str, user_id: int):
     profile_series = build_member_series(db, group["id"], user_id)
     color_row = next((row for row in get_color_stats(db, group["id"]) if row["id"] == user_id), None)
     trend = next((row for row in get_player_trends(db, group["id"]) if row["user_id"] == user_id), None)
-    rank = next((index for index, row in enumerate(leaderboard, start=1) if row["id"] == user_id), None)
+    ladder = [row["id"] for row in leaderboard if not row["is_retired"]]
+    rank = ladder.index(user_id) + 1 if user_id in ladder else None
     return render_template(
         "groups/member_profile.html",
         group=group,
@@ -150,7 +150,7 @@ def group_member_profile(slug: str, user_id: int):
         color_row=color_row,
         trend=trend,
         rank=rank,
-        member_count=len(leaderboard),
+        member_count=len(ladder),
         shelf=get_trophy_shelf(db, user_id, group["id"], show_locked=user_id == g.user["id"]),
         rivals=get_rivals(db, group["id"], user_id),
     )

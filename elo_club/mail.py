@@ -81,7 +81,7 @@ def send_group_removal_email(
 ) -> str:
     subject = tr("Removed from {group_name}", group_name=group_name)
     body = tr(
-        "Hello {member_name},\n\nYou have been removed from the group \"{group_name}\" in Lunchbreak ELO by {removed_by_name} ({removed_by_email}).\nIf you think this was a mistake, reply to this email or contact that person directly.\n",
+        "Hello {member_name},\n\nYou have been removed from the club \"{group_name}\" in Lunchbreak ELO by {removed_by_name} ({removed_by_email}).\nIf you think this was a mistake, reply to this email or contact that person directly.\n",
         member_name=member_name,
         group_name=group_name,
         removed_by_name=removed_by_name,

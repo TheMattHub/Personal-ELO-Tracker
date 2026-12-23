@@ -576,6 +576,8 @@ def drawings() -> dict[str, str]:
     """Every file name with its SVG."""
     definitions = runpy.run_path(str(ROOT / "elo_club" / "definitions.py"))["ACHIEVEMENT_DEFINITIONS"]
     files = {f"avatar-{name}.svg": svg(draw(), "-2 -2 104 104") for name, draw in AVATARS.items()}
+    for name, draw in {"coffee": cup, "pizza": pizza, "cake": cake}.items():
+        files[f"treat-{name}.svg"] = svg(draw(), "-2 -2 104 104")
     for item in definitions:
         emblem = EMBLEMS[item["family"]](item["level"])
         files[f"achievement-reward-{item['key']}.svg"] = medal(item["category"], item["tier"], emblem)

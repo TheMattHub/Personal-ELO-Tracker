@@ -6,9 +6,9 @@
 {% block title %}{{ profile.name }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% macro rival(person, label, note) %}
-  <a class="tile rival" href="{{ url_for('group_head_to_head', slug=group.slug, left=profile.id, right=person.id) }}">
+  <a class="tile foe" href="{{ url_for('group_head_to_head', slug=group.slug, left=profile.id, right=person.id) }}">
     {{ avatar(person) }}
-    <span><small>{{ label }}</small><strong>{{ person.name }}</strong><span class="rival-note">{{ note }}</span></span>
+    <span><small>{{ label }}</small><strong>{{ person.name }}</strong><span class="foe-note">{{ note }}</span></span>
   </a>
 {% endmacro %}
 {% block content %}
@@ -18,14 +18,14 @@
   <aside class="profile-side">
     {{ player_card(profile, shelf, stats if stats and stats.games else none, rank if stats and stats.games else none, member_count, club=group) }}
     <div class="meta-row profile-chips">
-      <span class="chip">{{ role_label(profile.role) }}</span>
-      {% if profile.is_former_employee %}<span class="chip">{{ t("Former Employee") }}</span>{% endif %}
-      {% if profile.is_placeholder %}<span class="chip chip-warning">{{ t("Unclaimed") }}</span>{% endif %}
+      {% if profile.role != 'member' %}<span class="chip">{{ role_label(profile.role) }}</span>{% endif %}
+      {% if profile.is_retired %}<span class="chip">{{ t("Retired") }}</span>{% endif %}
+      {% if profile.is_placeholder %}<span class="chip chip-warning">{{ t("Guest") }}</span>{% endif %}
     </div>
     {% if is_me %}
       <a class="button button-secondary button-block" href="{{ url_for('account') }}">{{ icon('edit') }}{{ t("Edit my card") }}</a>
-    {% elif not profile.is_former_employee %}
-      <a class="button button-block" href="{{ url_for('group_challenges', slug=group.slug) }}">{{ icon('swords') }}{{ t("Challenge") }}</a>
+    {% elif not profile.is_retired %}
+      <a class="button button-block" href="{{ url_for('group_challenges', slug=group.slug, opponent=profile.id) }}">{{ icon('swords') }}{{ t("Challenge") }}</a>
       <a class="button button-secondary button-block" href="{{ url_for('group_head_to_head', slug=group.slug, left=g.user.id, right=profile.id) }}">{{ icon('versus') }}{{ t("You against {name}", name=profile.name.split()[0]) }}</a>
     {% endif %}
   </aside>
@@ -66,7 +66,7 @@
     </article>
 
     {% if rivals.regular %}
-      <div class="rivals">
+      <div class="foes">
         {% if rivals.prey %}{{ rival(rivals.prey, t("Favorite snack"), t("Won {wins}, lost {losses}", wins=rivals.prey.wins, losses=rivals.prey.losses)) }}{% endif %}
         {% if rivals.nemesis %}{{ rival(rivals.nemesis, t("Worst nightmare"), t("Won {wins}, lost {losses}", wins=rivals.nemesis.wins, losses=rivals.nemesis.losses)) }}{% endif %}
         {{ rival(rivals.regular, t("Can’t quit"), t("Games together: {count}", count=rivals.regular.games)) }}

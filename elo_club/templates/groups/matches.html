@@ -1,16 +1,10 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar, delta_chip with context %}
-{% block title %}{{ t("Matches") }} · {{ group.name }}{% endblock %}
+{% from "groups/_games.html" import game_row with context %}
+{% block title %}{{ t("Games") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
-{% macro result_text(match) -%}
-  {%- if match.result == 'white' %}1-0{% elif match.result == 'black' %}0-1{% else %}½{% endif -%}
-{%- endmacro %}
-{% macro players(match) -%}
-  <span class="{% if match.result == 'white' %}match-winner{% elif match.result == 'black' %}match-loser{% endif %}">{{ match_side_label(match, 'white') }}</span>
-  <span class="match-vs">vs</span>
-  <span class="{% if match.result == 'black' %}match-winner{% elif match.result == 'white' %}match-loser{% endif %}">{{ match_side_label(match, 'black') }}</span>
-{%- endmacro %}
+{% block celebration %}{% if saved %}{% include "_celebration.html" %}{% endif %}{% endblock %}
 {% block content %}
 <section class="page-intro">
   <div>
@@ -65,18 +59,13 @@
         </div>
         <div class="list-stack">
           {% for match in to_confirm[:3] %}
-            <div class="match-row">
-              <span class="match-outcome match-outcome-{{ match.result }}">{{ result_text(match) }}</span>
-              <div class="match-main">
-                <div class="match-players">{{ players(match) }}</div>
-                <p class="subtle-note">{{ match.played_at }} · {{ t("reported by") }} {{ match.reporter_name }}</p>
-              </div>
+            {% call game_row(match, by=match.reporter_name) %}
               <form method="post" action="{{ url_for('group_confirmations', slug=group.slug) }}">
                 <input type="hidden" name="match_id" value="{{ match.id }}">
                 <input type="hidden" name="next_url" value="{{ url_for('group_matches', slug=group.slug) }}">
                 <button class="button button-small" type="submit">{{ icon('check') }}{{ t("Confirm") }}</button>
               </form>
-            </div>
+            {% endcall %}
           {% endfor %}
         </div>
       </article>
@@ -103,27 +92,10 @@
       </div>
       <div class="list-stack">
         {% for match in matches %}
-          <div class="match-row">
-            <span class="match-outcome match-outcome-{{ match.result }}">{{ result_text(match) }}</span>
-            <div class="match-main">
-              <div class="match-players">{{ players(match) }}</div>
-              <div class="meta-row">
-                <span class="chip chip-muted">{{ icon('calendar') }}{{ match.played_at }}</span>
-                {% if match.game_type == 'one_arm_one_brain' %}<span class="chip chip-info">2v2 {{ t("Braccio Mente") }}</span>{% endif %}
-                {% if match.confirmation_status == 'pending' %}<span class="chip chip-warning">{{ icon('clock') }}{{ t("pending") }}</span>{% endif %}
-                {% if time_control_label(match) %}<span class="chip chip-muted">{{ icon('clock') }}{{ time_control_label(match) }}</span>{% endif %}
-                {% if match.opening_name or match.opening_code %}<span class="chip chip-muted">{{ match.opening_name or t("Opening") }}{% if match.opening_code %} ({{ match.opening_code }}){% endif %}</span>{% endif %}
-              </div>
-              {% for side in ['white', 'black'] if match_role_summary(match, side) %}<p class="subtle-note">{{ match_role_summary(match, side) }}</p>{% endfor %}
-              {% if match.notes %}<p class="match-note">“{{ match.notes }}”</p>{% endif %}
-            </div>
-            <div class="row-actions">
-              <a class="icon-button" href="{{ url_for('group_matches', slug=group.slug, rematch=match.id) }}" aria-label="{{ t('Rematch') }}" title="{{ t('Rematch') }}">{{ icon('swords') }}</a>
-              {% if can_edit(match) %}
-                <a class="icon-button" href="{{ url_for('edit_match', slug=group.slug, match_id=match.id) }}" aria-label="{{ t('Edit') }}" title="{{ t('Edit') }}">{{ icon('edit') }}</a>
-              {% endif %}
-            </div>
-          </div>
+          {% call game_row(match) %}
+            <a class="icon-button" href="{{ url_for('group_matches', slug=group.slug, rematch=match.id) }}" aria-label="{{ t('Rematch') }}" title="{{ t('Rematch') }}">{{ icon('swords') }}</a>
+            {% if can_edit(match) %}<a class="icon-button" href="{{ url_for('edit_match', slug=group.slug, match_id=match.id) }}" aria-label="{{ t('Edit') }}" title="{{ t('Edit') }}">{{ icon('edit') }}</a>{% endif %}
+          {% endcall %}
         {% else %}
           <div class="empty-state">
             {{ icon('swords') }}
@@ -140,6 +112,7 @@
         <span class="list-foot-links">
           <a class="text-link" href="{{ url_for('export_matches', slug=group.slug) }}">{{ icon('download') }}CSV</a>
           <a class="text-link" href="{{ url_for('export_pgn', slug=group.slug) }}">{{ icon('download') }}PGN</a>
+          <a class="text-link" href="{{ url_for('group_pgn', slug=group.slug) }}">{{ icon('upload') }}{{ t("Import") }}</a>
         </span>
       </div>
     </article>
