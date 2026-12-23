@@ -104,6 +104,10 @@
           {% endfor %}
         </div>
       </fieldset>
+      <label class="checkbox-row">
+        <input type="checkbox" name="is_rated" value="1" checked>
+        <span>{{ t("Counts towards the ELO") }}<small class="field-help" style="display: block;">{{ t("Games also cost the loser a coffee. Switch it off for silly cups.") }}</small></span>
+      </label>
       <div class="pick-head">
         <span class="pick-prompt" data-tournament-size aria-live="polite" data-few="{{ t('Pick at least two.') }}"
               data-plan="{{ t('{players} players, {games} games, {rounds} rounds') }}" data-swiss="{{ t('{players} players, {games} games a round, stop when you like') }}"></span>
@@ -118,7 +122,7 @@
       <div class="section-head">
         <div>
           <h2 class="card-title">{{ icon('trophy') }}{{ cup.name }}</h2>
-          <p>{{ format_names[cup.format] }} ·
+          <p>{{ format_names[cup.format] }} · {{ t("counts towards the ELO") if cup.is_rated else t("just for fun") }} ·
             {% if cup.unplayed %}{{ t("Games left: {number}. Tap whoever won.", number=cup.unplayed) }}{% elif cup.can_manage %}{{ t("All games played.") }}{% else %}{{ t("Waiting for the organizer.") }}{% endif %}</p>
         </div>
         {% if cup.can_pair or cup.can_finish %}

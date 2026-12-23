@@ -130,6 +130,48 @@ class FormTests(ClubTestCase):
         self.assertIn("Crown the winner", self.page("tournaments"))
         self.assertNotIn("Crown the winner", self.page("tournaments", self.ben))
 
+    def rated_cup(self, **extra):
+        self.owner.post("/groups/club/tournaments", data={"action": "create", "name": "Cup", "format": "round_robin",
+                                                          "participant_ids": [self.ids["Olga"], self.ids["Ben"]], **extra})
+
+    def record(self, client, result):
+        client.post("/groups/club/tournaments", data={"action": "record", "tournament_id": "1", "game_id": "1", "result": result})
+        return self.query("SELECT * FROM matches")
+
+    def test_unrated_cup_leaves_the_ladder_alone(self):
+        self.rated_cup()
+        self.assertEqual(self.record(self.owner, "white"), [])
+
+    def test_rated_cup_feeds_ratings_and_coffee_once(self):
+        self.rated_cup(is_rated="1")
+        self.record(self.owner, "white")
+        matches = self.record(self.owner, "black")
+        self.assertEqual([(row["result"], row["confirmation_status"]) for row in matches], [("black", "confirmed")])
+        deltas = {row["user_id"]: row["delta"] for row in self.query("SELECT * FROM rating_history")}
+        self.assertEqual(deltas, {matches[0]["black_user_id"]: 12.0, matches[0]["white_user_id"]: -12.0})
+        debts = self.query("SELECT * FROM coffee_ledger")
+        self.assertEqual([row["debtor_user_id"] for row in debts], [matches[0]["white_user_id"]])
+        self.assertIn("Cup", self.page("matches").split('id="history"')[1])
+
+    def test_players_result_in_a_rated_cup_waits_for_the_opponent(self):
+        self.rated_cup(is_rated="1")
+        self.assertEqual(self.record(self.ben, "white")[0]["confirmation_status"], "pending")
+        self.assertEqual(self.query("SELECT * FROM rating_history"), [])
+        self.owner.post("/groups/club/confirmations", data={"match_id": "1"})
+        self.assertEqual(len(self.query("SELECT * FROM rating_history")), 2)
+
+    def test_a_cup_result_changes_only_on_the_tournament_page(self):
+        self.rated_cup(is_rated="1")
+        match = self.record(self.owner, "white")[0]
+        edit = {"game_type": "standard", "white_user_id": match["white_user_id"], "black_user_id": match["black_user_id"],
+                "result": "white", "played_at": TODAY, "opening_name": "Bongcloud"}
+        self.owner.post("/groups/club/matches/1/edit", data={**edit, "result": "black"})
+        self.owner.post("/groups/club/matches/1/delete")
+        stored = self.query("SELECT * FROM matches")[0]
+        self.assertEqual((stored["result"], stored["deleted_at"], stored["opening_name"]), ("white", None, None))
+        self.owner.post("/groups/club/matches/1/edit", data=edit)
+        self.assertEqual(self.record(self.owner, "draw")[0]["opening_name"], "Bongcloud")
+
     def test_a_group_needs_only_a_name(self):
         for _ in range(2):
             self.owner.post("/groups/create", data={"name": "Café Élan!"})

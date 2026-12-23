@@ -11,9 +11,9 @@ from ..elo import recalculate_group_ratings
 from ..presentation import result_label, tr
 from ..routing import Routes
 from ..security import safe_next_url
-from ..services.achievements import evaluate_group_achievements
 from ..services.coffee import sync_match_coffee_debts
 from ..services.matches import (
+    apply_saved_match,
     can_confirm_match,
     can_edit_match,
     complete_challenge_for_match,
@@ -25,6 +25,7 @@ from ..services.matches import (
     resolve_match_payload_players,
     save_match_record,
     saved_match_summary,
+    tournament_of_match,
     validate_match_payload,
 )
 from ..services.members import get_group_members, get_match_eligible_group_members
@@ -38,7 +39,7 @@ HISTORY_PAGE = 25
 MATCH_SELECT = """
     SELECT m.*, w.name AS white_name, wp.name AS white_partner_name,
            b.name AS black_name, bp.name AS black_partner_name,
-           r.name AS reporter_name, s.name AS season_name
+           r.name AS reporter_name, s.name AS season_name, t.name AS tournament_name
     FROM matches m
     JOIN users w ON w.id = m.white_user_id
     LEFT JOIN users wp ON wp.id = m.white_partner_user_id
@@ -46,6 +47,8 @@ MATCH_SELECT = """
     LEFT JOIN users bp ON bp.id = m.black_partner_user_id
     JOIN users r ON r.id = m.reported_by
     LEFT JOIN seasons s ON s.id = m.season_id
+    LEFT JOIN tournament_games tg ON tg.match_id = m.id
+    LEFT JOIN tournaments t ON t.id = tg.tournament_id
     WHERE m.group_id = ? AND m.deleted_at IS NULL
 """
 
@@ -59,11 +62,7 @@ def log_match(db, group) -> tuple[str | None, int | None]:
         return error, None
     match_id, _ = save_match_record(db, group, payload, reporter_id=g.user["id"])
     completed_challenge_id = complete_challenge_for_match(db, group["id"], match_id, payload)
-    sync_match_coffee_debts(db, group["id"], match_id)
-    db.commit()
-    recalculate_group_ratings(db, group["id"])
-    evaluate_group_achievements(db, group["id"], source_match_id=match_id)
-    db.commit()
+    apply_saved_match(db, group["id"], match_id)
     if completed_challenge_id:
         flash(tr("Linked challenge completed."), "success")
     if "sent" in invite_statuses:
@@ -191,11 +190,7 @@ def group_confirmations(slug: str):
                 """,
                 (g.user["id"], match_id),
             )
-            sync_match_coffee_debts(db, group["id"], match_id)
-            db.commit()
-            recalculate_group_ratings(db, group["id"])
-            evaluate_group_achievements(db, group["id"], source_match_id=match_id)
-            db.commit()
+            apply_saved_match(db, group["id"], match_id)
             flash(tr("Match confirmed."), "success")
         else:
             flash(tr("Only an opponent or an admin can confirm this match."), "danger")
@@ -246,18 +241,18 @@ def edit_match(slug: str, match_id: int):
         flash(tr("You cannot edit this match."), "danger")
         return redirect(url_for("group_matches", slug=slug))
 
+    tournament = tournament_of_match(db, match_id)
     if request.method == "POST":
         payload = parse_match_form(request.form)
         error = validate_match_payload(db, group["id"], payload, allow_former_employees=True)
+        fixed = ("game_type", "white_user_id", "black_user_id", "result")
+        if error is None and tournament and any(payload[field] != match_row[field] for field in fixed):
+            error = "This game belongs to a tournament. Change its result on the tournament page."
         if error is not None:
             flash(tr(error), "danger")
             return render_edit_form(db, group, match_row, request.form.to_dict())
         save_match_record(db, group, payload, reporter_id=match_row["reported_by"], match_id=match_id)
-        sync_match_coffee_debts(db, group["id"], match_id)
-        db.commit()
-        recalculate_group_ratings(db, group["id"])
-        evaluate_group_achievements(db, group["id"], source_match_id=match_id)
-        db.commit()
+        apply_saved_match(db, group["id"], match_id)
         flash(tr("Match updated."), "success")
         return redirect(url_for("group_matches", slug=slug))
 
@@ -297,6 +292,8 @@ def delete_match(slug: str, match_id: int):
         flash(tr("Match not found."), "danger")
     elif not can_edit_match(group, match_row):
         flash(tr("You cannot delete this match."), "danger")
+    elif tournament_of_match(db, match_id):
+        flash(tr("This game belongs to a tournament. Change its result on the tournament page."), "danger")
     else:
         db.execute("UPDATE matches SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", (match_id,))
         sync_match_coffee_debts(db, group["id"], match_id)

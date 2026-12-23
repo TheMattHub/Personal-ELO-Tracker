@@ -110,6 +110,7 @@
               <div class="meta-row">
                 <span class="chip chip-muted">{{ icon('calendar') }}{{ match.played_at }}</span>
                 {% if match.game_type == 'one_arm_one_brain' %}<span class="chip chip-info">2v2 {{ t("Braccio Mente") }}</span>{% endif %}
+                {% if match.tournament_name %}<span class="chip chip-gold">{{ icon('trophy') }}{{ match.tournament_name }}</span>{% endif %}
                 {% if match.confirmation_status == 'pending' %}<span class="chip chip-warning">{{ icon('clock') }}{{ t("pending") }}</span>{% endif %}
                 {% if time_control_label(match) %}<span class="chip chip-muted">{{ icon('clock') }}{{ time_control_label(match) }}</span>{% endif %}
                 {% if match.opening_name or match.opening_code %}<span class="chip chip-muted">{{ match.opening_name or t("Opening") }}{% if match.opening_code %} ({{ match.opening_code }}){% endif %}</span>{% endif %}

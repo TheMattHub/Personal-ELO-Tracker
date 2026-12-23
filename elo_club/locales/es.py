@@ -916,4 +916,9 @@ MESSAGES = {
     "Final": "Final",
     "Semifinal": "Semifinal",
     "Quarterfinal": "Cuartos de final",
+    "Counts towards the ELO": "Cuenta para el ELO",
+    "Games also cost the loser a coffee. Switch it off for silly cups.": "Quien pierde también debe un café. Desactívalo para las copas de broma.",
+    "counts towards the ELO": "cuenta para el ELO",
+    "just for fun": "solo por diversión",
+    "This game belongs to a tournament. Change its result on the tournament page.": "Esta partida pertenece a un torneo. Cambia su resultado en la página del torneo.",
 }
