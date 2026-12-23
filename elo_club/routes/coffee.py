@@ -18,6 +18,31 @@ from ..services.members import get_group_members
 routes = Routes()
 
 
+def can_settle(group, debt) -> bool:
+    return is_group_admin(group) or g.user["id"] in {debt["debtor_user_id"], debt["creditor_user_id"]}
+
+
+def group_debts_by_pair(group, open_items) -> list[dict]:
+    """One entry per "A owes B", the user's own first, then the biggest."""
+    pairs: dict[tuple[int, int], dict] = {}
+    for item in open_items:
+        pair = pairs.setdefault(
+            (item["debtor_user_id"], item["creditor_user_id"]),
+            {
+                "is_mine": g.user["id"] in {item["debtor_user_id"], item["creditor_user_id"]},
+                "can_settle": can_settle(group, item),
+                "total": 0,
+                "debts": [],
+            },
+        )
+        pair["total"] += item["amount"]
+        pair["debts"].append(item)
+    for pair in pairs.values():
+        pair["breakdown"] = treat_breakdown(pair["total"])
+        pair["label"] = treat_label(pair["total"])
+    return sorted(pairs.values(), key=lambda pair: (not pair["is_mine"], -pair["total"]))
+
+
 @routes.route("/groups/<slug>/coffee", methods=("GET", "POST"))
 @login_required
 def group_coffee(slug: str):
@@ -48,7 +73,7 @@ def group_coffee(slug: str):
                         debtor_user_id,
                         creditor_user_id,
                         amount,
-                        request.form["reason"].strip()[:200],
+                        request.form.get("reason", "").strip()[:200],
                         "manual",
                         g.user["id"],
                     ),
@@ -56,6 +81,8 @@ def group_coffee(slug: str):
                 evaluate_group_achievements(db, group["id"], mark_seen=False)
                 db.commit()
                 flash(tr("Coffee debt recorded."), "success")
+            else:
+                flash(tr("Pick two different players from this group."), "danger")
         elif action == "optimize":
             if group["membership_role"] not in {"owner", "admin"}:
                 flash(tr("Only admins can optimize coffee debts."), "danger")
@@ -67,22 +94,21 @@ def group_coffee(slug: str):
             else:
                 flash(tr("No coffee debts needed optimization."), "info")
         elif action == "settle":
-            ledger_id = int(request.form["ledger_id"])
-            debt = db.execute(
-                "SELECT * FROM coffee_ledger WHERE id = ? AND group_id = ? AND is_settled = 0", (ledger_id, group["id"])
-            ).fetchone()
-            if debt is None or not (
-                is_group_admin(group) or g.user["id"] in {debt["debtor_user_id"], debt["creditor_user_id"]}
-            ):
+            # One pair's debts can be paid in one go, so the form may send several ids.
+            ledger_ids = set(request.form.getlist("ledger_id", type=int))
+            debts = [
+                row
+                for row in db.execute(
+                    "SELECT * FROM coffee_ledger WHERE group_id = ? AND is_settled = 0", (group["id"],)
+                ).fetchall()
+                if row["id"] in ledger_ids
+            ]
+            if not debts or not all(can_settle(group, debt) for debt in debts):
                 flash(tr("Only the two players or an admin can settle this debt."), "danger")
                 return redirect(url_for("group_coffee", slug=slug))
-            db.execute(
-                """
-                UPDATE coffee_ledger
-                SET is_settled = 1, settled_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND group_id = ?
-                """,
-                (ledger_id, group["id"]),
+            db.executemany(
+                "UPDATE coffee_ledger SET is_settled = 1, settled_at = CURRENT_TIMESTAMP WHERE id = ?",
+                [(debt["id"],) for debt in debts],
             )
             evaluate_group_achievements(db, group["id"], mark_seen=False)
             db.commit()
@@ -150,8 +176,9 @@ def group_coffee(slug: str):
         "groups/coffee.html",
         group=group,
         members=members,
-        open_items=open_items,
+        debt_pairs=group_debts_by_pair(group, open_items),
         balances=balances,
         coffee_summary=coffee_summary,
         treat_units=TREAT_UNIT_VALUES,
+        eligible_members=[member for member in members if not member["is_former_employee"]],
     )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from flask import flash, g, redirect, render_template, request, url_for
 
 from ..access import group_membership_or_404, login_required
@@ -43,7 +45,8 @@ def group_tournaments(slug: str):
         else:
             db.commit()
             flash(message, "success")
-        return redirect(url_for("group_tournaments", slug=slug))
+        anchor = f"cup-{request.form['tournament_id']}" if request.form.get("tournament_id", "").isdigit() else None
+        return redirect(url_for("group_tournaments", slug=slug, _anchor=anchor))
 
     tournaments = db.execute(
         """
@@ -59,12 +62,40 @@ def group_tournaments(slug: str):
         "groups/tournaments.html",
         group=group,
         members=members,
-        tournaments=tournaments,
-        games_by_tournament={row["id"]: get_games(db, row["id"]) for row in tournaments},
-        standings_by_tournament={row["id"]: get_standings(db, row["id"]) for row in tournaments},
-        can_manage=lambda tournament: can_manage_tournament(group, tournament),
-        can_record=lambda tournament, game: can_record_game(group, tournament, game),
+        cups=[tournament_view(db, group, row) for row in tournaments],
+        today=datetime.now().strftime("%Y-%m-%d"),
     )
+
+
+def tournament_view(db, group, tournament) -> dict:
+    """A tournament as the page shows it: rounds, standings, and what can be done next."""
+    games = get_games(db, tournament["id"])
+    rounds: dict[str, list] = {}
+    for game in games:
+        rounds.setdefault(game["round_name"], []).append(game)
+    running = tournament["status"] != "completed"
+    unplayed = sum(1 for game in games if game["result"] is None)
+    is_knockout = tournament["format"] == "knockout"
+    last_round = games[-1]["round_name"] if games else None
+    can_manage = running and can_manage_tournament(group, tournament)
+    ready = can_manage and unplayed == 0
+    return {
+        **tournament,
+        "rounds": rounds,
+        "running": running,
+        "unplayed": unplayed,
+        "can_manage": can_manage,
+        "can_pair": ready and (tournament["format"] == "swiss" or (is_knockout and last_round != "Final")),
+        "can_finish": ready and (not is_knockout or last_round == "Final"),
+        "standings": [] if is_knockout else get_standings(db, tournament["id"]),
+        "recordable": {
+            game["id"]
+            for game in games
+            if running
+            and can_record_game(group, tournament, game)
+            and (tournament["format"] == "round_robin" or game["round_name"] == last_round)
+        },
+    }
 
 
 def can_manage_tournament(group, tournament) -> bool:
@@ -121,7 +152,9 @@ def record_game(db, group, members) -> str:
     tournament = active_tournament(db, group, game["tournament_id"])
     if not can_record_game(group, tournament, game):
         raise ValueError(tr("Only the two players or the organizer can enter this result."))
-    if request.form["result"] not in {"white", "black", "draw"} or not is_iso_date(request.form["played_at"]):
+    result = request.form["result"]
+    played_at = request.form.get("played_at") or datetime.now().strftime("%Y-%m-%d")
+    if result not in {"white", "black", "draw"} or not is_iso_date(played_at):
         raise ValueError(tr("Choose a result and a valid date."))
     if tournament["format"] != "round_robin":
         last_round = get_games(db, tournament["id"])[-1]["round_name"]
@@ -129,7 +162,7 @@ def record_game(db, group, members) -> str:
             raise ValueError(tr("The next round is already paired, so this result is final."))
     db.execute(
         "UPDATE tournament_games SET result = ?, played_at = ? WHERE id = ?",
-        (request.form["result"], request.form["played_at"], game["id"]),
+        (result, played_at, game["id"]),
     )
     return tr("Tournament game updated.")
 

@@ -48,184 +48,205 @@
     {% endif %}
   </div>
 {%- endmacro %}
+{% macro debt_side(side, label) %}
+  <div class="vs-side" data-side="{{ side }}">
+    <span class="vs-colour">{{ label }}</span>
+    <button class="vs-slot" type="button" data-slot="{{ side }}-lead">
+      <span class="vs-face" data-slot-face></span>
+      <span class="vs-name" data-slot-name></span>
+      <span data-slot-meta hidden></span>
+    </button>
+  </div>
+{% endmacro %}
+{% macro debt_card(pair) %}
+  {% set first = pair.debts[0] %}
+  <div class="debt-pair{% if pair.is_mine %} is-mine{% endif %}">
+    <div class="debt-top">
+      <span class="debt-faces">
+        {{ avatar({"id": first.debtor_user_id, "name": first.debtor_name, "avatar_color": first.debtor_avatar_color, "avatar_icon": first.debtor_avatar_icon}, 'avatar-sm') }}
+        {{ avatar({"id": first.creditor_user_id, "name": first.creditor_name, "avatar_color": first.creditor_avatar_color, "avatar_icon": first.creditor_avatar_icon}, 'avatar-sm') }}
+      </span>
+      <div class="debt-story">
+        <strong>{{ first.debtor_name }} {{ t("owes") }} {{ first.creditor_name }}</strong>
+        {{ treat_meter(pair.breakdown, pair.total) }}
+      </div>
+      {% if pair.can_settle %}
+        <form method="post">
+          <input type="hidden" name="action" value="settle">
+          {% for debt in pair.debts %}<input type="hidden" name="ledger_id" value="{{ debt.id }}">{% endfor %}
+          <button class="button button-small button-secondary" type="submit">{{ icon('check') }}{{ t("Paid") if pair.debts|length == 1 else t("All paid") }}</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if pair.debts|length == 1 %}
+      <p class="debt-why">{{ pair.label }}{% if first.reason %} · {{ first.reason }}{% endif %} · {{ first.created_at[:10] }}</p>
+    {% else %}
+      <details class="debt-lines">
+        <summary>{{ pair.label }} · {{ t("see each one") }}</summary>
+        {% for debt in pair.debts %}
+          <div class="debt-line">
+            <span>{{ debt.amount_label }}{% if debt.reason %} · {{ debt.reason }}{% endif %} · {{ debt.created_at[:10] }}</span>
+            {% if pair.can_settle %}
+              <form method="post">
+                <input type="hidden" name="action" value="settle">
+                <input type="hidden" name="ledger_id" value="{{ debt.id }}">
+                <button class="button button-small button-ghost" type="submit">{{ t("Paid") }}</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </details>
+    {% endif %}
+  </div>
+{% endmacro %}
 {% block title %}{{ t("Coffee ledger") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
   <div>
-    <p class="eyebrow">{{ t("Treat economy") }}</p>
     <h1>{{ t("Coffee ledger") }}</h1>
-    <p>{{ t("Track coffees, stack them into pizzas, and let the biggest legends graduate to cake.") }}</p>
-  </div>
-  <div class="page-actions">
-    <span class="chip chip-accent">1 🍕 = {{ treat_units.pizza }} ☕</span>
-    <span class="chip chip-accent">1 🎂 = {{ treat_units.cake }} ☕</span>
+    <p>{{ t("Every loss costs a coffee. Ten make a pizza, fifty make a cake.") }}</p>
   </div>
 </section>
 
-<section class="card coffee-hero" style="margin-bottom: 1.05rem;">
-  <div>
-    <div class="coffee-summary-grid" style="margin-top: 0;">
-      <article class="coffee-summary-card">
-        <p>{{ t("Total open tab") }}</p>
-        <strong>{{ coffee_summary.total_outstanding_label }}</strong>
-        {{ treat_meter(treat_breakdown(coffee_summary.total_outstanding), coffee_summary.total_outstanding) }}
-      </article>
-      <article class="coffee-summary-card">
-        <p>{{ t("Open promises") }}</p>
-        <strong>{{ coffee_summary.total_open_items }}</strong>
-        <span>{{ t("entries") }}</span>
-      </article>
-      <article class="coffee-summary-card">
-        <p>{{ t("Top creditor") }}</p>
-        <strong>{{ coffee_summary.top_creditor.name if coffee_summary.top_creditor else t("Nobody yet") }}</strong>
-        <span>{% if coffee_summary.top_creditor %}+{{ coffee_summary.top_creditor.net_label }}{% else %}{{ t("No open balance") }}{% endif %}</span>
-      </article>
-      <article class="coffee-summary-card">
-        <p>{{ t("Needs a treat") }}</p>
-        <strong>{{ coffee_summary.top_debtor.name if coffee_summary.top_debtor else t("All square") }}</strong>
-        <span>{% if coffee_summary.top_debtor %}-{{ coffee_summary.top_debtor.net_label }}{% else %}{{ t("Everything is settled") }}{% endif %}</span>
-      </article>
-    </div>
-  </div>
-  <div class="coffee-hero-art" aria-hidden="true">
-    <div class="coffee-orbit coffee-orbit-a"></div>
-    <div class="coffee-orbit coffee-orbit-b"></div>
-    <div class="coffee-orbit coffee-orbit-c"></div>
-    <img class="coffee-hero-icon coffee-hero-icon-coffee" src="{{ url_for('static', filename='icons/treat-coffee.png') }}" alt="">
-    <img class="coffee-hero-icon coffee-hero-icon-pizza" src="{{ url_for('static', filename='icons/treat-pizza.png') }}" alt="">
-    <img class="coffee-hero-icon coffee-hero-icon-cake" src="{{ url_for('static', filename='icons/treat-cake.png') }}" alt="">
-  </div>
-</section>
-
-<section class="grid">
-  <form class="card form-card span-2" method="post">
+<div class="log-layout">
+  <form class="card form-card match-form" method="post" novalidate data-stage-form data-coffee-form data-swaps="people" data-me="{{ g.user.id }}"
+        data-msg-you="{{ t('You') }}" data-msg-empty="{{ t('Tap a player') }}" data-msg-pick="{{ t('Who is it about?') }}" data-msg-opponent="{{ t('You and who else?') }}"
+        data-msg-ready="{{ t('Wrong way round? Tap the arrows.') }}" data-msg-need-player="{{ t('It takes two people to owe a coffee.') }}">
     <input type="hidden" name="action" value="add">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('coffee', 'tint-gold') }}{{ t("Record a treat debt") }}</h2>
-      <p>{{ t("Wins and losses still create automatic coffee credits after confirmed matches.") }}</p>
+    <h2 class="card-title">{{ icon('coffee') }}{{ t("Put it on the tab") }}</h2>
+    <div class="vs-stage" data-stage>
+      {{ debt_side('left', t("Owes")) }}
+      <button class="icon-button vs-swap" type="button" data-swap aria-label="{{ t('Swap who owes') }}" title="{{ t('Swap who owes') }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h12M15.5 4.5 19 8l-3.5 3.5M17 16H5M8.5 12.5 5 16l3.5 3.5"/></svg>
+      </button>
+      {{ debt_side('right', t("Gets the treat")) }}
     </div>
+    <div class="pick-block">
+      <p class="pick-prompt" data-prompt aria-live="polite"></p>
+      <div class="pick-grid">
+        {% for member in eligible_members %}
+          <button class="pick" type="button" data-pick="{{ member.id }}" data-name="{{ member.name }}">
+            {{ avatar(member) }}<span class="pick-name">{{ t("You") if member.id == g.user.id else member.name }}</span>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="no-js-only form-grid">
+      {% for name, side, label in [('debtor_user_id', 'left', t("Who owes")), ('creditor_user_id', 'right', t("Who gets the treat"))] %}
+        <label>{{ label }}
+          <select name="{{ name }}" data-side-field="{{ side }}" required>
+            <option value=""></option>
+            {% for member in eligible_members %}
+              <option value="{{ member.id }}"{% if side == 'left' and member.id == g.user.id %} selected{% endif %}>{{ member.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endfor %}
+    </div>
+    <noscript><style>.vs-stage, .pick-block { display: none; } .no-js-only { display: grid !important; }</style></noscript>
+
+    <fieldset class="choice-row">
+      <legend>{{ t("Treat type") }}</legend>
+      {% for unit, label in [('coffee', t("Coffee")), ('pizza', t("Pizza")), ('cake', t("Cake"))] %}
+        <label class="result-choice choice-box">
+          <input type="radio" name="unit" value="{{ unit }}" {% if loop.first %}checked{% endif %}>
+          <span>
+            <img src="{{ url_for('static', filename='icons/treat-' ~ unit ~ '.png') }}" alt="">
+            <strong>{{ label }}</strong>
+            {% if treat_units[unit] > 1 %}<small>= {{ treat_units[unit] }} ☕</small>{% endif %}
+          </span>
+        </label>
+      {% endfor %}
+    </fieldset>
     <div class="form-grid">
-      <label>{{ t("Who owes") }}
-        <select name="debtor_user_id">
-          {% for member in members %}
-            <option value="{{ member.id }}">{{ member.name }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>{{ t("Who gets the treat") }}
-        <select name="creditor_user_id">
-          {% for member in members %}
-            <option value="{{ member.id }}">{{ member.name }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>{{ t("Treat type") }}
-        <select name="unit">
-          <option value="coffee">☕ {{ t("Coffee") }}</option>
-          <option value="pizza">🍕 {{ t("Pizza") }}</option>
-          <option value="cake">🎂 {{ t("Cake") }}</option>
-        </select>
-      </label>
-      <label>{{ t("How many") }}
-        <input type="number" min="1" name="unit_count" value="1">
-      </label>
-      <label class="span-2">{{ t("Reason") }}
-        <input type="text" name="reason" placeholder="{{ t('Lost the blitz rematch and upgraded the tab') }}">
+      <div>
+        <label class="choice-label" for="unit-count">{{ t("How many") }}</label>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="{{ t('One less') }}">−</button>
+          <input type="number" min="1" max="20" inputmode="numeric" id="unit-count" name="unit_count" value="1">
+          <button type="button" data-step="1" aria-label="{{ t('One more') }}">+</button>
+        </div>
+      </div>
+      <label>{{ t("Reason") }}
+        <input type="text" name="reason" maxlength="200" placeholder="{{ t('Hung a queen, blamed the sun') }}">
       </label>
     </div>
-    <div class="button-row">
-      <button class="button" type="submit">{{ icon('plus') }}{{ t("Record treat") }}</button>
-    </div>
+    <p class="form-error" data-form-error role="alert" hidden></p>
+    <button class="button button-wide" type="submit">{{ icon('check') }}{{ t("Record treat") }}</button>
   </form>
 
-  <article class="card">
-    <h2 class="card-title">{{ icon('spark', 'tint-violet') }}{{ t("Optimize debts") }}</h2>
-    <p>{{ t("Compress chains of open obligations into fewer direct settlements so the treat economy stays clean.") }}</p>
-    {% if group.membership_role in ["owner", "admin"] %}
-      <form method="post" data-confirm="{{ t('This optimization cannot be undone. Continue?') }}" style="margin-top: 0.6rem;">
-        <input type="hidden" name="action" value="optimize">
-        <button class="button button-secondary" type="submit">{{ t("Optimize coffee") }}</button>
-      </form>
-    {% else %}
-      <p class="subtle-note">{{ t("Only admins can optimize coffee debts.") }}</p>
-    {% endif %}
-  </article>
-
-  <article class="card span-3">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('chart', 'tint-teal') }}{{ t("Balance board") }}</h2>
-      <p>{{ t("Positive means they are owed treats. Negative means they are carrying the tab.") }}</p>
-    </div>
-    <div class="balance-board">
-      {% for row in balances %}
-        <article class="balance-card {% if row.net_coffees > 0 %}balance-positive{% elif row.net_coffees < 0 %}balance-negative{% else %}balance-even{% endif %}">
-          <div class="balance-head">
-            <div class="person-cell">
-              {{ avatar(row) }}
-              <div>
-                <strong>{{ row.name }}</strong>
-                <p style="margin: 0; font-size: 0.76rem; color: var(--muted);">
-                  {% if row.net_coffees > 0 %}{{ t("Credited") }}{% elif row.net_coffees < 0 %}{{ t("Owes") }}{% else %}{{ t("Even") }}{% endif %}
-                </p>
-              </div>
-            </div>
-            <span class="balance-number">{{ "%+d"|format(row.net_coffees or 0) }}</span>
-          </div>
-          {% if row.net_breakdown.total_coffees %}
-            {{ treat_icon_rows(row.net_breakdown) }}
-          {% endif %}
-          {% if row.achievement_icons %}
-            <div class="coffee-achievement-strip">
-              {% for achievement in row.achievement_icons %}
-                <span class="coffee-achievement-chip" title="{{ achievement.name }}">
-                  <img src="{{ achievement.asset }}" alt="{{ achievement.name }}">
-                </span>
-              {% endfor %}
-            </div>
-          {% endif %}
-        </article>
-      {% endfor %}
-    </div>
-  </article>
-
-  <article class="card span-3">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('clock') }}{{ t("Open debts") }}</h2>
-      <p>{{ t("Each line keeps the original coffee accounting, but tells the story in treats too.") }}</p>
-    </div>
-    <div class="list-stack">
-      {% for item in open_items %}
-        <div class="list-item debt-row">
-          <div>
-            <div class="debt-people">
-              <div class="person-cell">
-                {{ avatar({"id": item.debtor_user_id, "name": item.debtor_name, "avatar_color": item.debtor_avatar_color, "avatar_icon": item.debtor_avatar_icon}, 'avatar-sm') }}
-                <strong>{{ item.debtor_name }}</strong>
-              </div>
-              <span class="debt-arrow">→</span>
-              <div class="person-cell">
-                {{ avatar({"id": item.creditor_user_id, "name": item.creditor_name, "avatar_color": item.creditor_avatar_color, "avatar_icon": item.creditor_avatar_icon}, 'avatar-sm') }}
-                <strong>{{ item.creditor_name }}</strong>
-              </div>
-            </div>
-            <p>{{ item.debtor_name }} {{ t("owes") }} {{ item.creditor_name }}: {{ item.amount_label }}{% if item.reason %} · {{ item.reason }}{% endif %}</p>
-            {{ treat_meter(item.amount_breakdown, item.amount) }}
-          </div>
-          <form method="post">
-            <input type="hidden" name="action" value="settle">
-            <input type="hidden" name="ledger_id" value="{{ item.id }}">
-            <button class="button button-small button-secondary" type="submit">{{ icon('check') }}{{ t("Settle") }}</button>
+  <div class="rail-stack">
+    <article class="card">
+      <div class="section-head">
+        <h2 class="card-title">{{ icon('clock') }}{{ t("Open debts") }}</h2>
+        {% if group.membership_role in ["owner", "admin"] and debt_pairs|length > 1 %}
+          <form method="post" data-confirm="{{ t('This optimization cannot be undone. Continue?') }}">
+            <input type="hidden" name="action" value="optimize">
+            <button class="button button-small button-secondary" type="submit" title="{{ t('Replaces chains of debts with as few as possible. Nobody pays more or less.') }}">{{ icon('spark') }}{{ t("Simplify debts") }}</button>
           </form>
-        </div>
-      {% else %}
-        <div class="empty-state">
-          <img src="{{ url_for('static', filename='icons/treat-cake.png') }}" alt="" style="width: 2.6rem; height: 2.6rem; object-fit: contain;">
-          <strong>{{ t("Nothing outstanding. Respect.") }}</strong>
-          <p>{{ t("The board is clear, the coffee machine is calm, and nobody owes dessert.") }}</p>
-        </div>
-      {% endfor %}
-    </div>
-  </article>
-</section>
+        {% endif %}
+      </div>
+      {% if debt_pairs %}
+        <dl class="coffee-facts">
+          <div><dt>{{ t("Total open tab") }}</dt><dd>{{ coffee_summary.total_outstanding_label }}</dd></div>
+          {% if coffee_summary.top_creditor %}<div><dt>{{ t("Top creditor") }}</dt><dd>{{ coffee_summary.top_creditor.name }}</dd></div>{% endif %}
+          {% if coffee_summary.top_debtor %}<div><dt>{{ t("Needs a treat") }}</dt><dd>{{ coffee_summary.top_debtor.name }}</dd></div>{% endif %}
+        </dl>
+      {% endif %}
+      <div class="list-stack">
+        {% for pair in debt_pairs if pair.is_mine %}{{ debt_card(pair) }}{% endfor %}
+        {% set others = debt_pairs|rejectattr('is_mine')|list %}
+        {% if others and others|length < debt_pairs|length %}
+          <details class="fold">
+            <summary>{{ icon('chevron-down') }}<strong>{{ t("Everyone else's tabs") }} ({{ others|length }})</strong></summary>
+            <div class="list-stack">{% for pair in others %}{{ debt_card(pair) }}{% endfor %}</div>
+          </details>
+        {% else %}
+          {% for pair in others %}{{ debt_card(pair) }}{% endfor %}
+        {% endif %}
+        {% if not debt_pairs %}
+          <div class="empty-state">
+            <img src="{{ url_for('static', filename='icons/treat-cake.png') }}" alt="" style="width: 2.6rem; height: 2.6rem; object-fit: contain;">
+            <strong>{{ t("Nothing outstanding. Respect.") }}</strong>
+            <p>{{ t("The board is clear, the coffee machine is calm, and nobody owes dessert.") }}</p>
+          </div>
+        {% endif %}
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="section-head">
+        <h2 class="card-title">{{ icon('chart') }}{{ t("Balance board") }}</h2>
+        <p>{{ t("Plus means treats are coming. Minus means start brewing.") }}</p>
+      </div>
+      <div class="balance-board">
+        {% for row in balances %}
+          <article class="balance-card {% if row.net_coffees > 0 %}balance-positive{% elif row.net_coffees < 0 %}balance-negative{% else %}balance-even{% endif %}">
+            <div class="balance-head">
+              <div class="person-cell">
+                {{ avatar(row) }}
+                <strong>{{ row.name }}</strong>
+              </div>
+              <span class="balance-number">{% if row.net_coffees %}{{ "%+d"|format(row.net_coffees) }}{% else %}0{% endif %}</span>
+            </div>
+            {% if row.net_breakdown.total_coffees %}
+              {{ treat_icon_rows(row.net_breakdown) }}
+            {% endif %}
+            {% if row.achievement_icons %}
+              <div class="coffee-achievement-strip">
+                {% for achievement in row.achievement_icons %}
+                  <span class="coffee-achievement-chip" title="{{ achievement.name }}">
+                    <img src="{{ achievement.asset }}" alt="{{ achievement.name }}">
+                  </span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    </article>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='forms.js') }}" defer></script>
 {% endblock %}
