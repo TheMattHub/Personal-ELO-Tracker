@@ -48,7 +48,8 @@ new colours, and check both themes and a 390 px phone.
 
 `templates/_nav.html` lists the club's pages by section. Add a page there and it appears in
 the header, the phone tab bar and the section's row of tabs. Anything fixed to the bottom of
-the screen must sit above `--tabbar-h`.
+the screen must sit above `--tabbar-h`. The page to set up a game has no red plus: one red button
+at the bottom, the one that starts the game.
 
 Finished work celebrates itself once: new medals pop up on the dashboard, a profile, the
 coffee page and a game just saved, at most three at a time. Never on a page someone is

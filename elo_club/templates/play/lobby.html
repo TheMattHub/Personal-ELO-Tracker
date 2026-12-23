@@ -153,7 +153,10 @@
       </div>
     </fieldset>
 
-    <button class="button play-go" type="submit">{{ icon('swords') }}{{ t("Start the game") }}</button>
+    <div class="play-ready">
+      <p data-play-summary></p>
+      <button class="button play-go" type="submit">{{ icon('swords') }}{{ t("Start the game") }}</button>
+    </div>
   </form>
 
   <div class="play-lists" data-play-lists="{{ url_for('play_lists', slug=group.slug) }}" aria-live="polite">

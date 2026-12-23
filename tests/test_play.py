@@ -211,6 +211,12 @@ class BoardTests(BoardTestCase):
         self.assertEqual(self.do(self.cleo, path, "flag").json["result"], "black")
         self.assertEqual(self.query("SELECT confirmation_status FROM matches")[0]["confirmation_status"], "confirmed")
 
+    def test_nothing_on_the_setup_page_looks_like_starting_except_the_start_button(self):
+        setup, games = (self.alice.get(f"/groups/club/{page}").text for page in ("play", "matches"))
+        self.assertNotIn("tabbar-log", setup)
+        self.assertIn("tabbar-log", games)
+        self.assertRegex(setup, r'(?s)class="play-ready">.*?<button class="button play-go" type="submit">')
+
     def test_time_out_against_a_lone_king_is_a_draw(self):
         self.assertFalse(Position("7k/8/8/8/8/8/8/K6R w - - 0 1").can_win(False))
         path = self.started()
