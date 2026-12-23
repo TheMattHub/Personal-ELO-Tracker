@@ -73,8 +73,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .field-help { font-size: 0.78rem; color: var(--muted); font-weight: 450; margin-top: 0.25rem; }
 
 /* Segmented radio control (result picker, game type) */
-.seg-field { display: grid; gap: 0.3rem; }
-.seg-field-label { font-size: 0.83rem; font-weight: 600; color: var(--ink-2); }
 .seg-control {
   display: flex;
   padding: 3px;

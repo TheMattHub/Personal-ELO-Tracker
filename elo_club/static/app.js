@@ -81,62 +81,6 @@
     });
   });
 
-  /* Match form: game-type dependent fields, custom time control, guest players */
-  document.querySelectorAll("form[data-match-form]").forEach((form) => {
-    const gameTypeInputs = form.querySelectorAll("[name='game_type']");
-    const teamOnly = form.querySelectorAll("[data-team-only]");
-    const help = form.querySelector("[data-game-type-copy]");
-
-    const currentGameType = () => {
-      const field = form.querySelector("[name='game_type']:checked") || form.querySelector("select[name='game_type']");
-      return field ? field.value : "standard";
-    };
-
-    const syncGameType = () => {
-      const isTeam = currentGameType() === "one_arm_one_brain";
-      teamOnly.forEach((node) => {
-        node.hidden = !isTeam;
-        node.querySelectorAll("select").forEach((field) => { field.disabled = !isTeam; });
-      });
-      if (help) help.textContent = isTeam ? help.dataset.teamCopy : help.dataset.standardCopy;
-    };
-    gameTypeInputs.forEach((input) => input.addEventListener("change", syncGameType));
-    syncGameType();
-
-    const timeControlSelect = form.querySelector("[data-time-control-select]");
-    const customTimeControl = form.querySelector("[data-time-control-custom]");
-    const syncTimeControl = () => {
-      if (!timeControlSelect || !customTimeControl) return;
-      const isCustom = timeControlSelect.value === "custom";
-      customTimeControl.hidden = !isCustom;
-      customTimeControl.querySelectorAll("[data-time-control-custom-field]").forEach((field) => {
-        field.disabled = !isCustom;
-      });
-    };
-    if (timeControlSelect) {
-      timeControlSelect.addEventListener("change", syncTimeControl);
-      syncTimeControl();
-    }
-
-    form.querySelectorAll("[data-guest-side]").forEach((side) => {
-      const toggle = side.querySelector("[data-guest-toggle]");
-      const selectField = form.querySelector(`[data-player-select="${side.dataset.guestSide}"]`);
-      const guestWrap = side.querySelector("[data-guest-input]");
-      const guestEmail = side.querySelector("[data-guest-email]");
-      if (!toggle || !selectField || !guestWrap || !guestEmail) return;
-      const syncGuest = () => {
-        const useGuest = toggle.checked;
-        selectField.disabled = useGuest;
-        selectField.required = !useGuest;
-        guestWrap.hidden = !useGuest;
-        guestEmail.disabled = !useGuest;
-        guestEmail.required = useGuest;
-      };
-      toggle.addEventListener("change", syncGuest);
-      syncGuest();
-    });
-  });
-
   /* Sortable tables */
   document.querySelectorAll("[data-sortable-table]").forEach((table) => {
     const tbody = table.querySelector("tbody");
