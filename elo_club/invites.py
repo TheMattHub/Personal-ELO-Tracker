@@ -1,15 +1,17 @@
+"""Invite links and the address people should use to reach the app."""
+
 from __future__ import annotations
 
 import socket
 
-from flask import request, session, url_for
+import segno
+from flask import current_app, request, session, url_for
+from werkzeug.exceptions import TooManyRequests
 
+from .presentation import tr
+from .security import check_attempts, client_address, record_failed_attempt
 
-def pending_invite_target():
-    pending = session.get("pending_invite")
-    if not pending:
-        return None
-    return url_for("join_group", slug=pending["slug"], invite_code=pending["invite_code"])
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "0.0.0.0"}
 
 
 def get_host_access_urls():
@@ -51,33 +53,75 @@ def get_host_access_urls():
     return candidates
 
 
-def invite_urls_for_group(group_row):
-    urls = []
-    seen = set()
-    direct_path = url_for("invite_link", slug=group_row["slug"], invite_code=group_row["invite_code"])
-    manual_path = url_for("join_group", slug=group_row["slug"], invite_code=group_row["invite_code"])
-    for item in get_host_access_urls():
-        for label, path in [
-            ("Direct invite", direct_path),
-            ("Join page", manual_path),
-        ]:
-            full_url = f"{item['url']}{path}"
-            if full_url in seen:
-                continue
-            seen.add(full_url)
-            urls.append({"network_label": item["label"], "link_label": label, "url": full_url})
-    if not urls:
-        base_url = request.host_url.rstrip("/")
-        urls = [
-            {"network_label": "Current browser host", "link_label": "Direct invite", "url": f"{base_url}{direct_path}"},
-            {"network_label": "Current browser host", "link_label": "Join page", "url": f"{base_url}{manual_path}"},
-        ]
-    return urls
+def lan_access_urls() -> list[dict]:
+    """LAN addresses, for an app that runs on someone's own computer without a public URL."""
+    if current_app.config["HOSTED"] or current_app.config["PUBLIC_URL"]:
+        return []
+    return get_host_access_urls()
 
 
-def direct_invite_url_for_group(group_row) -> str:
-    invite_urls = invite_urls_for_group(group_row)
-    for item in invite_urls:
-        if item["link_label"] == "Direct invite":
-            return item["url"]
-    return invite_urls[0]["url"]
+def share_base_url() -> str:
+    if current_app.config["PUBLIC_URL"]:
+        return current_app.config["PUBLIC_URL"]
+    host = request.host.rsplit(":", 1)[0] if not request.host.endswith("]") else request.host
+    if host in LOCAL_HOSTS:
+        # "localhost" only works on the host itself, so prefer an address others can open.
+        lan = lan_access_urls()
+        if lan:
+            return lan[0]["url"]
+    return request.host_url.rstrip("/")
+
+
+def invite_url(group) -> str:
+    return share_base_url() + url_for("invite_link", slug=group["slug"], invite_code=group["invite_code"])
+
+
+def invite_details(group) -> dict:
+    url = invite_url(group)
+    return {"url": url, "qr": segno.make(url, error="m").svg_data_uri(scale=5, border=2)}
+
+
+def find_invited_group(db, slug: str, invite_code: str):
+    """The group behind an invite, or None. Wrong codes count towards a limit."""
+    bucket = f"invite:{client_address()}"
+    check_attempts(bucket, limit=30)
+    group = db.execute(
+        "SELECT * FROM groups_workspace WHERE slug = ? AND invite_code = ?",
+        (slug, invite_code),
+    ).fetchone()
+    if group is None:
+        record_failed_attempt(bucket)
+    return group
+
+
+def pending_invite_group(db):
+    pending = session.get("pending_invite")
+    if not pending:
+        return None
+    try:
+        return find_invited_group(db, pending["slug"], pending["invite_code"])
+    except TooManyRequests:
+        return None
+
+
+def join_error(db, group, user) -> str | None:
+    if group["company_domain"] and not user["email"].endswith(f"@{group['company_domain']}"):
+        return tr("Only @{domain} accounts can join this group.", domain=group["company_domain"])
+    if db.execute(
+        "SELECT 1 FROM memberships WHERE group_id = ? AND user_id = ? AND is_active = 1",
+        (group["id"], user["id"]),
+    ).fetchone():
+        return tr("You are already in this group.")
+    return None
+
+
+def add_member(db, group_id: int, user_id: int) -> None:
+    """Add someone, or bring back a member who left. Their old role is not restored."""
+    db.execute(
+        """
+        INSERT INTO memberships (group_id, user_id, role) VALUES (?, ?, 'member')
+        ON CONFLICT (group_id, user_id) DO UPDATE SET is_active = 1, role = 'member'
+        WHERE is_active = 0
+        """,
+        (group_id, user_id),
+    )

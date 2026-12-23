@@ -233,17 +233,18 @@ def group_winners(slug: str):
     season_summaries = db.execute(
         """
         WITH season_rank AS (
-            SELECT s.id AS season_id, s.name AS season_name, s.end_date, s.is_active, u.name AS player_name,
-                   rh.rating_after,
-                   ROW_NUMBER() OVER (
-                        PARTITION BY s.id
-                        ORDER BY rh.rating_after DESC, lower(u.name)
-                    ) AS rn
-            FROM seasons s
-            JOIN matches m ON m.season_id = s.id AND m.deleted_at IS NULL AND m.game_type = 'standard'
-            JOIN rating_history rh ON rh.match_id = m.id AND rh.season_id = s.id AND rh.ladder_type = 'standard'
-            JOIN users u ON u.id = rh.user_id
-            WHERE s.group_id = ?
+            SELECT season_id, player_name, rating_after,
+                   ROW_NUMBER() OVER (PARTITION BY season_id ORDER BY rating_after DESC, lower(player_name)) AS rn
+            FROM (
+                SELECT s.id AS season_id, u.name AS player_name, rh.rating_after,
+                       ROW_NUMBER() OVER (PARTITION BY s.id, u.id ORDER BY m.played_at DESC, m.id DESC) AS latest
+                FROM seasons s
+                JOIN matches m ON m.season_id = s.id AND m.deleted_at IS NULL AND m.game_type = 'standard'
+                JOIN rating_history rh ON rh.match_id = m.id AND rh.ladder_type = 'standard'
+                JOIN users u ON u.id = rh.user_id
+                WHERE s.group_id = ?
+            )
+            WHERE latest = 1
         )
         SELECT s.id AS season_id, s.name AS season_name, s.end_date, s.is_active,
                season_rank.player_name, season_rank.rating_after

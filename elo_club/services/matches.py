@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-import secrets
+from datetime import datetime
 
 from flask import g
-from werkzeug.security import generate_password_hash
 
 from ..definitions import TIME_CONTROL_PRESETS
-from ..invites import direct_invite_url_for_group
-from ..mail import email_looks_valid, placeholder_name_from_email, send_placeholder_invite_email
+from ..invites import add_member, invite_url
+from ..mail import (
+    email_looks_valid,
+    placeholder_name_from_email,
+    send_placeholder_invite_email,
+)
 from ..presentation import build_time_control_label, match_side_player_ids, row_value
 from ..services.members import get_group_members
 
@@ -15,6 +18,13 @@ from ..services.members import get_group_members
 def match_confirmation_fields(group) -> tuple[str, int | None]:
     is_admin_report = group["membership_role"] in {"owner", "admin"}
     return ("confirmed", g.user["id"]) if is_admin_report else ("pending", None)
+
+
+def is_iso_date(value: str) -> bool:
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d") == value
+    except ValueError:
+        return False
 
 
 def parse_match_form(form) -> dict:
@@ -57,10 +67,10 @@ def parse_match_form(form) -> dict:
         "time_control_base_seconds": time_control_base_seconds,
         "time_control_increment_seconds": time_control_increment_seconds,
         "season_id": int(form["season_id"]) if form.get("season_id") else None,
-        "opening_name": form.get("opening_name", "").strip() or None,
-        "opening_code": form.get("opening_code", "").strip() or None,
-        "pgn_text": form.get("pgn_text", "").strip() or None,
-        "notes": form.get("notes", "").strip(),
+        "opening_name": form.get("opening_name", "").strip()[:80] or None,
+        "opening_code": form.get("opening_code", "").strip()[:10] or None,
+        "pgn_text": form.get("pgn_text", "").strip()[:20000] or None,
+        "notes": form.get("notes", "").strip()[:2000],
         "challenge_id": int(form["challenge_id"]) if form.get("challenge_id") else None,
     }
     if payload["game_type"] == "standard":
@@ -98,7 +108,7 @@ def resolve_guest_player(db, group, email: str, *, created_by_user_id: int) -> t
             (
                 placeholder_name_from_email(normalized_email),
                 normalized_email,
-                generate_password_hash(secrets.token_urlsafe(32)),
+                "!",  # Not a hash, so no password ever matches.
                 created_by_user_id,
             ),
         )
@@ -107,26 +117,13 @@ def resolve_guest_player(db, group, email: str, *, created_by_user_id: int) -> t
         "SELECT id, is_active FROM memberships WHERE group_id = ? AND user_id = ?",
         (group["id"], existing_user["id"]),
     ).fetchone()
-    if membership is None:
-        db.execute(
-            "INSERT INTO memberships (group_id, user_id, role) VALUES (?, ?, 'member')",
-            (group["id"], existing_user["id"]),
-        )
+    if membership is None or not membership["is_active"]:
+        add_member(db, group["id"], existing_user["id"])
         invite_status = send_placeholder_invite_email(
             existing_user["email"],
             existing_user["name"],
             group["name"],
-            direct_invite_url_for_group(group),
-            g.user["name"],
-            g.user["email"],
-        )
-    elif not membership["is_active"]:
-        db.execute("UPDATE memberships SET is_active = 1 WHERE id = ?", (membership["id"],))
-        invite_status = send_placeholder_invite_email(
-            existing_user["email"],
-            existing_user["name"],
-            group["name"],
-            direct_invite_url_for_group(group),
+            invite_url(group),
             g.user["name"],
             g.user["email"],
         )
@@ -181,6 +178,12 @@ def validate_match_payload(db, group_id: int, payload: dict, *, allow_former_emp
         return "Invalid result."
     if not payload["played_at"]:
         return "Played date is required."
+    if not is_iso_date(payload["played_at"]):
+        return "Use a valid date."
+    if payload["season_id"] is not None and db.execute(
+        "SELECT 1 FROM seasons WHERE id = ? AND group_id = ?", (payload["season_id"], group_id)
+    ).fetchone() is None:
+        return "Choose a season of this group."
     if payload["time_control_base_seconds"] is not None and payload["time_control_base_seconds"] <= 0:
         return "Time control needs a positive starting time."
     if payload["time_control_increment_seconds"] is not None and payload["time_control_increment_seconds"] < 0:

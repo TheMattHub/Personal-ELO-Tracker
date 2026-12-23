@@ -19,7 +19,7 @@ def get_ladder_leaderboard(db, group_id: int, ladder_type: str = "standard"):
         """
         WITH latest AS (
             SELECT rh.user_id, rh.rating_after, rh.delta, rh.match_id,
-                   ROW_NUMBER() OVER (PARTITION BY rh.user_id ORDER BY m.played_at DESC, rh.id DESC) AS rn
+                   ROW_NUMBER() OVER (PARTITION BY rh.user_id ORDER BY m.played_at DESC, m.id DESC) AS rn
             FROM rating_history rh
             JOIN matches m ON m.id = rh.match_id
             WHERE rh.group_id = ? AND rh.ladder_type = ?
@@ -157,7 +157,7 @@ def get_belt_history(db, group_id: int):
         LEFT JOIN users wp ON wp.id = m.white_partner_user_id
         JOIN users b ON b.id = m.black_user_id
         LEFT JOIN users bp ON bp.id = m.black_partner_user_id
-        WHERE m.group_id = ? AND m.deleted_at IS NULL AND m.confirmation_status = 'confirmed'
+        WHERE m.group_id = ? AND m.deleted_at IS NULL AND m.confirmation_status = 'confirmed' AND m.game_type = 'standard'
         ORDER BY m.played_at ASC, m.id ASC
         """,
         (group_id,),
@@ -177,12 +177,12 @@ def get_belt_history(db, group_id: int):
         if holder_id is None:
             holder_id = winner_id
             holder_name = winner_name
-            history.append({"played_at": match["played_at"], "holder_name": holder_name, "reason": "Claimed the belt"})
+            history.append({"played_at": match["played_at"], "holder_name": holder_name, "reason": tr("Claimed the belt")})
         elif loser_id == holder_id:
             holder_id = winner_id
             holder_name = winner_name
-            history.append({"played_at": match["played_at"], "holder_name": holder_name, "reason": f"Took the belt from {loser_name}"})
-    return {"current_holder_id": holder_id, "current_holder_name": holder_name, "history": list(reversed(history[:12]))}
+            history.append({"played_at": match["played_at"], "holder_name": holder_name, "reason": tr("Took the belt from {name}", name=loser_name)})
+    return {"current_holder_id": holder_id, "current_holder_name": holder_name, "history": history[::-1][:12]}
 
 
 def get_player_trends(db, group_id: int):
@@ -360,16 +360,16 @@ def get_achievements(db, group_id: int):
     results = []
     if leaderboard:
         top = leaderboard[0]
-        results.append({"title": "Table Boss", "player": top["name"], "description": "Current rating leader."})
+        results.append({"title": "Table Boss", "player": top["name"], "description": tr("Current rating leader.")})
     most_draws = max(leaderboard, key=lambda row: row["draws"], default=None)
     if most_draws and most_draws["draws"] > 0:
-        results.append({"title": "Draw Specialist", "player": most_draws["name"], "description": f"{most_draws['draws']} drawn games."})
+        results.append({"title": "Draw Specialist", "player": most_draws["name"], "description": tr("{count} drawn games.", count=most_draws["draws"])})
     giant_killer = get_group_records(db, group_id)["biggest_upset"]
     if giant_killer:
-        results.append({"title": "Giant Killer", "player": giant_killer["winner_name"], "description": f"Beat {giant_killer['loser_name']} as the underdog."})
+        results.append({"title": "Giant Killer", "player": giant_killer["winner_name"], "description": tr("Beat {name} as the underdog.", name=giant_killer["loser_name"])})
     hottest = max(trends, key=lambda row: row["win_streak"], default=None)
     if hottest and hottest["win_streak"] > 1:
-        results.append({"title": "Heat Check", "player": hottest["name"], "description": f"{hottest['win_streak']} straight wins."})
+        results.append({"title": "Heat Check", "player": hottest["name"], "description": tr("{count} straight wins.", count=hottest["win_streak"])})
     coffee_shark = db.execute(
         """
         SELECT u.name, SUM(amount) AS total
@@ -383,7 +383,7 @@ def get_achievements(db, group_id: int):
         (group_id,),
     ).fetchone()
     if coffee_shark and coffee_shark["total"]:
-        results.append({"title": "Coffee Shark", "player": coffee_shark["name"], "description": f"Has earned {coffee_shark['total']} coffee credits."})
+        results.append({"title": "Coffee Shark", "player": coffee_shark["name"], "description": tr("Has earned {count} coffee credits.", count=coffee_shark["total"])})
     return results
 
 
@@ -411,34 +411,18 @@ def get_weekly_missions(db, group_id: int, user_id: int):
         """,
         (user_id, user_id, group_id, recent_date),
     ).fetchone()
-    above_me = db.execute(
+    ratings = {row["id"]: row["rating"] for row in get_group_leaderboard(db, group_id)}
+    recent_wins = db.execute(
         """
-        WITH board AS (
-            SELECT u.id, COALESCE(latest.rating_after, g.starting_rating) AS rating
-            FROM memberships m
-            JOIN users u ON u.id = m.user_id
-            JOIN groups_workspace g ON g.id = m.group_id
-            LEFT JOIN (
-                SELECT rh.user_id, rh.rating_after,
-                       ROW_NUMBER() OVER (PARTITION BY rh.user_id ORDER BY rh.id DESC) AS rn
-                FROM rating_history rh
-                WHERE rh.group_id = ? AND rh.ladder_type = 'standard'
-            ) latest ON latest.user_id = u.id AND latest.rn = 1
-            WHERE m.group_id = ? AND m.is_active = 1
-        )
-        SELECT COUNT(*) AS total
-        FROM matches m
-        JOIN board me ON me.id = ?
-        JOIN board opp ON opp.id = CASE WHEN m.white_user_id = ? THEN m.black_user_id ELSE m.white_user_id END
-        WHERE m.group_id = ? AND m.deleted_at IS NULL AND m.confirmation_status = 'confirmed'
-          AND m.game_type = 'standard'
-          AND (m.white_user_id = ? OR m.black_user_id = ?)
-          AND m.played_at >= ?
-          AND opp.rating > me.rating
-          AND ((m.result = 'white' AND m.white_user_id = ?) OR (m.result = 'black' AND m.black_user_id = ?))
+        SELECT CASE WHEN white_user_id = ? THEN black_user_id ELSE white_user_id END AS opponent_id
+        FROM matches
+        WHERE group_id = ? AND deleted_at IS NULL AND confirmation_status = 'confirmed' AND game_type = 'standard'
+          AND played_at >= ?
+          AND ((result = 'white' AND white_user_id = ?) OR (result = 'black' AND black_user_id = ?))
         """,
-        (group_id, group_id, user_id, user_id, group_id, user_id, user_id, recent_date, user_id, user_id),
-    ).fetchone()["total"]
+        (user_id, group_id, recent_date, user_id, user_id),
+    ).fetchall()
+    above_me = sum(1 for win in recent_wins if ratings.get(win["opponent_id"], 0) > ratings.get(user_id, 0))
     missions.append({"title": tr("Three-game week"), "progress": min(this_week_games, 3), "target": 3})
     missions.append({"title": tr("Play both colors"), "progress": int((color_split["white_games"] or 0) > 0) + int((color_split["black_games"] or 0) > 0), "target": 2})
     missions.append({"title": tr("Beat someone above you"), "progress": min(above_me, 1), "target": 1})

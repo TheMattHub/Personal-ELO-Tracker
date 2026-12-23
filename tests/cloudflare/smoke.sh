@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Starts both Workers in Cloudflare's local runtime and signs the first person up.
+# Needs uv and Node 22.19+, and network access to index.pyodide.org and cdn.jsdelivr.net.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+app="$root/cloudflare/app"
+front="$root/cloudflare/front"
+port="${PORT:-8787}"
+base="http://localhost:$port"
+work="$(mktemp -d)"
+export WRANGLER_SEND_METRICS=false
+
+[ -d "$front/node_modules" ] || (cd "$front" && npm ci --no-audit --no-fund)
+python3 "$root/scripts/build_cloudflare.py"
+(cd "$app" && uv run pywrangler sync)
+
+(cd "$front" && exec node_modules/.bin/wrangler dev -c wrangler.jsonc -c "$app/wrangler.jsonc" \
+  --var SETUP_CODE:gambit --port "$port" --persist-to "$work/state") > "$work/dev.log" 2>&1 &
+server=$!
+finish() {
+  code=$?
+  kill "$server" 2> /dev/null || true
+  [ "$code" = 0 ] || tail -n 80 "$work/dev.log"
+  rm -rf "$work"
+}
+trap finish EXIT
+
+for _ in $(seq 60); do
+  curl --silent --fail --max-time 30 "$base/healthz" > /dev/null && break
+  kill -0 "$server"
+  sleep 1
+done
+
+check() { # check <description> <expected> <actual>
+  [ "$2" = "$3" ] || { echo "FAILED: $1: expected $2, got $3"; exit 1; }
+  echo "ok: $1"
+}
+status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
+post() { status -b "$work/jar" -c "$work/jar" -H "Sec-Fetch-Site: same-origin" "$@"; }
+
+check "health" '{"status":"ok"}' "$(curl --silent "$base/healthz" | tr -d ' \n')"
+check "first page" 200 "$(status "$base/")"
+check "stylesheet" 200 "$(status "$base/static/css/base.css")"
+person=(--data-urlencode "name=Matteo" --data "email=admin@elo.test&password=password123")
+check "wrong setup code" 200 "$(post "${person[@]}" --data setup_code=wrong "$base/register")"
+check "sign up" 302 "$(post "${person[@]}" --data setup_code=gambit "$base/register")"
+# The cookie is marked Secure and this address is plain http, so pass it by hand.
+cookie="$(awk '$6 == "session" { print "session=" $7 }' "$work/jar")"
+check "account page" 200 "$(status -H "Cookie: $cookie" "$base/account")"
+check "forged request" 403 "$(status -H "Cookie: $cookie" -H "Sec-Fetch-Site: cross-site" --data name=x "$base/groups/create")"
+check "import" 302 "$(status -H "Cookie: $cookie" -H "Sec-Fetch-Site: same-origin" \
+  -F "snapshot_file=@$root/demo-data/sample-snapshot.json" "$base/system/data")"
+check "import kept" 200 "$(status -H "Cookie: $cookie" "$base/system/data")"
+check "matches imported" 1 "$(curl --silent -H "Cookie: $cookie" "$base/system/data" | grep -c -m1 'Lunch Break Chess Club')"
+echo "Cloudflare smoke test passed"

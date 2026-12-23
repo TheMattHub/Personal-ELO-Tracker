@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Playful layer — motion, color pops, and club-house warmth
+   ========================================================================== */
+
+/* Signature tri-color dash on every eyebrow */
+.eyebrow::before {
+  background: linear-gradient(90deg, #b44f33 0 33%, #d4a43e 33% 66%, #215d75 66%);
+  opacity: 1;
+}
+
+/* Brand knight gives a little bow */
+.brand-mark { transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.brand:hover .brand-mark { transform: rotate(-10deg) scale(1.08); }
+
+/* Gentle motion vocabulary */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes float-y-soft {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes crown-rock {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes token-pop {
+  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+  70% { transform: scale(1.25) rotate(6deg); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes shimmer-slide {
+  to { background-position: 200% 0; }
+}
+
+/* Colorful stat tiles — each gets its own ribbon */
+.stat-tile { position: relative; overflow: hidden; }
+.stat-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--tile-tone, var(--accent));
+  opacity: 0.85;
+}
+.stat-row .stat-tile:nth-child(5n + 1) { --tile-tone: #b44f33; }
+.stat-row .stat-tile:nth-child(5n + 2) { --tile-tone: #215d75; }
+.stat-row .stat-tile:nth-child(5n + 3) { --tile-tone: #d4a43e; }
+.stat-row .stat-tile:nth-child(5n + 4) { --tile-tone: #2d7c74; }
+.stat-row .stat-tile:nth-child(5n + 5) { --tile-tone: #7d5ba6; }
+.stat-row .stat-tile:nth-child(5n + 1) .stat-tile-label .icon { color: #b44f33; }
+.stat-row .stat-tile:nth-child(5n + 2) .stat-tile-label .icon { color: #215d75; }
+.stat-row .stat-tile:nth-child(5n + 3) .stat-tile-label .icon { color: #b3861d; }
+.stat-row .stat-tile:nth-child(5n + 4) .stat-tile-label .icon { color: #2d7c74; }
+.stat-row .stat-tile:nth-child(5n + 5) .stat-tile-label .icon { color: #7d5ba6; }
+:root[data-theme="dark"] .stat-row .stat-tile:nth-child(5n + 1) .stat-tile-label .icon { color: #e58462; }
+:root[data-theme="dark"] .stat-row .stat-tile:nth-child(5n + 2) .stat-tile-label .icon { color: #6db6d3; }
+:root[data-theme="dark"] .stat-row .stat-tile:nth-child(5n + 3) .stat-tile-label .icon { color: #e7b54a; }
+:root[data-theme="dark"] .stat-row .stat-tile:nth-child(5n + 4) .stat-tile-label .icon { color: #5cbfb4; }
+:root[data-theme="dark"] .stat-row .stat-tile:nth-child(5n + 5) .stat-tile-label .icon { color: #a98fd6; }
+
+/* Icon tint utilities for section personality */
+.tint-ember { color: #b44f33 !important; }
+.tint-teal { color: #215d75 !important; }
+.tint-gold { color: #b3861d !important; }
+.tint-green { color: #2d7c74 !important; }
+.tint-violet { color: #7d5ba6 !important; }
+:root[data-theme="dark"] .tint-ember { color: #e58462 !important; }
+:root[data-theme="dark"] .tint-teal { color: #6db6d3 !important; }
+:root[data-theme="dark"] .tint-gold { color: #e7b54a !important; }
+:root[data-theme="dark"] .tint-green { color: #5cbfb4 !important; }
+:root[data-theme="dark"] .tint-violet { color: #a98fd6 !important; }
+
+/* Podium: the crown of the champion never sits still */
+.podium-crown { animation: crown-rock 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+.podium-1 {
+  background:
+    radial-gradient(18rem 8rem at 50% -20%, var(--gold-soft), transparent 70%),
+    var(--surface);
+}
+
+/* Avatars pop with joy */
+.avatar-link:hover { transform: scale(1.12) rotate(-4deg); }
+
+/* Landing hero — the illustrated club board is back */
+.hero-board-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+  padding: 1.1rem 1.1rem 0.9rem;
+}
+.hero-board-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.75rem;
+}
+.hero-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+}
+.float-piece {
+  position: absolute;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 22px rgba(88, 58, 24, 0.28), inset 0 0 0 2.5px rgba(255, 255, 255, 0.35);
+  animation: float-y 5.2s ease-in-out infinite;
+  z-index: 2;
+}
+.float-piece img { width: 62%; height: 62%; object-fit: contain; }
+.float-piece-1 { top: -1.4rem; left: -1.5rem; background: #b44f33; animation-delay: 0s; }
+.float-piece-2 { top: 32%; right: -1.7rem; background: #215d75; animation-delay: 0.9s; }
+.float-piece-3 { bottom: 18%; left: -1.8rem; background: #d4a43e; animation-delay: 1.7s; width: 3rem; height: 3rem; }
+.float-piece-4 { bottom: -1.3rem; right: 16%; background: #2d7c74; animation-delay: 2.4s; width: 2.7rem; height: 2.7rem; }
+.hero-pills .chip { font-size: 0.82rem; padding: 0.28rem 0.75rem; }
+.hero-pills .chip:nth-child(1) { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.hero-pills .chip:nth-child(2) { background: var(--accent-2-soft); border-color: var(--accent-2-line); color: var(--accent-2); }
+.hero-pills .chip:nth-child(3) { background: var(--gold-soft); border-color: transparent; color: var(--gold); }
+.hero-cards { margin-top: 0.9rem; padding: 0; }
+.mini-panel:nth-child(1) .icon { color: #b44f33; }
+.mini-panel:nth-child(2) .icon { color: #215d75; }
+.mini-panel:nth-child(3) .icon { color: #2d7c74; }
+.mini-panel:nth-child(4) .icon { color: #b3861d; }
+
+/* Coffee page — orbiting treats and confetti tokens */
+.coffee-hero-art {
+  position: relative;
+  width: 15rem;
+  height: 13rem;
+  display: block;
+  padding: 0;
+  flex: none;
+}
+.coffee-orbit {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px dashed;
+  animation: orbit-spin linear infinite;
+}
+.coffee-orbit-a { inset: 6% 10% 14% 6%; border-color: rgba(180, 79, 51, 0.4); animation-duration: 26s; }
+.coffee-orbit-b { inset: 18% 22% 26% 18%; border-color: rgba(33, 93, 117, 0.38); animation-duration: 19s; animation-direction: reverse; }
+.coffee-orbit-c { inset: 31% 34% 38% 30%; border-color: rgba(212, 164, 62, 0.5); animation-duration: 13s; }
+.coffee-hero-icon {
+  position: absolute;
+  width: 3.6rem;
+  height: 3.6rem;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(88, 58, 24, 0.3));
+  animation: float-y-soft 4.6s ease-in-out infinite;
+}
+.coffee-hero-icon-coffee { top: 2%; left: 38%; animation-delay: 0s; }
+.coffee-hero-icon-pizza { bottom: 8%; left: 4%; animation-delay: 1.3s; width: 4.1rem; height: 4.1rem; }
+.coffee-hero-icon-cake { bottom: 16%; right: 2%; animation-delay: 2.2s; width: 4.4rem; height: 4.4rem; }
+
+.coffee-summary-card { position: relative; overflow: hidden; }
+.coffee-summary-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+}
+.coffee-summary-grid .coffee-summary-card:nth-child(1)::before { background: #b3861d; }
+.coffee-summary-grid .coffee-summary-card:nth-child(2)::before { background: #215d75; }
+.coffee-summary-grid .coffee-summary-card:nth-child(3)::before { background: #2d7c74; }
+.coffee-summary-grid .coffee-summary-card:nth-child(4)::before { background: #b44f33; }
+
+.coffee-balance-icons { display: grid; gap: 0.2rem; margin-top: 0.4rem; }
+.coffee-balance-icon-row { display: flex; flex-wrap: wrap; gap: 0.15rem; }
+.coffee-token {
+  width: 1.35rem;
+  height: 1.35rem;
+  object-fit: contain;
+  animation: token-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  filter: drop-shadow(0 2px 3px rgba(88, 58, 24, 0.25));
+}
+.coffee-token-pizza { width: 1.6rem; height: 1.6rem; }
+.coffee-token-cake { width: 1.8rem; height: 1.8rem; }
+
+/* Achievements celebrate with a rainbow shimmer */
+.achievement-modal::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  border-radius: 99px 99px 0 0;
+  background: linear-gradient(90deg, #b44f33, #d4a43e, #2d7c74, #215d75, #7d5ba6, #b44f33);
+  background-size: 200% 100%;
+  animation: shimmer-slide 4s linear infinite;
+}
+.achievement-icon { transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.achievement-card:hover .achievement-icon { transform: scale(1.12) rotate(-5deg); }
+
+/* Friendly empty states */
+.empty-state .icon { color: var(--accent-2); opacity: 0.8; }
+
+/* Treat pills wobble on hover */
+.treat-pill { transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.treat-pill:hover { transform: scale(1.1) rotate(-3deg); }
+
+/* Group tabs: a dab of color on hover */
+.group-tabs a:hover .icon { color: var(--accent); opacity: 1; }
+
+/* A display rule on a class must not reveal an element that is marked hidden */
+[hidden] { display: none !important; }
+
+/* Sign out is a form button styled like the links around it */
+.nav form { display: contents; }
+
+/* Invite links with a QR code */
+.invite-share { display: flex; gap: 1.1rem; align-items: center; flex-wrap: wrap; }
+.invite-qr { border-radius: 14px; background: #fff; flex: none; }
+.invite-share-body { flex: 1 1 260px; min-width: 0; display: grid; gap: 0.6rem; justify-items: start; }
+.invite-share-body .invite-link-row { max-width: 100%; width: 100%; }
+.nav .nav-button { border: 0; background: none; cursor: pointer; text-align: left; }

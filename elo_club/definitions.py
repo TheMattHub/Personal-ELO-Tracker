@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 TIME_CONTROL_PRESETS = [
     {"value": "60|0", "label": "Bullet 1+0", "base_seconds": 60, "increment_seconds": 0},
     {"value": "120|1", "label": "Bullet 2+1", "base_seconds": 120, "increment_seconds": 1},

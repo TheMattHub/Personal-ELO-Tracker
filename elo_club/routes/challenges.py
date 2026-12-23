@@ -41,7 +41,7 @@ def group_challenges(slug: str):
                     flash(tr("You already have an active challenge with that opponent."), "warning")
                 else:
                     opponent = db.execute("SELECT * FROM users WHERE id = ?", (challenged_user_id,)).fetchone()
-                    message = request.form.get("message", "").strip()
+                    message = request.form.get("message", "").strip()[:1000]
                     if not message:
                         message = default_challenge_message(g.user["name"], opponent["name"])
                     challenge_source = request.form.get("challenge_source", "manual").strip()
@@ -68,7 +68,7 @@ def group_challenges(slug: str):
                 """
                 UPDATE challenges
                 SET status = ?, responded_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND group_id = ? AND challenged_user_id = ?
+                WHERE id = ? AND group_id = ? AND challenged_user_id = ? AND status = 'open'
                 """,
                 (status, int(request.form["challenge_id"]), group["id"], g.user["id"]),
             )

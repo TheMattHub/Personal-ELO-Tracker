@@ -6,12 +6,11 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
+from werkzeug.security import generate_password_hash
+
 from elo_club import create_app
 from elo_club.db import get_db
 from elo_club.elo import recalculate_group_ratings
-from elo_club.i18n import repair_text_encoding, translate_html, translate_text
-from PIL import Image
-from werkzeug.security import generate_password_hash
 
 
 class EloAppTests(unittest.TestCase):
@@ -35,7 +34,6 @@ class EloAppTests(unittest.TestCase):
                 "DATABASE": str(database_path),
                 "SECRET_KEY": "test",
                 "SNAPSHOT_DIR": str(snapshot_dir),
-                "AUTO_GIT_COMMIT": False,
                 "MAIL_OUTBOX": str(mail_outbox),
                 "SMTP_HOST": "",
                 "MAIL_SENDER": "",
@@ -157,7 +155,7 @@ class EloAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(login.status_code, 200)
-        self.assertIn(b"placeholder account", login.data)
+        self.assertIn(b"Invalid email or password", login.data)
 
     def test_match_can_create_guest_placeholder_and_send_invite(self):
         self.client.post(
@@ -382,7 +380,7 @@ class EloAppTests(unittest.TestCase):
             },
             follow_redirects=True,
         )
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/register",
             data={"name": "New User", "email": "new@example.com", "password": "password123"},
@@ -437,7 +435,7 @@ class EloAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(removed.status_code, 200)
-        self.assertIn(b"Member removed from the group.", removed.data)
+        self.assertIn(b"Member removed. The group has a new invite link", removed.data)
         with self.app.app_context():
             db = get_db()
             membership = db.execute("SELECT is_active FROM memberships WHERE group_id = 1 AND user_id = 2").fetchone()
@@ -866,10 +864,7 @@ class EloAppTests(unittest.TestCase):
             data={"email": "test@example.com", "password": "password123"},
             follow_redirects=True,
         )
-        image = Image.new("RGB", (480, 320), "#336699")
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG")
-        buffer.seek(0)
+        buffer = io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"pixels")
 
         account = self.client.post(
             "/account",
@@ -891,14 +886,14 @@ class EloAppTests(unittest.TestCase):
 
         avatar = self.client.get("/avatars/1.jpg")
         self.assertEqual(avatar.status_code, 200)
-        self.assertEqual(avatar.mimetype, "image/jpeg")
+        self.assertEqual(avatar.mimetype, "image/png")
 
         with self.app.app_context():
             db = get_db()
             user = db.execute("SELECT avatar_icon, avatar_upload_data, avatar_upload_format FROM users WHERE id = 1").fetchone()
         self.assertEqual(user["avatar_icon"], "uploaded")
         self.assertIsNotNone(user["avatar_upload_data"])
-        self.assertEqual(user["avatar_upload_format"], "image/jpeg")
+        self.assertEqual(user["avatar_upload_format"], "image/png")
 
     def test_admin_system_data_shows_hidden_achievement_catalog(self):
         self.client.post(
@@ -1066,7 +1061,7 @@ class EloAppTests(unittest.TestCase):
         with self.app.app_context():
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "bob@example.com", "password": "password123"},
@@ -1082,7 +1077,7 @@ class EloAppTests(unittest.TestCase):
             data={"action": "create", "challenged_user_id": "1", "message": "Lunch duel"},
             follow_redirects=True,
         )
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "alice@example.com", "password": "password123"},
@@ -1157,7 +1152,7 @@ class EloAppTests(unittest.TestCase):
         with self.app.app_context():
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "bob@example.com", "password": "password123"},
@@ -1168,7 +1163,7 @@ class EloAppTests(unittest.TestCase):
             data={"slug": "club", "invite_code": invite_code},
             follow_redirects=True,
         )
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "alice@example.com", "password": "password123"},
@@ -1277,7 +1272,7 @@ class EloAppTests(unittest.TestCase):
         with self.app.app_context():
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "bob@example.com", "password": "password123"},
@@ -1314,7 +1309,7 @@ class EloAppTests(unittest.TestCase):
         )
         self.assertEqual(rejected_self_confirm.status_code, 200)
         self.assertIn(b"Only an opponent or an admin can confirm this match.", rejected_self_confirm.data)
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "alice@example.com", "password": "password123"},
@@ -1382,7 +1377,7 @@ class EloAppTests(unittest.TestCase):
             },
             follow_redirects=True,
         )
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "carol@example.com", "password": "password123"},
@@ -1439,10 +1434,10 @@ class EloAppTests(unittest.TestCase):
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
         for email in ["bob@example.com", "cara@example.com"]:
-            self.client.get("/logout", follow_redirects=True)
+            self.client.post("/logout", follow_redirects=True)
             self.client.post("/login", data={"email": email, "password": "password123"}, follow_redirects=True)
             self.client.post("/groups/join", data={"slug": "club", "invite_code": invite_code}, follow_redirects=True)
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post("/login", data={"email": "alice@example.com", "password": "password123"}, follow_redirects=True)
         swiss = self.client.post(
             "/groups/club/tournaments",
@@ -1485,10 +1480,10 @@ class EloAppTests(unittest.TestCase):
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
         for email in ["bob@example.com", "cara@example.com", "diego@example.com"]:
-            self.client.get("/logout", follow_redirects=True)
+            self.client.post("/logout", follow_redirects=True)
             self.client.post("/login", data={"email": email, "password": "password123"}, follow_redirects=True)
             self.client.post("/groups/join", data={"slug": "club", "invite_code": invite_code}, follow_redirects=True)
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post("/login", data={"email": "alice@example.com", "password": "password123"}, follow_redirects=True)
         saved = self.client.post(
             "/groups/club/matches",
@@ -1553,10 +1548,10 @@ class EloAppTests(unittest.TestCase):
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
         for email in ["bob@example.com", "cara@example.com", "diego@example.com"]:
-            self.client.get("/logout", follow_redirects=True)
+            self.client.post("/logout", follow_redirects=True)
             self.client.post("/login", data={"email": email, "password": "password123"}, follow_redirects=True)
             self.client.post("/groups/join", data={"slug": "club", "invite_code": invite_code}, follow_redirects=True)
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post("/login", data={"email": "alice@example.com", "password": "password123"}, follow_redirects=True)
         self.client.post(
             "/groups/club/matches",
@@ -1636,10 +1631,10 @@ class EloAppTests(unittest.TestCase):
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
         for email in ["bob@example.com", "cara@example.com", "diego@example.com"]:
-            self.client.get("/logout", follow_redirects=True)
+            self.client.post("/logout", follow_redirects=True)
             self.client.post("/login", data={"email": email, "password": "password123"}, follow_redirects=True)
             self.client.post("/groups/join", data={"slug": "club", "invite_code": invite_code}, follow_redirects=True)
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post("/login", data={"email": "alice@example.com", "password": "password123"}, follow_redirects=True)
         with self.app.app_context():
             db = get_db()
@@ -1673,7 +1668,7 @@ class EloAppTests(unittest.TestCase):
         self.assertIn(b"Matches logged", dashboard.data)
         self.assertIn(b'<span class="stat-tile-value">2</span>', dashboard.data)
 
-    def test_invite_link_flow_prefills_join_for_logged_out_user(self):
+    def test_invite_link_leads_from_signup_straight_into_the_group(self):
         self.client.post(
             "/register",
             data={"name": "Alice", "email": "alice@example.com", "password": "password123"},
@@ -1699,34 +1694,21 @@ class EloAppTests(unittest.TestCase):
         with self.app.app_context():
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         invite = self.client.get(f"/invite/club/{invite_code}", follow_redirects=True)
         self.assertEqual(invite.status_code, 200)
-        self.assertIn(b"Group invite", invite.data)
-        self.assertIn(invite_code.encode(), invite.data)
+        self.assertIn(b"You are invited", invite.data)
 
-        self.client.post(
+        joined = self.client.post(
             "/register",
             data={"name": "Bob", "email": "bob@example.com", "password": "password123"},
             follow_redirects=True,
         )
-        joined_page = self.client.post(
-            "/login",
-            data={"email": "bob@example.com", "password": "password123"},
-            follow_redirects=True,
-        )
-        self.assertEqual(joined_page.status_code, 200)
-        self.assertIn(invite_code.encode(), joined_page.data)
-        join_result = self.client.post(
-            "/groups/join",
-            data={"slug": "club", "invite_code": invite_code},
-            follow_redirects=True,
-        )
-        self.assertEqual(join_result.status_code, 200)
-        self.assertIn(b"You joined the group", join_result.data)
+        self.assertEqual(joined.request.path, "/groups/club")
+        self.assertIn(b"You joined the group", joined.data)
 
     def test_repo_snapshot_and_data_export(self):
-        self.app.config["AUTO_SNAPSHOT_TO_REPO"] = True
+        self.app.config["AUTO_SNAPSHOT_FILES"] = True
         self.client.post(
             "/register",
             data={"name": "Alice", "email": "alice@example.com", "password": "password123"},
@@ -1766,10 +1748,9 @@ class EloAppTests(unittest.TestCase):
             data={"email": "alice@example.com", "password": "password123"},
             follow_redirects=True,
         )
-        page = self.client.get("/system/network")
+        page = self.client.get("/system/network", follow_redirects=True)
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Network access", page.data)
-        self.assertIn(b"5000", page.data)
+        self.assertIn(b"Invite friends", page.data)
 
     def test_system_data_page_shows_recent_signups_for_owner(self):
         self.client.post(
@@ -1801,7 +1782,7 @@ class EloAppTests(unittest.TestCase):
         self.assertIn(b"alice@example.com", page.data)
         self.assertIn(b"test.sqlite3", page.data)
 
-    def test_system_data_page_requires_owner_or_admin(self):
+    def test_system_data_page_requires_site_admin(self):
         self.client.post(
             "/register",
             data={"name": "Alice", "email": "alice@example.com", "password": "password123"},
@@ -1833,7 +1814,7 @@ class EloAppTests(unittest.TestCase):
             db = get_db()
             db.execute("INSERT INTO memberships (group_id, user_id, role) VALUES (1, 2, 'member')")
             db.commit()
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "bob@example.com", "password": "password123"},
@@ -1841,7 +1822,7 @@ class EloAppTests(unittest.TestCase):
         )
         page = self.client.get("/system/data", follow_redirects=True)
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Only group owners or admins can manage app data.", page.data)
+        self.assertIn(b"You do not have permission for that action.", page.data)
 
     def test_diagnostics_route_redirects_to_system_data(self):
         self.client.post(
@@ -1997,7 +1978,7 @@ class EloAppTests(unittest.TestCase):
         with self.app.app_context():
             db = get_db()
             invite_code = db.execute("SELECT invite_code FROM groups_workspace WHERE id = 1").fetchone()["invite_code"]
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "bob@example.com", "password": "password123"},
@@ -2008,7 +1989,7 @@ class EloAppTests(unittest.TestCase):
             data={"slug": "club", "invite_code": invite_code},
             follow_redirects=True,
         )
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         self.client.post(
             "/login",
             data={"email": "alice@example.com", "password": "password123"},
@@ -2108,13 +2089,6 @@ class EloAppTests(unittest.TestCase):
         self.assertIn(b"Season is not closed yet.", page.data)
         self.assertIn(b"2026-06-30", page.data)
         self.assertIn(b"Current leader: Bob on", page.data)
-
-    def test_encoding_repair_fixes_mojibake_in_text_and_html(self):
-        self.assertEqual(repair_text_encoding("FranÃ§ais"), "Français")
-        self.assertEqual(translate_text("it", "Coffee"), "Caffè")
-        repaired_html = translate_html("en", "<button>Menu â–¾</button><p>Stats Â· Club</p>")
-        self.assertIn("Menu ▾", repaired_html)
-        self.assertIn("Stats · Club", repaired_html)
 
     def test_stats_page_includes_standard_leaderboard(self):
         self.client.post(

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Matches · {{ group.name }}{% endblock %}
+{% block title %}{{ t("Matches") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
@@ -236,7 +236,7 @@
           </div>
           <div class="row-actions">
             <a class="icon-button" href="{{ url_for('edit_match', slug=group.slug, match_id=match.id) }}" aria-label="{{ t('Edit') }}">{{ icon('edit') }}</a>
-            <form method="post" action="{{ url_for('delete_match', slug=group.slug, match_id=match.id) }}" onsubmit="return window.confirm('{{ t('Delete this match? Ratings will be recalculated.') }}');">
+            <form method="post" action="{{ url_for('delete_match', slug=group.slug, match_id=match.id) }}" data-confirm="{{ t('Delete this match? Ratings will be recalculated.') }}">
               <button class="icon-button button-danger-ghost" type="submit" aria-label="{{ t('Delete') }}">{{ icon('trash') }}</button>
             </form>
           </div>

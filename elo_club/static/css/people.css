@@ -1,0 +1,91 @@
+/* --------------------------------------------------------------------------
+   Avatars & people
+   -------------------------------------------------------------------------- */
+.avatar {
+  --avatar-size: 2.3rem;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: calc(var(--avatar-size) * 0.36);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22), 0 1px 3px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.avatar img { width: 68%; height: 68%; object-fit: contain; display: block; }
+.avatar img.avatar-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.avatar-sm { --avatar-size: 1.75rem; }
+.avatar-lg { --avatar-size: 4.6rem; }
+.avatar-xl { --avatar-size: 6rem; font-size: 2rem; }
+
+.person-cell { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+.person-cell > div { min-width: 0; }
+.person-name {
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+a.person-name:hover { color: var(--accent); }
+.person-sub {
+  font-size: 0.76rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.avatar-link { border-radius: 50%; display: inline-flex; transition: transform 0.14s; }
+.avatar-link:hover { transform: scale(1.07); }
+
+/* Rank medallions */
+.rank {
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.rank-gold { color: #3a2606; background: linear-gradient(150deg, #f3cd74, #d9a232); border-color: transparent; box-shadow: 0 2px 8px rgba(217, 162, 50, 0.35); }
+.rank-silver { color: #23282e; background: linear-gradient(150deg, #d6dee6, #9aa7b4); border-color: transparent; }
+.rank-bronze { color: #2b1a0c; background: linear-gradient(150deg, #e0b087, #b97f4b); border-color: transparent; }
+
+/* Form dots (last 5 results) */
+.form-dots { display: inline-flex; gap: 3px; align-items: center; }
+.form-dot {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+.form-dot-W { background: var(--success); }
+.form-dot-L { background: var(--danger); }
+.form-dot-D { background: var(--muted); }
+
+/* W/D/L segmented micro-bar */
+.wdl-bar { display: flex; gap: 2px; height: 6px; border-radius: 4px; overflow: hidden; min-width: 5.2rem; }
+.wdl-bar span { display: block; height: 100%; border-radius: 2px; min-width: 3px; }
+.wdl-w { background: var(--success); }
+.wdl-d { background: var(--muted); opacity: 0.55; }
+.wdl-l { background: var(--danger); }
+.wdl-empty { background: var(--surface-3); flex: 1; }
+
+/* Sparkline */
+.sparkline { display: block; width: 100%; max-width: 7.5rem; height: 1.7rem; overflow: visible; }
+.sparkline polyline { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.sparkline .spark-end { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }

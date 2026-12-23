@@ -1,11 +1,20 @@
 services:
   elo:
     build: .
+    restart: unless-stopped
     ports:
       - "5000:5000"
     environment:
-      SECRET_KEY: change-me
-      DATABASE_PATH: /app/instance/elo-club.sqlite3
+      # The address people use. Invite links start with it.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # Needed to create the first account, which runs the site.
+      SETUP_CODE: ${SETUP_CODE:-}
+      # 0: people need an invite link to register.
+      OPEN_REGISTRATION: ${OPEN_REGISTRATION:-0}
+      # 1 when a reverse proxy such as Caddy or nginx sits in front.
+      TRUST_PROXY: ${TRUST_PROXY:-0}
     volumes:
-      - ./instance:/app/instance
-      - ./data:/app/data
+      - club-data:/app/instance
+
+volumes:
+  club-data:

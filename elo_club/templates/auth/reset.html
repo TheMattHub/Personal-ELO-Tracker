@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ t("Choose a new password") }} · Lunchbreak ELO{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <form class="card form-card" method="post">
+    <div>
+      <p class="eyebrow">{{ reset_user.name }}</p>
+      <h1>{{ t("Choose a new password") }}</h1>
+    </div>
+    <input type="hidden" name="username" autocomplete="username" value="{{ reset_user.email }}">
+    <label>{{ t("New password") }}
+      <input type="password" name="password" minlength="8" autocomplete="new-password" required>
+      <span class="field-help">{{ t("At least 8 characters.") }}</span>
+    </label>
+    <button class="button" type="submit">{{ icon('key') }}{{ t("Save password") }}</button>
+  </form>
+</section>
+{% endblock %}

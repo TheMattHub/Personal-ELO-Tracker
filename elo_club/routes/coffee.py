@@ -7,7 +7,11 @@ from ..db import get_db
 from ..definitions import TREAT_UNIT_VALUES, coffee_achievement_keys
 from ..presentation import tr, treat_breakdown, treat_label
 from ..routing import Routes
-from ..services.achievements import evaluate_group_achievements, get_group_achievement_icons_by_user
+from ..security import is_group_admin
+from ..services.achievements import (
+    evaluate_group_achievements,
+    get_group_achievement_icons_by_user,
+)
 from ..services.coffee import optimize_group_coffee_debts
 from ..services.members import get_group_members
 
@@ -31,6 +35,7 @@ def group_coffee(slug: str):
             unit = request.form.get("unit", "coffee").strip()
             unit_count = max(1, int(request.form.get("unit_count", 1) or 1))
             amount = int(raw_amount) if raw_amount else unit_count * TREAT_UNIT_VALUES.get(unit, 1)
+            amount = min(max(1, amount), 1000)
             if debtor_user_id in member_ids and creditor_user_id in member_ids and debtor_user_id != creditor_user_id:
                 db.execute(
                     """
@@ -42,8 +47,8 @@ def group_coffee(slug: str):
                         group["id"],
                         debtor_user_id,
                         creditor_user_id,
-                        max(1, amount),
-                        request.form["reason"].strip(),
+                        amount,
+                        request.form["reason"].strip()[:200],
                         "manual",
                         g.user["id"],
                     ),
@@ -63,6 +68,14 @@ def group_coffee(slug: str):
                 flash(tr("No coffee debts needed optimization."), "info")
         elif action == "settle":
             ledger_id = int(request.form["ledger_id"])
+            debt = db.execute(
+                "SELECT * FROM coffee_ledger WHERE id = ? AND group_id = ? AND is_settled = 0", (ledger_id, group["id"])
+            ).fetchone()
+            if debt is None or not (
+                is_group_admin(group) or g.user["id"] in {debt["debtor_user_id"], debt["creditor_user_id"]}
+            ):
+                flash(tr("Only the two players or an admin can settle this debt."), "danger")
+                return redirect(url_for("group_coffee", slug=slug))
             db.execute(
                 """
                 UPDATE coffee_ledger

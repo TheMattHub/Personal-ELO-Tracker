@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar with context %}
-{% block title %}My account · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("My account") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="page-intro">
   <div>
@@ -16,7 +16,7 @@
     <div class="profile-hero" style="flex-direction: column; text-align: center;">
       {{ avatar(profile, 'avatar-xl') }}
       {% if profile.selected_title %}
-        <span class="chip chip-gold">{{ icon('crown') }}{{ profile.selected_title }}</span>
+        <span class="chip chip-gold">{{ icon('crown') }}{{ t(profile.selected_title) }}</span>
       {% endif %}
       <div>
         <h2>{{ profile.name }}</h2>
@@ -46,7 +46,7 @@
         <select name="selected_title">
           <option value="">{{ t("No title") }}</option>
           {% for title in unlocked_titles %}
-            <option value="{{ title }}" {% if profile.selected_title == title %}selected{% endif %}>{{ title }}</option>
+            <option value="{{ title }}" {% if profile.selected_title == title %}selected{% endif %}>{{ t(title) }}</option>
           {% endfor %}
         </select>
       </label>
@@ -54,7 +54,7 @@
         <input type="color" name="avatar_color" value="{{ profile.avatar_color }}">
       </label>
       <label>{{ t("Custom avatar image") }}
-        <input type="file" name="avatar_upload" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="file" name="avatar_upload" accept="image/*" data-avatar-upload>
       </label>
     </div>
 
@@ -102,7 +102,7 @@
               <span class="avatar-choice-card" style="background: {{ profile.avatar_color }};">
                 <img src="{{ choice.asset }}" alt="">
               </span>
-              <span class="avatar-choice-name">{{ choice.label }}</span>
+              <span class="avatar-choice-name">{{ t(choice.label) }}</span>
             </label>
           {% endfor %}
         </div>
@@ -119,6 +119,21 @@
     </div>
   </form>
 </section>
+
+<form class="card form-card" method="post" action="{{ url_for('change_password') }}" style="margin-top: 1.05rem;">
+  <h2 class="card-title">{{ icon('key') }}{{ t("Change password") }}</h2>
+  <div class="form-grid">
+    <label>{{ t("Current password") }}
+      <input type="password" name="current_password" autocomplete="current-password" required>
+    </label>
+    <label>{{ t("New password") }}
+      <input type="password" name="new_password" minlength="8" autocomplete="new-password" required>
+    </label>
+  </div>
+  <div class="button-row">
+    <button class="button button-secondary" type="submit">{{ t("Save password") }}</button>
+  </div>
+</form>
 
 <section class="card" style="margin-top: 1.05rem;">
   <div class="section-head">
@@ -137,12 +152,12 @@
               <img src="{{ achievement_reward_asset(achievement.achievement_key, achievement.reward_avatar_icon) }}" alt="">
             </span>
             <div>
-              <strong>{{ achievement.name }}</strong>
-              <p>{{ achievement.description }}</p>
+              <strong>{{ t(achievement.name) }}</strong>
+              <p>{{ t(achievement.description) }}</p>
             </div>
           </div>
           <div class="achievement-card-meta">
-            <span class="chip chip-gold">{{ achievement.reward_title }}</span>
+            <span class="chip chip-gold">{{ t(achievement.reward_title) }}</span>
             {% if achievement.group_name %}
               <span>{{ achievement.group_name }} · {{ achievement.unlocked_at[:10] }}</span>
             {% endif %}

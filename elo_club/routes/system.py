@@ -1,37 +1,59 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-from flask import Response, current_app, flash, g, redirect, render_template, request, url_for
-
-from ..access import (
-    login_required,
-    owner_group_or_none,
-    system_data_admin_required,
-    user_can_manage_app_data,
+from flask import (
+    Response,
+    current_app,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    url_for,
 )
-from ..db import export_data_snapshot, get_db, import_data_snapshot
+
+from ..access import login_required, owner_group_or_none, site_admin_required
+from ..db import (
+    SnapshotError,
+    export_data_snapshot,
+    get_db,
+    import_data_snapshot,
+    list_backups,
+    read_backup,
+)
 from ..definitions import ACHIEVEMENT_DEFINITIONS
-from ..invites import get_host_access_urls, invite_urls_for_group
+from ..invites import share_base_url
 from ..mail import send_account_deletion_email, send_group_removal_email
 from ..presentation import tr
 from ..routing import Routes
-from ..services.members import can_delete_user_fully, delete_user_record, get_signup_notifications
+from ..security import create_reset_token, start_session
+from ..services.members import (
+    can_delete_user_fully,
+    delete_user_record,
+    get_signup_notifications,
+)
 
 routes = Routes()
 
+MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024
+
+
+def replace_all_data(db, snapshot) -> None:
+    try:
+        admin_id = import_data_snapshot(db, snapshot, keep_admin_id=g.user["id"])
+    except SnapshotError as error:
+        flash(tr(str(error)), "danger")
+        return
+    start_session(db.execute("SELECT * FROM users WHERE id = ?", (admin_id,)).fetchone())
+    flash(tr("Data imported. The previous data was kept as a backup."), "success")
+
 
 @routes.route("/system/data", methods=("GET", "POST"))
-@login_required
+@site_admin_required
 def system_data():
-    try:
-        system_data_admin_required()
-    except PermissionError:
-        flash(tr("Only group owners or admins can manage app data."), "danger")
-        return redirect(url_for("index"))
-
     db = get_db()
+    request.max_content_length = MAX_SNAPSHOT_BYTES
     if request.method == "POST":
         action = request.form.get("action", "import_snapshot")
         if action == "remove_member":
@@ -126,14 +148,34 @@ def system_data():
                 flash(tr("Removal email saved to the local outbox."), "info")
             return redirect(url_for("system_data"))
 
+        if action == "restore_backup":
+            replace_all_data(db, read_backup(db, int(request.form["backup_id"])))
+            return redirect(url_for("system_data"))
+        if action == "reset_password":
+            target = db.execute(
+                "SELECT id, name FROM users WHERE email = ? AND is_placeholder = 0",
+                (request.form["email"].strip().lower(),),
+            ).fetchone()
+            if target is None:
+                flash(tr("Account not found."), "danger")
+                return redirect(url_for("system_data"))
+            token = create_reset_token(db, target["id"])
+            db.commit()
+            return render_template(
+                "reset_link.html",
+                member=target,
+                reset_url=share_base_url() + url_for("reset_password", token=token),
+            )
+
         uploaded = request.files.get("snapshot_file")
         if uploaded and uploaded.filename:
-            payload = json.load(uploaded.stream)
-            import_data_snapshot(db, payload)
-            flash(tr("Snapshot imported."), "success")
+            try:
+                snapshot = json.load(uploaded.stream)
+            except ValueError:
+                snapshot = None
+            replace_all_data(db, snapshot)
             return redirect(url_for("system_data"))
         flash(tr("Choose a snapshot JSON file to import."), "danger")
-    snapshot = export_data_snapshot(db)
     lookup_email = request.args.get("email", "").strip().lower()
     lookup_user = None
     lookup_memberships = []
@@ -234,13 +276,10 @@ def system_data():
         }
         for item in ACHIEVEMENT_DEFINITIONS
     ]
-    db_path = Path(current_app.config["DATABASE"]).resolve()
-    snapshot_dir = Path(current_app.config["SNAPSHOT_DIR"]).resolve()
     return render_template(
         "system_data.html",
-        snapshot=snapshot,
-        db_path=str(db_path),
-        snapshot_dir=str(snapshot_dir),
+        storage=current_app.config["STORAGE"],
+        backups=list_backups(db),
         recent_signups=recent_signups,
         groups=groups,
         totals=totals,
@@ -254,39 +293,14 @@ def system_data():
 
 
 @routes.route("/system/data/export.json")
-@login_required
+@site_admin_required
 def export_system_data():
-    try:
-        system_data_admin_required()
-    except PermissionError:
-        flash(tr("Only group owners or admins can download app data."), "danger")
-        return redirect(url_for("index"))
     payload = json.dumps(export_data_snapshot(get_db()), indent=2, sort_keys=True)
     return Response(
         payload,
         mimetype="application/json",
         headers={"Content-Disposition": "attachment; filename=lunchbreak-elo-data.json"},
     )
-
-
-@routes.route("/system/network")
-@login_required
-def system_network():
-    manageable_groups = get_db().execute(
-        """
-        SELECT g.*
-        FROM groups_workspace g
-        JOIN memberships m ON m.group_id = g.id
-        WHERE m.user_id = ? AND m.is_active = 1 AND m.role IN ('owner', 'admin')
-        ORDER BY lower(g.name)
-        """,
-        (g.user["id"],),
-    ).fetchall()
-    group_invites = [
-        {"group": group_row, "invite_urls": invite_urls_for_group(group_row)}
-        for group_row in manageable_groups
-    ]
-    return render_template("system_network.html", access_urls=get_host_access_urls(), group_invites=group_invites)
 
 
 @routes.route("/system/diagnostics")
@@ -296,11 +310,8 @@ def system_diagnostics():
 
 
 @routes.post("/notifications/signups/read")
-@login_required
+@site_admin_required
 def mark_signup_notifications_read():
-    if not user_can_manage_app_data(g.user["id"]):
-        flash(tr("Only group owners or admins can manage app data."), "danger")
-        return redirect(url_for("index"))
     db = get_db()
     unread = get_signup_notifications(db, g.user["id"])
     for item in unread:

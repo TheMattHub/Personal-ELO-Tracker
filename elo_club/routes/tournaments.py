@@ -1,16 +1,23 @@
 from __future__ import annotations
 
-from itertools import combinations
-
 from flask import flash, g, redirect, render_template, request, url_for
 
 from ..access import group_membership_or_404, login_required
 from ..db import get_db
 from ..presentation import tr
 from ..routing import Routes
-from ..services.members import get_group_members
+from ..security import is_group_admin
+from ..services.matches import is_iso_date
+from ..services.members import get_match_eligible_group_members
 from ..services.stats import get_group_leaderboard
-from ..services.tournaments import swiss_pairings
+from ..services.tournaments import (
+    FORMATS,
+    create_first_games,
+    get_games,
+    get_standings,
+    pair_next_round,
+    tournament_winner,
+)
 
 routes = Routes()
 
@@ -20,113 +27,22 @@ routes = Routes()
 def group_tournaments(slug: str):
     group = group_membership_or_404(slug)
     db = get_db()
-    members = get_group_members(db, group["id"])
+    members = get_match_eligible_group_members(db, group["id"])
 
     if request.method == "POST":
-        action = request.form["action"]
-        if action == "create":
-            name = request.form["name"].strip()
-            tournament_format = request.form.get("format", "round_robin")
-            selected = [int(user_id) for user_id in request.form.getlist("participant_ids")]
-            if name and len(selected) >= 2:
-                tournament_id = db.insert_and_get_id(
-                    "INSERT INTO tournaments (group_id, name, format, status, created_by) VALUES (?, ?, ?, 'active', ?)",
-                    (group["id"], name, tournament_format, g.user["id"]),
-                )
-                db.executemany(
-                    "INSERT INTO tournament_entries (tournament_id, user_id) VALUES (?, ?)",
-                    [(tournament_id, user_id) for user_id in selected],
-                )
-                if tournament_format == "knockout":
-                    bracket_players = selected[:]
-                    if len(bracket_players) % 2 == 1:
-                        bracket_players = bracket_players[:-1]
-                    for index in range(0, len(bracket_players), 2):
-                        white_id = bracket_players[index]
-                        black_id = bracket_players[index + 1]
-                        db.execute(
-                            """
-                            INSERT INTO tournament_games (tournament_id, white_user_id, black_user_id, round_name)
-                            VALUES (?, ?, ?, 'Quarterfinal')
-                            """,
-                            (tournament_id, white_id, black_id),
-                        )
-                elif tournament_format == "swiss":
-                    seeded = [row["id"] for row in get_group_leaderboard(db, group["id"]) if row["id"] in selected]
-                    seeded += [user_id for user_id in selected if user_id not in seeded]
-                    for index in range(0, len(seeded) - 1, 2):
-                        db.execute(
-                            """
-                            INSERT INTO tournament_games (tournament_id, white_user_id, black_user_id, round_name)
-                            VALUES (?, ?, ?, 'Round 1')
-                            """,
-                            (tournament_id, seeded[index], seeded[index + 1]),
-                        )
-                else:
-                    for white_id, black_id in combinations(selected, 2):
-                        db.execute(
-                            """
-                            INSERT INTO tournament_games (tournament_id, white_user_id, black_user_id, round_name)
-                            VALUES (?, ?, ?, ?)
-                            """,
-                            (tournament_id, white_id, black_id, f"Round {tournament_id}"),
-                        )
-                db.commit()
-                flash(tr("Tournament created."), "success")
-        elif action == "record":
-            db.execute(
-                """
-                UPDATE tournament_games
-                SET result = ?, played_at = ?
-                WHERE id = ?
-                """,
-                (request.form["result"], request.form["played_at"], int(request.form["game_id"])),
-            )
+        actions = {
+            "create": create_tournament,
+            "record": record_game,
+            "pair_next": start_next_round,
+            "finish": finish_tournament,
+        }
+        try:
+            message = actions[request.form["action"]](db, group, members)
+        except ValueError as error:
+            flash(str(error), "danger")
+        else:
             db.commit()
-            flash(tr("Tournament game updated."), "success")
-        elif action == "pair_next":
-            tournament_id = int(request.form["tournament_id"])
-            tournament = db.execute(
-                "SELECT * FROM tournaments WHERE id = ? AND group_id = ?",
-                (tournament_id, group["id"]),
-            ).fetchone()
-            if tournament and tournament["format"] == "swiss":
-                pairings = swiss_pairings(db, tournament_id)
-                db.executemany(
-                    """
-                    INSERT INTO tournament_games (tournament_id, white_user_id, black_user_id, round_name)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    [(tournament_id, white_id, black_id, round_name) for white_id, black_id, round_name in pairings],
-                )
-                db.commit()
-                flash(tr("Next Swiss round generated."), "success")
-        elif action == "finish":
-            tournament_id = int(request.form["tournament_id"])
-            standings = db.execute(
-                """
-                SELECT user_id, SUM(points) AS total_points
-                FROM (
-                    SELECT white_user_id AS user_id,
-                           CASE result WHEN 'white' THEN 1 WHEN 'draw' THEN 0.5 ELSE 0 END AS points
-                    FROM tournament_games WHERE tournament_id = ?
-                    UNION ALL
-                    SELECT black_user_id AS user_id,
-                           CASE result WHEN 'black' THEN 1 WHEN 'draw' THEN 0.5 ELSE 0 END AS points
-                    FROM tournament_games WHERE tournament_id = ?
-                )
-                GROUP BY user_id
-                ORDER BY total_points DESC, user_id
-                LIMIT 1
-                """,
-                (tournament_id, tournament_id),
-            ).fetchone()
-            db.execute(
-                "UPDATE tournaments SET status = 'completed', winner_user_id = ? WHERE id = ? AND group_id = ?",
-                (standings["user_id"] if standings else None, tournament_id, group["id"]),
-            )
-            db.commit()
-            flash(tr("Tournament marked as completed."), "success")
+            flash(message, "success")
         return redirect(url_for("group_tournaments", slug=slug))
 
     tournaments = db.execute(
@@ -139,43 +55,94 @@ def group_tournaments(slug: str):
         """,
         (group["id"],),
     ).fetchall()
-    games_by_tournament = {}
-    standings_by_tournament = {}
-    for tournament in tournaments:
-        games_by_tournament[tournament["id"]] = db.execute(
-            """
-            SELECT tg.*, w.name AS white_name, b.name AS black_name
-            FROM tournament_games tg
-            JOIN users w ON w.id = tg.white_user_id
-            JOIN users b ON b.id = tg.black_user_id
-            WHERE tg.tournament_id = ?
-            ORDER BY tg.id
-            """,
-            (tournament["id"],),
-        ).fetchall()
-        standings_by_tournament[tournament["id"]] = db.execute(
-            """
-            SELECT u.name, user_id, SUM(points) AS total_points
-            FROM (
-                SELECT white_user_id AS user_id,
-                       CASE result WHEN 'white' THEN 1 WHEN 'draw' THEN 0.5 ELSE 0 END AS points
-                FROM tournament_games WHERE tournament_id = ?
-                UNION ALL
-                SELECT black_user_id AS user_id,
-                       CASE result WHEN 'black' THEN 1 WHEN 'draw' THEN 0.5 ELSE 0 END AS points
-                FROM tournament_games WHERE tournament_id = ?
-            ) scoring
-            JOIN users u ON u.id = scoring.user_id
-            GROUP BY user_id, u.name
-            ORDER BY total_points DESC, lower(u.name)
-            """,
-            (tournament["id"], tournament["id"]),
-        ).fetchall()
     return render_template(
         "groups/tournaments.html",
         group=group,
         members=members,
         tournaments=tournaments,
-        games_by_tournament=games_by_tournament,
-        standings_by_tournament=standings_by_tournament,
+        games_by_tournament={row["id"]: get_games(db, row["id"]) for row in tournaments},
+        standings_by_tournament={row["id"]: get_standings(db, row["id"]) for row in tournaments},
+        can_manage=lambda tournament: can_manage_tournament(group, tournament),
+        can_record=lambda tournament, game: can_record_game(group, tournament, game),
     )
+
+
+def can_manage_tournament(group, tournament) -> bool:
+    return is_group_admin(group) or tournament["created_by"] == g.user["id"]
+
+
+def can_record_game(group, tournament, game) -> bool:
+    return can_manage_tournament(group, tournament) or g.user["id"] in {game["white_user_id"], game["black_user_id"]}
+
+
+def active_tournament(db, group, tournament_id: int):
+    tournament = db.execute(
+        "SELECT * FROM tournaments WHERE id = ? AND group_id = ?", (tournament_id, group["id"])
+    ).fetchone()
+    if tournament is None:
+        raise ValueError(tr("Tournament not found."))
+    if tournament["status"] == "completed":
+        raise ValueError(tr("This tournament is already over."))
+    return tournament
+
+
+def managed_tournament(db, group):
+    tournament = active_tournament(db, group, int(request.form["tournament_id"]))
+    if not can_manage_tournament(group, tournament):
+        raise ValueError(tr("Only the organizer or an admin can do that."))
+    return tournament
+
+
+def create_tournament(db, group, members) -> str:
+    name = request.form["name"].strip()[:80]
+    tournament_format = request.form.get("format", "round_robin")
+    selected = set(request.form.getlist("participant_ids", type=int))
+    if not name or tournament_format not in FORMATS:
+        raise ValueError(tr("Give the tournament a name and a format."))
+    if len(selected) < 2 or not selected <= {member["id"] for member in members}:
+        raise ValueError(tr("Pick at least two players from this group."))
+    seeded = [row["id"] for row in get_group_leaderboard(db, group["id"]) if row["id"] in selected]
+    tournament_id = db.insert_and_get_id(
+        "INSERT INTO tournaments (group_id, name, format, status, created_by) VALUES (?, ?, ?, 'active', ?)",
+        (group["id"], name, tournament_format, g.user["id"]),
+    )
+    db.executemany(
+        "INSERT INTO tournament_entries (tournament_id, user_id) VALUES (?, ?)",
+        [(tournament_id, user_id) for user_id in seeded],
+    )
+    create_first_games(db, tournament_id, tournament_format, seeded)
+    return tr("Tournament created.")
+
+
+def record_game(db, group, members) -> str:
+    game = db.execute("SELECT * FROM tournament_games WHERE id = ?", (int(request.form["game_id"]),)).fetchone()
+    if game is None:
+        raise ValueError(tr("Tournament not found."))
+    tournament = active_tournament(db, group, game["tournament_id"])
+    if not can_record_game(group, tournament, game):
+        raise ValueError(tr("Only the two players or the organizer can enter this result."))
+    if request.form["result"] not in {"white", "black", "draw"} or not is_iso_date(request.form["played_at"]):
+        raise ValueError(tr("Choose a result and a valid date."))
+    if tournament["format"] != "round_robin":
+        last_round = get_games(db, tournament["id"])[-1]["round_name"]
+        if game["round_name"] != last_round:
+            raise ValueError(tr("The next round is already paired, so this result is final."))
+    db.execute(
+        "UPDATE tournament_games SET result = ?, played_at = ? WHERE id = ?",
+        (request.form["result"], request.form["played_at"], game["id"]),
+    )
+    return tr("Tournament game updated.")
+
+
+def start_next_round(db, group, members) -> str:
+    pair_next_round(db, managed_tournament(db, group))
+    return tr("Next round is ready.")
+
+
+def finish_tournament(db, group, members) -> str:
+    tournament = managed_tournament(db, group)
+    db.execute(
+        "UPDATE tournaments SET status = 'completed', winner_user_id = ? WHERE id = ?",
+        (tournament_winner(db, tournament), tournament["id"]),
+    )
+    return tr("Tournament marked as completed.")

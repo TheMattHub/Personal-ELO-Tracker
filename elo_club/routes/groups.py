@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import datetime
 
@@ -9,11 +10,16 @@ from ..access import (
     group_admin_required,
     group_membership_or_404,
     login_required,
-    user_can_manage_app_data,
 )
 from ..db import get_db
 from ..elo import recalculate_group_ratings
-from ..invites import invite_urls_for_group
+from ..invites import (
+    add_member,
+    find_invited_group,
+    invite_details,
+    join_error,
+    lan_access_urls,
+)
 from ..presentation import result_label, tr
 from ..routing import Routes
 from ..services.members import get_group_members, get_signup_notifications
@@ -37,6 +43,16 @@ from ..services.stats import (
 routes = Routes()
 
 
+def new_invite_code() -> str:
+    return secrets.token_urlsafe(9)
+
+
+def rating_settings_error(starting_rating: int, k_factor: int) -> str | None:
+    if not 100 <= starting_rating <= 4000 or not 4 <= k_factor <= 100:
+        return "Use a starting rating from 100 to 4000 and a K-factor from 4 to 100."
+    return None
+
+
 @routes.route("/")
 def index():
     if g.user is None:
@@ -52,13 +68,11 @@ def index():
         """,
         (g.user["id"],),
     ).fetchall()
-    signup_notifications = get_signup_notifications(db, g.user["id"])
-    can_manage_app_data = user_can_manage_app_data(g.user["id"])
+    signup_notifications = get_signup_notifications(db, g.user["id"]) if g.user["is_site_admin"] else []
     return render_template(
         "dashboard_home.html",
         groups=groups,
         signup_notifications=signup_notifications,
-        can_manage_app_data=can_manage_app_data,
     )
 
 
@@ -72,18 +86,18 @@ def create_group():
         company_domain = request.form["company_domain"].strip().lower()
         starting_rating = int(request.form.get("starting_rating", 1200))
         default_k_factor = int(request.form.get("default_k_factor", 24))
-        invite_code = secrets.token_hex(4)
+        invite_code = new_invite_code()
         db = get_db()
         error = None
 
         if not name:
             error = "Group name is required."
-        elif not slug or not slug.replace("-", "").isalnum():
+        elif not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) or slug in {"create", "join"}:
             error = "Slug can contain letters, numbers, and hyphens."
         elif db.execute("SELECT id FROM groups_workspace WHERE slug = ?", (slug,)).fetchone():
             error = "Slug is already in use."
-        elif starting_rating < 100 or default_k_factor < 4:
-            error = "Starting rating and K-factor should be sensible values."
+        elif rating_settings_error(starting_rating, default_k_factor):
+            error = rating_settings_error(starting_rating, default_k_factor)
 
         if error is None:
             group_id = db.insert_and_get_id(
@@ -112,13 +126,13 @@ def create_group():
                 INSERT INTO seasons (group_id, name, start_date, is_active, reset_ratings)
                 VALUES (?, ?, ?, 1, 0)
                 """,
-                (group_id, "Launch Season", datetime.now().strftime("%Y-%m-%d")),
+                (group_id, tr("Launch Season"), datetime.now().strftime("%Y-%m-%d")),
             )
             db.commit()
-            flash(tr("Group created. Share the invite code with your colleagues."), "success")
+            flash(tr("Group created. Share the invite link to fill the board."), "success")
             return redirect(url_for("group_dashboard", slug=slug))
 
-        flash(error, "danger")
+        flash(tr(error), "danger")
 
     return render_template("groups/create.html")
 
@@ -126,64 +140,37 @@ def create_group():
 @routes.route("/groups/join", methods=("GET", "POST"))
 @login_required
 def join_group():
-    prefilled_slug = request.args.get("slug", "").strip().lower()
-    prefilled_code = request.args.get("invite_code", "").strip()
-    if prefilled_slug and prefilled_code:
-        session["pending_invite"] = {"slug": prefilled_slug, "invite_code": prefilled_code}
+    db = get_db()
+    pending = session.get("pending_invite") or {}
+    slug = request.values.get("slug", pending.get("slug", "")).strip().lower()
+    invite_code = request.values.get("invite_code", pending.get("invite_code", "")).strip()
+    group = find_invited_group(db, slug, invite_code) if slug and invite_code else None
     if request.method == "POST":
-        slug = request.form["slug"].strip().lower()
-        invite_code = request.form["invite_code"].strip()
-        db = get_db()
-        group = db.execute(
-            "SELECT * FROM groups_workspace WHERE slug = ? AND invite_code = ?",
-            (slug, invite_code),
-        ).fetchone()
-        error = None
-
-        if group is None:
-            error = "Group or invite code not found."
-        elif group["company_domain"] and not g.user["email"].endswith(f"@{group['company_domain']}"):
-            error = f"Only @{group['company_domain']} accounts can join this group."
-        elif db.execute(
-            "SELECT id FROM memberships WHERE group_id = ? AND user_id = ?",
-            (group["id"], g.user["id"]),
-        ).fetchone():
-            error = "You are already in this group."
-
+        error = tr("Group or invite code not found.") if group is None else join_error(db, group, g.user)
         if error is None:
-            db.execute(
-                "INSERT INTO memberships (group_id, user_id, role) VALUES (?, ?, 'member')",
-                (group["id"], g.user["id"]),
-            )
+            add_member(db, group["id"], g.user["id"])
             db.commit()
             session.pop("pending_invite", None)
             flash(tr("You joined the group."), "success")
             return redirect(url_for("group_dashboard", slug=group["slug"]))
-
         flash(error, "danger")
 
-    return render_template(
-        "groups/join.html",
-        prefilled_slug=prefilled_slug,
-        prefilled_code=prefilled_code,
-        pending_invite=session.get("pending_invite"),
-    )
+    return render_template("groups/join.html", slug=slug, invite_code=invite_code, invited_group=group)
 
 
 @routes.route("/invite/<slug>/<invite_code>")
 def invite_link(slug: str, invite_code: str):
-    session["pending_invite"] = {"slug": slug, "invite_code": invite_code}
-    group = get_db().execute(
-        "SELECT id, name, slug, invite_code, description FROM groups_workspace WHERE slug = ? AND invite_code = ?",
-        (slug, invite_code),
-    ).fetchone()
+    db = get_db()
+    group = find_invited_group(db, slug, invite_code)
+    if group is None:
+        return render_template("invite_landing.html", group=None), 404
     if g.user is None:
-        return render_template("invite_landing.html", group=group, invite_slug=slug, invite_code=invite_code)
-    if group and get_db().execute(
+        session["pending_invite"] = {"slug": slug, "invite_code": invite_code}
+        return render_template("invite_landing.html", group=group)
+    if db.execute(
         "SELECT 1 FROM memberships WHERE group_id = ? AND user_id = ? AND is_active = 1",
         (group["id"], g.user["id"]),
     ).fetchone():
-        flash(tr("You are already in this group."), "success")
         return redirect(url_for("group_dashboard", slug=slug))
     return redirect(url_for("join_group", slug=slug, invite_code=invite_code))
 
@@ -297,6 +284,11 @@ def group_settings(slug: str):
             flash(tr("Only admins can update settings."), "danger")
             return redirect(url_for("group_settings", slug=slug))
 
+        starting_rating = int(request.form["starting_rating"])
+        default_k_factor = int(request.form["default_k_factor"])
+        if rating_settings_error(starting_rating, default_k_factor):
+            flash(tr(rating_settings_error(starting_rating, default_k_factor)), "danger")
+            return redirect(url_for("group_settings", slug=slug))
         db.execute(
             """
             UPDATE groups_workspace
@@ -306,15 +298,15 @@ def group_settings(slug: str):
             (
                 request.form["description"].strip(),
                 request.form["company_domain"].strip().lower() or None,
-                int(request.form["starting_rating"]),
-                int(request.form["default_k_factor"]),
+                starting_rating,
+                default_k_factor,
                 group["id"],
             ),
         )
         if request.form.get("rotate_invite_code"):
             db.execute(
                 "UPDATE groups_workspace SET invite_code = ? WHERE id = ?",
-                (secrets.token_hex(4), group["id"]),
+                (new_invite_code(), group["id"]),
             )
         db.commit()
         recalculate_group_ratings(db, group["id"])
@@ -326,5 +318,32 @@ def group_settings(slug: str):
         "groups/settings.html",
         group=refreshed_group,
         role=group["membership_role"],
-        invite_urls=invite_urls_for_group(refreshed_group),
+        invite=invite_details(refreshed_group),
     )
+
+
+@routes.route("/invite-friends")
+@login_required
+def invite_friends():
+    """One page to share every group the person belongs to."""
+    groups = get_db().execute(
+        """
+        SELECT g.*
+        FROM groups_workspace g
+        JOIN memberships m ON m.group_id = g.id
+        WHERE m.user_id = ? AND m.is_active = 1
+        ORDER BY lower(g.name)
+        """,
+        (g.user["id"],),
+    ).fetchall()
+    return render_template(
+        "invite_friends.html",
+        invites=[{"group": group, **invite_details(group)} for group in groups],
+        lan_urls=lan_access_urls(),
+    )
+
+
+@routes.route("/system/network")
+@login_required
+def system_network():
+    return redirect(url_for("invite_friends"))

@@ -61,7 +61,7 @@ def group_matches(slug: str):
                 flash(tr("Guest invite email saved to the local outbox."), "success")
             return redirect(url_for("group_matches", slug=slug))
 
-        flash(error, "danger")
+        flash(tr(error), "danger")
 
     season_filter = request.args.get("season", "").strip()
     player_filter = request.args.get("player", "").strip()

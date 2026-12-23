@@ -1,32 +1,50 @@
 from __future__ import annotations
 
 import base64
+import re
 
-from flask import Response, flash, g, redirect, render_template, request, url_for
+from flask import Response, abort, flash, g, redirect, render_template, request, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..access import login_required
 from ..db import get_db
 from ..definitions import BASE_AVATAR_CHOICES
 from ..presentation import tr
 from ..routing import Routes
-from ..services.achievements import get_unlocked_achievements_for_user, get_unlocked_reward_choices
-from ..services.avatars import normalize_uploaded_avatar
+from ..security import (
+    check_attempts,
+    record_failed_attempt,
+    safe_next_url,
+    start_session,
+)
+from ..services.achievements import (
+    get_unlocked_achievements_for_user,
+    get_unlocked_reward_choices,
+)
+from ..services.avatars import read_uploaded_avatar
+from .auth import password_error
 
 routes = Routes()
 
+COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
+
 
 @routes.route("/avatars/<int:user_id>.jpg")
+@login_required
 def uploaded_avatar(user_id: int):
     row = get_db().execute(
         "SELECT avatar_upload_data, avatar_upload_format FROM users WHERE id = ?",
         (user_id,),
     ).fetchone()
     if row is None or not row["avatar_upload_data"]:
-        return Response(status=404)
-    return Response(
+        abort(404)
+    response = Response(
         base64.b64decode(row["avatar_upload_data"]),
         mimetype=row["avatar_upload_format"] or "image/jpeg",
     )
+    response.headers["Cache-Control"] = "private, max-age=60"
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 @routes.route("/account", methods=("GET", "POST"))
@@ -36,10 +54,20 @@ def account():
     unlocked_titles, unlocked_reward_icons = get_unlocked_reward_choices(db, g.user["id"])
     reward_icon_codes = {item["code"] for item in unlocked_reward_icons}
     if request.method == "POST":
-        avatar_color = request.form["avatar_color"].strip() or "#b5472f"
+        name = request.form["name"].strip()[:80]
+        try:
+            upload = read_uploaded_avatar(request.files.get("avatar_upload"))
+            if not name:
+                raise ValueError("Name is required.")
+        except ValueError as error:
+            flash(tr(str(error)), "danger")
+            return redirect(url_for("account"))
+        uploaded_avatar_data, uploaded_avatar_format = upload or (None, None)
+        avatar_color = request.form["avatar_color"].strip()
+        if not COLOR_PATTERN.fullmatch(avatar_color):
+            avatar_color = "#b5472f"
         avatar_icon = request.form.get("avatar_icon", "initials").strip()
         selected_title = request.form.get("selected_title", "").strip() or None
-        uploaded_avatar_data, uploaded_avatar_format = normalize_uploaded_avatar(request.files.get("avatar_upload"))
         allowed_avatar_icons = {code for code, _ in BASE_AVATAR_CHOICES} | reward_icon_codes
         if uploaded_avatar_data:
             avatar_icon = "uploaded"
@@ -58,12 +86,12 @@ def account():
             WHERE id = ?
             """,
             (
-                request.form["name"].strip(),
-                request.form["bio"].strip(),
-                request.form["favorite_opening"].strip(),
+                name,
+                request.form["bio"].strip()[:1000],
+                request.form["favorite_opening"].strip()[:80],
                 avatar_color,
                 avatar_icon,
-                request.form["tagline"].strip(),
+                request.form["tagline"].strip()[:80],
                 selected_title,
                 uploaded_avatar_data,
                 uploaded_avatar_format,
@@ -89,10 +117,28 @@ def account():
 @routes.post("/notifications/achievements/read")
 @login_required
 def mark_achievement_notifications_read():
-    next_url = request.form.get("next_url", "").strip()
-    if not next_url.startswith("/"):
-        next_url = url_for("index")
+    next_url = safe_next_url(request.form.get("next_url", "").strip(), url_for("index"))
     db = get_db()
     db.execute("UPDATE user_achievements SET is_seen = 1 WHERE user_id = ? AND is_seen = 0", (g.user["id"],))
     db.commit()
     return redirect(next_url)
+
+
+@routes.post("/account/password")
+@login_required
+def change_password():
+    db = get_db()
+    bucket = f"password:{g.user['id']}"
+    check_attempts(bucket, limit=8)
+    new_password = request.form["new_password"]
+    if not check_password_hash(g.user["password_hash"], request.form["current_password"]):
+        record_failed_attempt(bucket)
+        flash(tr("Your current password is not right."), "danger")
+    elif password_error(new_password):
+        flash(tr(password_error(new_password)), "danger")
+    else:
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new_password), g.user["id"]))
+        db.commit()
+        start_session(db.execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone())
+        flash(tr("Password changed. Other devices were signed out."), "success")
+    return redirect(url_for("account"))

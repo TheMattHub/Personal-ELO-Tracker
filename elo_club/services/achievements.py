@@ -10,7 +10,12 @@ from ..definitions import (
     achievement_avatar_code,
     achievement_definitions_by_key,
 )
-from ..presentation import achievement_reward_asset, avatar_asset, match_side_player_ids, row_value
+from ..presentation import (
+    achievement_reward_asset,
+    avatar_asset,
+    match_side_player_ids,
+    row_value,
+)
 
 
 def get_unlocked_achievements_for_user(db, user_id: int, group_id: int | None = None):
@@ -425,24 +430,26 @@ def evaluate_group_achievements(
     mark_seen: bool = False,
 ) -> list[int]:
     stats_by_user = build_user_achievement_stats(db, group_id)
+    already_unlocked = {
+        (row["user_id"], row["achievement_key"])
+        for row in db.execute("SELECT user_id, achievement_key FROM user_achievements").fetchall()
+    }
     unlocked_ids: list[int] = []
     for user_id, stats in stats_by_user.items():
         for definition in ACHIEVEMENT_DEFINITIONS:
+            if (user_id, definition["key"]) in already_unlocked:
+                continue
             if stats.get(definition["metric"], 0) < definition["threshold"]:
                 continue
-            try:
-                achievement_id = db.insert_and_get_id(
+            unlocked_ids.append(
+                db.insert_and_get_id(
                     """
-                    INSERT INTO user_achievements (user_id, group_id, achievement_key, source_match_id)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO user_achievements (user_id, group_id, achievement_key, source_match_id, is_seen)
+                    VALUES (?, ?, ?, ?, ?)
                     """,
-                    (user_id, group_id, definition["key"], source_match_id),
+                    (user_id, group_id, definition["key"], source_match_id, int(mark_seen)),
                 )
-                if mark_seen:
-                    db.execute("UPDATE user_achievements SET is_seen = 1 WHERE id = ?", (achievement_id,))
-                unlocked_ids.append(achievement_id)
-            except Exception:
-                continue
+            )
     return unlocked_ids
 
 

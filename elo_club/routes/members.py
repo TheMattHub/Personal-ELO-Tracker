@@ -7,7 +7,10 @@ from ..db import get_db
 from ..definitions import FORMER_EMPLOYEE_AVATAR_ICON, FORMER_EMPLOYEE_TITLE
 from ..presentation import tr
 from ..routing import Routes
-from ..services.achievements import get_unlocked_achievements_for_user, get_unlocked_reward_choices
+from ..services.achievements import (
+    get_unlocked_achievements_for_user,
+    get_unlocked_reward_choices,
+)
 from ..services.members import get_group_member_profile, get_group_members
 from ..services.stats import (
     build_member_series,
@@ -16,6 +19,7 @@ from ..services.stats import (
     get_ladder_leaderboard,
     get_player_trends,
 )
+from .groups import new_invite_code
 
 routes = Routes()
 
@@ -45,8 +49,9 @@ def group_members(slug: str):
                 """,
                 (group["id"], member_id),
             )
+            db.execute("UPDATE groups_workspace SET invite_code = ? WHERE id = ?", (new_invite_code(), group["id"]))
             db.commit()
-            flash(tr("Member removed from the group."), "success")
+            flash(tr("Member removed. The group has a new invite link, so the old one stopped working."), "success")
             return redirect(url_for("group_members", slug=slug))
 
         if action == "mark_former_employee":

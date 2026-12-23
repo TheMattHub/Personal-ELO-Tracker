@@ -40,31 +40,17 @@ def group_admin_required(group) -> None:
         raise PermissionError
 
 
-def system_data_admin_required() -> None:
-    row = get_db().execute(
-        """
-        SELECT 1
-        FROM memberships
-        WHERE user_id = ? AND role IN ('owner', 'admin') AND is_active = 1
-        LIMIT 1
-        """,
-        (g.user["id"],),
-    ).fetchone()
-    if row is None:
-        raise PermissionError
+def site_admin_required(view):
+    """Site admins run the installation: they see every account, exports and imports."""
 
+    @wraps(view)
+    @login_required
+    def wrapped_view(**kwargs):
+        if not g.user["is_site_admin"]:
+            raise PermissionError
+        return view(**kwargs)
 
-def user_can_manage_app_data(user_id: int) -> bool:
-    row = get_db().execute(
-        """
-        SELECT 1
-        FROM memberships
-        WHERE user_id = ? AND role IN ('owner', 'admin') AND is_active = 1
-        LIMIT 1
-        """,
-        (user_id,),
-    ).fetchone()
-    return row is not None
+    return wrapped_view
 
 
 def owner_group_or_none(group_id: int):

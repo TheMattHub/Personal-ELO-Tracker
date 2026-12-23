@@ -1,11 +1,7 @@
 from __future__ import annotations
 
-from ..access import user_can_manage_app_data
-
 
 def get_signup_notifications(db, user_id: int):
-    if not user_can_manage_app_data(user_id):
-        return []
     return db.execute(
         """
         SELECT sn.id,

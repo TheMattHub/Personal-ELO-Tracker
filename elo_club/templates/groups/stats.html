@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import form_dots, wdl_bar with context %}
-{% block title %}Stats · {{ group.name }}{% endblock %}
+{% block title %}{{ t("Stats") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
@@ -338,7 +338,7 @@
       {% for achievement in achievements %}
         <div class="list-item">
           <div>
-            <strong>{{ achievement.title }}</strong>
+            <strong>{{ t(achievement.title) }}</strong>
             <p>{{ achievement.player }} — {{ achievement.description }}</p>
           </div>
           <span class="chip chip-gold">{{ icon('star') }}</span>

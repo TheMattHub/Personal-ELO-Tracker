@@ -1,5 +1,8 @@
 # Lunchbreak ELO — App Summary (for redesign brief)
 
+> Written before the code was split up and moved to Cloudflare. For how the app is built and
+> hosted today, see [CLAUDE.md](../CLAUDE.md) and [hosting.md](hosting.md).
+
 ## One-liner
 A private, self-hosted (LAN-first) Flask web app that lets a company's colleagues run an internal chess ELO ladder: personal accounts, invite-only groups, match logging with automatic ELO recalculation, tournaments, seasons, achievements, and a joke "coffee ledger" for side bets.
 

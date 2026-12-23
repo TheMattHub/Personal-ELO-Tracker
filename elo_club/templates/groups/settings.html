@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Settings · {{ group.name }}{% endblock %}
+{% from "_invite.html" import invite_card with context %}
+{% block title %}{{ t("Settings") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <div class="form-page-shell">
@@ -11,6 +12,10 @@
       <p>{{ t("Control joins, ratings, and group details.") }}</p>
     </div>
   </section>
+
+  <article class="card" style="margin-bottom: 1.05rem;">
+    {{ invite_card(invite, t("Invite to {group_name}", group_name=group.name)) }}
+  </article>
 
   <form class="card form-card" method="post">
     <label>{{ t("Description") }}
@@ -28,25 +33,10 @@
         <input type="number" name="default_k_factor" min="4" value="{{ group.default_k_factor }}" required>
       </label>
     </div>
-    <div class="notice-banner">
-      {{ icon('key') }}
-      <span>{{ t("Current invite code") }}: <code>{{ group.invite_code }}</code></span>
-    </div>
     <label class="checkbox-row">
       <input type="checkbox" name="rotate_invite_code">
-      {{ t("Rotate invite code on save") }}
+      {{ t("Make a new invite link and switch off the current one") }}
     </label>
-    {% if invite_urls %}
-      <div class="list-stack">
-        {% for invite in invite_urls %}
-          <div class="invite-link-row">
-            <span class="invite-link-label">{{ invite.network_label }} · {{ invite.link_label }}</span>
-            <code>{{ invite.url }}</code>
-            <button class="icon-button copy-button" type="button" data-copy="{{ invite.url }}" aria-label="{{ t('Copy') }}">{{ icon('copy') }}</button>
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
     {% if role in ['owner', 'admin'] %}
       <div class="button-row">
         <button class="button" type="submit">{{ icon('check') }}{{ t("Save settings") }}</button>

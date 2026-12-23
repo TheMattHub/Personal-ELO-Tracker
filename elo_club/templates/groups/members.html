@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar, delta_chip with context %}
-{% block title %}Members · {{ group.name }}{% endblock %}
+{% block title %}{{ t("Members") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
@@ -18,7 +18,7 @@
       <thead>
         <tr>
           <th>{{ t("Player") }}</th>
-          <th class="lb-optional">{{ t("Email") }}</th>
+          {% if group.membership_role in ['owner', 'admin'] %}<th class="lb-optional">{{ t("Email") }}</th>{% endif %}
           <th class="num">{{ t("Rating") }}</th>
           <th class="num lb-optional">{{ t("Games") }}</th>
           <th class="num">±</th>
@@ -43,7 +43,7 @@
                 </div>
               </div>
             </td>
-            <td class="lb-optional">{{ member.email }}</td>
+            {% if group.membership_role in ['owner', 'admin'] %}<td class="lb-optional">{{ member.email }}</td>{% endif %}
             <td class="num"><span class="lb-rating">{{ stats.rating|round|int if stats else group.starting_rating }}</span></td>
             <td class="num lb-optional">{{ stats.games if stats else 0 }}</td>
             <td class="num">{{ delta_chip(stats.last_delta if stats else 0) }}</td>
@@ -68,7 +68,7 @@
                       </form>
                     {% endif %}
                     {% if group.membership_role == 'owner' %}
-                      <form method="post" onsubmit="return window.confirm('{{ t('Remove this member from the group?') }}');">
+                      <form method="post" data-confirm="{{ t('Remove this member from the group?') }}">
                         <input type="hidden" name="action" value="remove">
                         <input type="hidden" name="member_id" value="{{ member.id }}">
                         <button class="button button-small button-danger-ghost" type="submit">{{ icon('trash') }}{{ t("Remove") }}</button>

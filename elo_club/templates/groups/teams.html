@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Teams · {{ group.name }}{% endblock %}
+{% block title %}{{ t("Teams") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
@@ -68,7 +68,7 @@
                   <option value="{{ team.id }}" {% if assignment and assignment.team_id == team.id %}selected{% endif %}>{{ team.name }}</option>
                 {% endfor %}
               </select>
-              <button class="button button-small button-secondary" type="submit">{{ t("Save") }}</button>
+              {% if group.membership_role in ['owner', 'admin'] or member.id == g.user.id %}<button class="button button-small button-secondary" type="submit">{{ t("Save") }}</button>{% endif %}
             </span>
           </form>
         </div>

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ t("Password reset link") }} · Lunchbreak ELO{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <article class="card form-card">
+    <div>
+      <p class="eyebrow">{{ t("Password reset link") }}</p>
+      <h1>{{ member.name }}</h1>
+    </div>
+    <p>{{ t("Send this link to them privately. It works once, for 48 hours, and is only shown now.") }}</p>
+    <div class="invite-link-row">
+      <code>{{ reset_url }}</code>
+      <button class="icon-button copy-button" type="button" data-copy="{{ reset_url }}" aria-label="{{ t('Copy') }}">{{ icon('copy') }}</button>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('system_data') }}">{{ t("Done") }}</a>
+  </article>
+</section>
+{% endblock %}

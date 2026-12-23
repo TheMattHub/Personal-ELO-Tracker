@@ -1,0 +1,6 @@
+{
+  "name": "lunchbreak-elo-cloudflare-test",
+  "private": true,
+  "type": "module",
+  "dependencies": { "pyodide": "314.0.8" }
+}

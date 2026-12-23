@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Tournaments · {{ group.name }}{% endblock %}
+{% block title %}{{ t("Tournaments") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
@@ -49,9 +49,9 @@
               {% if tournament.winner_name %}<span class="chip chip-gold">{{ icon('crown') }}{{ tournament.winner_name }}</span>{% endif %}
             </div>
           </div>
-          {% if tournament.status != 'completed' %}
+          {% if tournament.status != 'completed' and can_manage(tournament) %}
             <div class="row-actions">
-              {% if tournament.format == 'swiss' %}
+              {% if tournament.format in ['swiss', 'knockout'] %}
                 <form method="post">
                   <input type="hidden" name="action" value="pair_next">
                   <input type="hidden" name="tournament_id" value="{{ tournament.id }}">
@@ -102,7 +102,7 @@
                       {% endif %}
                     </div>
                   </div>
-                  {% if tournament.status != 'completed' and not game.result %}
+                  {% if tournament.status != 'completed' and can_record(tournament, game) and not game.result %}
                     <form method="post" class="inline-form">
                       <input type="hidden" name="action" value="record">
                       <input type="hidden" name="game_id" value="{{ game.id }}">
@@ -111,10 +111,10 @@
                         <option value="black">0-1</option>
                         <option value="draw">½-½</option>
                       </select>
-                      <input type="date" name="played_at" required style="width: auto; padding: 0.3rem 0.5rem; font-size: 0.8rem;">
+                      <input type="date" name="played_at" value="{{ now.strftime('%Y-%m-%d') }}" required style="width: auto; padding: 0.3rem 0.5rem; font-size: 0.8rem;">
                       <button class="button button-small button-secondary" type="submit">{{ t("Save") }}</button>
                     </form>
-                  {% elif tournament.status != 'completed' and game.result %}
+                  {% elif tournament.status != 'completed' and can_record(tournament, game) %}
                     <form method="post" class="inline-form">
                       <input type="hidden" name="action" value="record">
                       <input type="hidden" name="game_id" value="{{ game.id }}">

@@ -48,7 +48,7 @@
     {% endif %}
   </div>
 {%- endmacro %}
-{% block title %}Coffee ledger · {{ group.name }}{% endblock %}
+{% block title %}{{ t("Coffee ledger") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
 <section class="page-intro">
@@ -143,7 +143,7 @@
     <h2 class="card-title">{{ icon('spark', 'tint-violet') }}{{ t("Optimize debts") }}</h2>
     <p>{{ t("Compress chains of open obligations into fewer direct settlements so the treat economy stays clean.") }}</p>
     {% if group.membership_role in ["owner", "admin"] %}
-      <form method="post" onsubmit="return window.confirm('{{ t('This optimization cannot be undone. Continue?') }}');" style="margin-top: 0.6rem;">
+      <form method="post" data-confirm="{{ t('This optimization cannot be undone. Continue?') }}" style="margin-top: 0.6rem;">
         <input type="hidden" name="action" value="optimize">
         <button class="button button-secondary" type="submit">{{ t("Optimize coffee") }}</button>
       </form>

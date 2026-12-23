@@ -188,4 +188,50 @@
   document.querySelectorAll("form[data-auto-submit] select").forEach((select) => {
     select.addEventListener("change", () => select.form.submit());
   });
+
+  /* Ask before destructive forms */
+  document.querySelectorAll("form[data-confirm]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
+  /* Native share sheet, where the browser has one */
+  document.querySelectorAll("[data-share-url]").forEach((button) => {
+    if (!navigator.share) return;
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      navigator.share({ title: button.dataset.shareTitle, url: button.dataset.shareUrl }).catch(() => {});
+    });
+  });
+
+  /* Profile picture: cut to a square and shrink before upload. The server only
+     accepts small JPEG, PNG or WebP files (elo_club/services/avatars.py). */
+  const AVATAR_SIZE = 512;
+  document.querySelectorAll("input[data-avatar-upload]").forEach((input) => {
+    const form = input.form;
+    const submit = form.querySelector("button[type='submit']");
+    input.addEventListener("change", async () => {
+      const file = input.files[0];
+      if (!file) return;
+      submit.disabled = true;
+      try {
+        const image = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const side = Math.min(image.width, image.height);
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = AVATAR_SIZE;
+        /* Faces usually sit above the middle of a portrait picture. */
+        const top = (image.height - side) * 0.3;
+        canvas.getContext("2d").drawImage(image, (image.width - side) / 2, top, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+        input.files = transfer.files;
+      } catch (error) {
+        console.warn("Could not prepare the picture", error);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  });
 })();

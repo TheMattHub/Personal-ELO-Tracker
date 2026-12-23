@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="{{ current_theme }} {% if current_theme == 'dark' %}light{% else %}dark{% endif %}">
     <title>{% block title %}Lunchbreak ELO{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    {% for sheet in ["base", "people", "ladder", "forms", "activity", "achievements", "pages", "responsive", "playful"] %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ sheet ~ '.css') }}">
+    {% endfor %}
     <link rel="icon" href="{{ url_for('static', filename='icons/logo-mark.svg') }}">
   </head>
   <body>
@@ -49,13 +51,15 @@
           <nav class="nav">
             {% if g.user %}
               <a href="{{ url_for('account') }}" {% if request.endpoint == 'account' %}class="is-active"{% endif %}>{{ icon('user') }}{{ t("My account") }}</a>
-              <a href="{{ url_for('system_network') }}" {% if request.endpoint == 'system_network' %}class="is-active"{% endif %}>{{ icon('globe') }}{{ t("Network") }}</a>
+              <a href="{{ url_for('invite_friends') }}" {% if request.endpoint == 'invite_friends' %}class="is-active"{% endif %}>{{ icon('link') }}{{ t("Invite") }}</a>
               {% if can_manage_app_data %}
                 <a href="{{ url_for('system_data') }}" {% if request.endpoint == 'system_data' %}class="is-active"{% endif %}>{{ icon('database') }}{{ t("Data") }}</a>
               {% endif %}
               <a href="{{ url_for('join_group') }}" {% if request.endpoint == 'join_group' %}class="is-active"{% endif %}>{{ icon('key') }}{{ t("Join group") }}</a>
               <a class="nav-cta" href="{{ url_for('create_group') }}">{{ icon('plus') }}{{ t("Create group") }}</a>
-              <a href="{{ url_for('logout') }}">{{ icon('signout') }}{{ t("Sign out") }}</a>
+              <form method="post" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">{{ icon('signout') }}{{ t("Sign out") }}</button>
+              </form>
             {% else %}
               <a href="{{ url_for('login') }}" {% if request.endpoint == 'login' %}class="is-active"{% endif %}>{{ icon('key') }}{{ t("Sign in") }}</a>
               <a class="nav-cta" href="{{ url_for('register') }}">{{ icon('plus') }}{{ t("Create account") }}</a>
@@ -100,9 +104,9 @@
                   <img src="{{ achievement_reward_asset(achievement.achievement_key, achievement.reward_avatar_icon) }}" alt="">
                 </span>
                 <div>
-                  <strong>{{ achievement.name }}</strong>
-                  <p>{{ achievement.description }}</p>
-                  <p class="achievement-card-meta">{{ t("Reward title") }}: {{ achievement.reward_title }}{% if achievement.group_name %} · {{ achievement.group_name }}{% endif %}</p>
+                  <strong>{{ t(achievement.name) }}</strong>
+                  <p>{{ t(achievement.description) }}</p>
+                  <p class="achievement-card-meta">{{ t("Reward title") }}: {{ t(achievement.reward_title) }}{% if achievement.group_name %} · {{ achievement.group_name }}{% endif %}</p>
                 </div>
               </article>
             {% endfor %}

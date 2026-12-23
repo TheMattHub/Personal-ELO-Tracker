@@ -8,6 +8,7 @@ from ..elo import recalculate_group_ratings
 from ..presentation import tr
 from ..routing import Routes
 from ..services.achievements import evaluate_group_achievements
+from ..services.matches import is_iso_date
 
 routes = Routes()
 
@@ -35,7 +36,7 @@ def group_seasons(slug: str):
             start_date = request.form["start_date"]
             end_date = request.form.get("end_date", "").strip() or None
             reset_ratings = 1 if request.form.get("reset_ratings") else 0
-            if name and start_date:
+            if name and is_iso_date(start_date) and (end_date is None or is_iso_date(end_date)):
                 db.execute("UPDATE seasons SET is_active = 0 WHERE group_id = ?", (group["id"],))
                 db.execute(
                     """
@@ -51,8 +52,9 @@ def group_seasons(slug: str):
                 flash(tr("Season created and activated."), "success")
         elif action == "activate":
             season_id = int(request.form["season_id"])
-            db.execute("UPDATE seasons SET is_active = 0 WHERE group_id = ?", (group["id"],))
-            db.execute("UPDATE seasons SET is_active = 1 WHERE id = ? AND group_id = ?", (season_id, group["id"]))
+            if db.execute("SELECT 1 FROM seasons WHERE id = ? AND group_id = ?", (season_id, group["id"])).fetchone() is None:
+                raise PermissionError
+            db.execute("UPDATE seasons SET is_active = (id = ?) WHERE group_id = ?", (season_id, group["id"]))
             db.commit()
             evaluate_group_achievements(db, group["id"])
             db.commit()

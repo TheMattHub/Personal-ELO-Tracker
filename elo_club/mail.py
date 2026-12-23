@@ -11,7 +11,6 @@ from flask import current_app, url_for
 
 from .presentation import tr
 
-
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -52,6 +51,8 @@ def send_app_email(recipient: str, subject: str, body: str, reply_to: str | None
             return "sent"
         except OSError:
             pass
+    if current_app.config["HOSTED"]:
+        return "skipped"
     outbox_path = Path(current_app.config["MAIL_OUTBOX"])
     outbox_path.parent.mkdir(parents=True, exist_ok=True)
     with outbox_path.open("a", encoding="utf-8") as outbox:

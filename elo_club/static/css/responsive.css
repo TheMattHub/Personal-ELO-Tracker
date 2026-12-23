@@ -1,0 +1,67 @@
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 1020px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid .span-2, .grid .span-3 { grid-column: 1 / -1; }
+  .grid-rail { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  .grid { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .podium { grid-template-columns: 1fr; align-items: stretch; }
+  .podium-1 { order: -1; }
+  .hero { grid-template-columns: 1fr; padding-top: 1.4rem; gap: 1.6rem; }
+  .coffee-hero { grid-template-columns: 1fr; }
+  .coffee-hero-art { display: none; }
+  .page-intro { flex-direction: column; align-items: flex-start; }
+  .h2h-versus-head { gap: 0.5rem; }
+  .lb-optional { display: none; }
+  .table-scroll { margin: 0 -1rem; padding: 0 1rem; }
+  .card { padding: 1rem 1.05rem; }
+  .group-subnav-name span { display: none; }
+  .group-subnav-name { max-width: none; }
+}
+
+@media (max-width: 700px) {
+  .header-row { flex-wrap: wrap; padding: 0.55rem 0; gap: 0.6rem; }
+  .mobile-header-toggle {
+    display: inline-flex;
+    order: 3;
+  }
+  .header-tools {
+    order: 4;
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    padding: 0.5rem 0 0.4rem;
+    border-top: 1px solid var(--line);
+  }
+  .app-header.is-mobile-open .header-tools { display: flex; }
+  .nav { flex-direction: column; align-items: stretch; width: 100%; }
+  .nav a, .nav .nav-button { padding: 0.6rem 0.7rem; }
+  .header-inline-tools { display: flex; gap: 0.45rem; align-items: center; }
+  .flash-stack { top: auto; bottom: 1rem; right: 50%; transform: translateX(50%); }
+}
+
+@media (min-width: 701px) {
+  .header-inline-tools { display: contents; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .app-header, .group-subnav, .flash-stack, .page-actions, .app-footer { display: none !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; }
+}

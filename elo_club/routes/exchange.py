@@ -2,19 +2,31 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import datetime
 
 from flask import Response, flash, g, redirect, render_template, request, url_for
 
 from ..access import group_membership_or_404, login_required
 from ..db import get_db
 from ..elo import recalculate_group_ratings
-from ..presentation import build_time_control_label, time_control_label, tr
+from ..presentation import time_control_label, tr
 from ..routing import Routes
-from ..services.pgn import build_pgn, parse_pgn_bundle, parse_pgn_time_control
+from ..services.achievements import evaluate_group_achievements
+from ..services.pgn import build_pgn, import_pgn_games
 from ..services.stats import get_group_leaderboard, get_recent_matches
 
 routes = Routes()
+
+
+class SafeCsvWriter:
+    """Stops spreadsheets from running typed text such as ``=HYPERLINK(...)`` as a formula."""
+
+    def __init__(self, output):
+        self._writer = csv.writer(output)
+
+    def writerow(self, values) -> None:
+        self._writer.writerow(
+            [f"'{value}" if isinstance(value, str) and value[:1] in "=+-@\t\r" and value else value for value in values]
+        )
 
 
 @routes.route("/groups/<slug>/pgn", methods=("GET", "POST"))
@@ -23,42 +35,14 @@ def group_pgn(slug: str):
     group = group_membership_or_404(slug)
     db = get_db()
     if request.method == "POST":
-        imported = 0
-        for game in parse_pgn_bundle(request.form["pgn_bundle"]):
-            tags = game["tags"]
-            white = db.execute("SELECT id FROM users WHERE name = ?", (tags.get("White", ""),)).fetchone()
-            black = db.execute("SELECT id FROM users WHERE name = ?", (tags.get("Black", ""),)).fetchone()
-            if not white or not black:
-                continue
-            result_map = {"1-0": "white", "0-1": "black", "1/2-1/2": "draw"}
-            time_control_base_seconds, time_control_increment_seconds = parse_pgn_time_control(tags.get("TimeControl"))
-            db.execute(
-                """
-                INSERT INTO matches
-                (group_id, white_user_id, black_user_id, result, played_at, time_control_label, time_control_base_seconds, time_control_increment_seconds, confirmation_status, confirmed_by, opening_name, opening_code, pgn_text, notes, reported_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    group["id"],
-                    white["id"],
-                    black["id"],
-                    result_map.get(tags.get("Result", "1/2-1/2"), "draw"),
-                    tags.get("Date", datetime.now().strftime("%Y-%m-%d")).replace(".", "-"),
-                    build_time_control_label(time_control_base_seconds, time_control_increment_seconds),
-                    time_control_base_seconds,
-                    time_control_increment_seconds,
-                    g.user["id"],
-                    tags.get("Opening") or None,
-                    tags.get("ECO") or None,
-                    game["moves"] or None,
-                    "Imported from PGN",
-                    g.user["id"],
-                ),
-            )
-            imported += 1
+        imported, skipped = import_pgn_games(db, group, request.form["pgn_bundle"], reporter_id=g.user["id"])
         db.commit()
         recalculate_group_ratings(db, group["id"])
+        evaluate_group_achievements(db, group["id"])
+        db.commit()
         flash(tr("Imported {count} PGN games.", count=imported), "success")
+        if skipped:
+            flash(tr("Skipped {count} games: unknown player, date or result, or already imported.", count=skipped), "warning")
         return redirect(url_for("group_pgn", slug=slug))
 
     matches = db.execute(
@@ -90,7 +74,7 @@ def export_matches(slug: str):
 
     rows = get_recent_matches(get_db(), group["id"], limit=5000)
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = SafeCsvWriter(output)
     writer.writerow(["id", "played_at", "time_control", "game_type", "season", "white", "white_partner", "black", "black_partner", "result", "reported_by", "notes"])
     for row in rows:
         writer.writerow(
@@ -127,10 +111,10 @@ def export_leaderboard(slug: str):
 
     rows = get_group_leaderboard(get_db(), group["id"])
     output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["name", "email", "rating", "games", "wins", "draws"])
+    writer = SafeCsvWriter(output)
+    writer.writerow(["name", "rating", "games", "wins", "draws"])
     for row in rows:
-        writer.writerow([row["name"], row["email"], round(row["rating"]), row["games"], row["wins"], row["draws"]])
+        writer.writerow([row["name"], round(row["rating"]), row["games"], row["wins"], row["draws"]])
     return Response(
         output.getvalue(),
         mimetype="text/csv",

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 from flask import current_app, g, url_for
 
+from .assets import static_version
 from .definitions import (
     FORMER_EMPLOYEE_AVATAR_ICON,
     TIME_CONTROL_PRESETS,
@@ -14,11 +14,15 @@ from .definitions import (
 from .i18n import translate_text
 
 
+def existing_icon(name: str) -> str | None:
+    for extension in ("png", "svg"):
+        if static_version(f"icons/{name}.{extension}"):
+            return url_for("static", filename=f"icons/{name}.{extension}")
+    return None
+
+
 def ui_icon(name: str) -> str:
-    png_path = Path(current_app.static_folder) / "icons" / f"{name}.png"
-    if png_path.exists():
-        return url_for("static", filename=f"icons/{name}.png")
-    return url_for("static", filename=f"icons/{name}.svg")
+    return existing_icon(name) or url_for("static", filename=f"icons/{name}.svg")
 
 
 def language_flag(code: str) -> str:
@@ -39,12 +43,9 @@ def avatar_asset(icon_name: str | None, user_id: int | None = None) -> str | Non
 
 
 def achievement_reward_asset(achievement_key: str, reward_avatar_icon: str | None = None) -> str:
-    achievement_path = Path(current_app.static_folder) / "icons" / f"achievement-reward-{achievement_key}.png"
-    if achievement_path.exists():
-        return url_for("static", filename=f"icons/achievement-reward-{achievement_key}.png")
-    achievement_svg_path = Path(current_app.static_folder) / "icons" / f"achievement-reward-{achievement_key}.svg"
-    if achievement_svg_path.exists():
-        return url_for("static", filename=f"icons/achievement-reward-{achievement_key}.svg")
+    own_icon = existing_icon(f"achievement-reward-{achievement_key}")
+    if own_icon:
+        return own_icon
     fallback = avatar_asset(reward_avatar_icon)
     return fallback or ui_icon("section-achievement")
 
@@ -154,8 +155,8 @@ def treat_label(amount: int | None) -> str:
         if not value:
             continue
         noun = key[:-1] if value == 1 else key
-        parts.append(f"{value} {noun}")
-    return ", ".join(parts) if parts else "0 coffees"
+        parts.append(f"{value} {tr(noun)}")
+    return ", ".join(parts) if parts else f"0 {tr('coffees')}"
 
 
 def match_role_summary(match_row, side: str) -> str | None:

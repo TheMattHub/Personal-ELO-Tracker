@@ -1,0 +1,17 @@
+{
+  // The public address. Serves static files and passes everything else to the app.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "lunchbreak-elo",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "elo.matteobrunetti.eu", "custom_domain": true }],
+  // "wrangler dev" then sees requests the way the live site does.
+  "dev": { "upstream_protocol": "https" },
+  "assets": { "directory": "public" },
+  "durable_objects": {
+    "bindings": [{ "name": "CLUB", "class_name": "Club", "script_name": "lunchbreak-elo-app" }]
+  }
+}

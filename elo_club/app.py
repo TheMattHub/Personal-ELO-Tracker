@@ -1,20 +1,31 @@
 from __future__ import annotations
 
 import os
-import secrets
+from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask
+from jinja2 import DictLoader
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from .db import get_db, init_app as init_db_app, init_db
+from .db import get_db, init_db, stored_secret
+from .db import init_app as init_db_app
 from .hooks import register_hooks
 from .presentation import ui_icon
 from .routes import register_routes
 from .services.achievements import backfill_achievements_once
+from .storage import SqliteStorage
+
+try:
+    from ._bundle import TEMPLATES
+except ImportError:
+    TEMPLATES = None
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def load_local_env() -> None:
-    env_path = Path(__file__).resolve().parent.parent / ".env"
+    env_path = PROJECT_ROOT / ".env"
     if not env_path.exists():
         return
     for raw_line in env_path.read_text(encoding="utf-8").splitlines():
@@ -28,48 +39,64 @@ def load_local_env() -> None:
 
 
 
-def create_app(test_config: dict | None = None) -> Flask:
+def env_flag(name: str, default: str = "0") -> bool:
+    return os.environ.get(name, default) == "1"
+
+
+def default_config(instance_path: str) -> dict:
+    return {
+        "SECRET_KEY": os.environ.get("SECRET_KEY") or None,
+        "DATABASE": os.environ.get("DATABASE_PATH", os.path.join(instance_path, "elo-club.sqlite3")),
+        # The address people use, such as https://elo.example.com. Invite links start with it.
+        "PUBLIC_URL": os.environ.get("PUBLIC_URL", "").rstrip("/"),
+        # True on Cloudflare: no files, no mail server, and visitors from the open internet.
+        "HOSTED": False,
+        # Whether people can register without an invite link.
+        "OPEN_REGISTRATION": env_flag("OPEN_REGISTRATION", "1"),
+        # When set, the first account (the site admin) can only be created with this code.
+        "SETUP_CODE": os.environ.get("SETUP_CODE", ""),
+        "MAX_CONTENT_LENGTH": 2 * 1024 * 1024,
+        "SEND_FILE_MAX_AGE_DEFAULT": 31536000,
+        "PERMANENT_SESSION_LIFETIME": timedelta(days=90),
+        "SESSION_COOKIE_SAMESITE": "Lax",
+        "SESSION_COOKIE_HTTPONLY": True,
+        "AUTO_SNAPSHOT_FILES": env_flag("AUTO_SNAPSHOT_FILES"),
+        "SNAPSHOT_DIR": os.environ.get("SNAPSHOT_DIR", str(PROJECT_ROOT / "data" / "snapshots")),
+        "DEFAULT_LANGUAGE": os.environ.get("DEFAULT_LANGUAGE", "en"),
+        "SMTP_HOST": os.environ.get("SMTP_HOST", "").strip(),
+        "SMTP_PORT": int(os.environ.get("SMTP_PORT", "587")),
+        "SMTP_USERNAME": os.environ.get("SMTP_USERNAME", "").strip(),
+        "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD", "").strip(),
+        "SMTP_USE_TLS": env_flag("SMTP_USE_TLS", "1"),
+        "MAIL_SENDER": os.environ.get("MAIL_SENDER", "").strip(),
+        "MAIL_OUTBOX": os.environ.get("MAIL_OUTBOX", os.path.join(instance_path, "mail-outbox.log")),
+    }
+
+
+def create_app(config: dict | None = None) -> Flask:
+    """Build the app. ``config`` overrides the environment; pass ``STORAGE`` to change where data lives."""
     load_local_env()
-    app = Flask(__name__, instance_relative_config=True)
-    secret_key = os.environ.get("SECRET_KEY")
-    if not secret_key:
-        # No shared, publicly-known default: a static fallback here would let anyone who
-        # reads this open-source repo forge session cookies for any install that forgot to
-        # set SECRET_KEY. A random per-process key keeps `python app.py` working out of the
-        # box; set SECRET_KEY in .env for sessions that survive a restart.
-        secret_key = secrets.token_hex(32)
-        if not (test_config or {}).get("TESTING"):
-            app.logger.warning(
-                "SECRET_KEY is not set in the environment; using a temporary random key for this run. "
-                "Set SECRET_KEY in .env so logins survive a restart."
-            )
-    app.config.from_mapping(
-        SECRET_KEY=secret_key,
-        DATABASE=os.environ.get("DATABASE_PATH", os.path.join(app.instance_path, "elo-club.sqlite3")),
-        AUTO_SNAPSHOT_TO_REPO=os.environ.get("AUTO_SNAPSHOT_TO_REPO", "0") == "1",
-        AUTO_GIT_COMMIT=os.environ.get("AUTO_GIT_COMMIT", "0") == "1",
-        SNAPSHOT_DIR=os.environ.get("SNAPSHOT_DIR", os.path.join(os.path.dirname(app.root_path), "data", "snapshots")),
-        DEFAULT_LANGUAGE=os.environ.get("DEFAULT_LANGUAGE", "en"),
-        SMTP_HOST=os.environ.get("SMTP_HOST", "").strip(),
-        SMTP_PORT=int(os.environ.get("SMTP_PORT", "587")),
-        SMTP_USERNAME=os.environ.get("SMTP_USERNAME", "").strip(),
-        SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", "").strip(),
-        SMTP_USE_TLS=os.environ.get("SMTP_USE_TLS", "1") == "1",
-        MAIL_SENDER=os.environ.get("MAIL_SENDER", "").strip(),
-        MAIL_OUTBOX=os.environ.get("MAIL_OUTBOX", os.path.join(app.instance_path, "mail-outbox.log")),
-    )
+    app = Flask(__name__)
+    app.config.update(default_config(app.instance_path))
+    app.config.update(config or {})
+    if "STORAGE" not in app.config:
+        app.config["STORAGE"] = SqliteStorage(app.config["DATABASE"])
+    if TEMPLATES is not None:
+        app.jinja_loader = DictLoader(TEMPLATES)
+    if app.config["PUBLIC_URL"].startswith("https://"):
+        app.config["SESSION_COOKIE_SECURE"] = True
+    if env_flag("TRUST_PROXY"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    if test_config:
-        app.config.update(test_config)
-
-    os.makedirs(app.instance_path, exist_ok=True)
-    init_db_app(app)
     app.jinja_env.globals["ui_icon"] = ui_icon
+    init_db_app(app)
     register_hooks(app)
     register_routes(app)
 
     with app.app_context():
         init_db()
+        if not app.config["SECRET_KEY"]:
+            app.config["SECRET_KEY"] = stored_secret(get_db(), "session_key")
         backfill_achievements_once(get_db())
 
     return app

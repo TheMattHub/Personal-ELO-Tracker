@@ -6,7 +6,7 @@
   <div>
     <p class="eyebrow">{{ t("Portability") }}</p>
     <h1>{{ t("System data") }}</h1>
-    <p>{{ t("Download the current app state, keep repo snapshots, or import the same data into another laptop copy of the app.") }}</p>
+    <p>{{ t("Export everything to a file, or import an export to move the club to another host.") }}</p>
   </div>
   <div class="page-actions">
     <a class="button" href="{{ url_for('export_system_data') }}">{{ icon('download') }}{{ t("Download current data") }}</a>
@@ -33,27 +33,48 @@
 </div>
 
 <section class="grid">
-  <article class="card">
-    <h2 class="card-title">{{ icon('clock') }}{{ t("Latest snapshot") }}</h2>
-    <dl class="stats-list">
-      <div><dt>{{ t("Created") }}</dt><dd style="font-size: 0.8rem;">{{ snapshot.created_at[:19] }}</dd></div>
-      <div><dt>{{ t("Users") }}</dt><dd>{{ snapshot.tables.users|length }}</dd></div>
-      <div><dt>{{ t("Groups") }}</dt><dd>{{ snapshot.tables.groups_workspace|length }}</dd></div>
-      <div><dt>{{ t("Matches") }}</dt><dd>{{ snapshot.tables.matches|length }}</dd></div>
-    </dl>
+  <article class="card span-2">
+    <h2 class="card-title">{{ icon('clock') }}{{ t("Backups") }}</h2>
+    <p class="subtle-note">{{ t("The app keeps one backup for each of the last 7 days it was used, and one before every import.") }}</p>
+    <div class="list-stack" style="margin-top: 0.6rem;">
+      {% for backup in backups %}
+        <div class="list-item">
+          <div>
+            <strong>{{ backup.created_at }} UTC</strong>
+            <p>{{ t("Before an import") if backup.reason == 'import' else t("Daily backup") }}</p>
+          </div>
+          <form method="post" data-confirm="{{ t('Replace all current data with this backup?') }}">
+            <input type="hidden" name="action" value="restore_backup">
+            <input type="hidden" name="backup_id" value="{{ backup.id }}">
+            <button class="button button-small button-ghost" type="submit">{{ t("Restore") }}</button>
+          </form>
+        </div>
+      {% else %}
+        <p class="subtle-note">{{ t("No backups yet.") }}</p>
+      {% endfor %}
+    </div>
   </article>
 
-  <article class="card span-2">
+  <article class="card">
     <h2 class="card-title">{{ icon('database') }}{{ t("Storage") }}</h2>
     <dl class="stats-list">
-      <div><dt>{{ t("Database file") }}</dt><dd><code>{{ db_path }}</code></dd></div>
-      <div><dt>{{ t("Snapshot folder") }}</dt><dd><code>{{ snapshot_dir }}</code></dd></div>
+      <div><dt>{{ storage.label }}</dt><dd><code>{{ storage.location }}</code></dd></div>
     </dl>
   </article>
 
-  <form class="card form-card span-2" method="post" enctype="multipart/form-data">
+  <form class="card form-card" method="post">
+    <h2 class="card-title">{{ icon('key') }}{{ t("Forgotten password") }}</h2>
+    <p class="subtle-note">{{ t("Creates a one-time link you can send to the person.") }}</p>
+    <input type="hidden" name="action" value="reset_password">
+    <label>{{ t("Email") }}
+      <input type="email" name="email" autocomplete="off" required>
+    </label>
+    <button class="button button-secondary" type="submit">{{ t("Create reset link") }}</button>
+  </form>
+
+  <form class="card form-card span-2" method="post" enctype="multipart/form-data" data-confirm="{{ t('This replaces all current data. Continue?') }}">
     <h2 class="card-title">{{ icon('upload') }}{{ t("Import snapshot") }}</h2>
-    <p class="subtle-note">{{ t("Use this on another laptop after cloning the repo and starting the app locally.") }}</p>
+    <p class="subtle-note">{{ t("Choose a file you exported from this page, here or on another host. Your own account keeps working.") }}</p>
     <label>{{ t("Snapshot JSON") }}
       <input type="file" name="snapshot_file" accept=".json,application/json" required>
     </label>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Sign in · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("Sign in") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="auth-shell">
   <form class="card form-card" method="post">
@@ -8,10 +8,10 @@
       <p class="eyebrow">{{ t("Welcome back") }}</p>
       <h1>{{ t("Sign in") }}</h1>
     </div>
-    {% if pending_invite %}
+    {% if invited_group %}
       <div class="notice-banner">
         {{ icon('link') }}
-        <span>{{ t("You have a pending invite to join") }} <strong>{{ pending_invite.slug }}</strong>{{ t(". After sign-in, you will land on the join page with the code already filled in.") }}</span>
+        <span>{{ t("You were invited to join") }} <strong>{{ invited_group.name }}</strong></span>
       </div>
     {% endif %}
     <label>{{ t("Email") }}
@@ -21,6 +21,7 @@
       <input type="password" name="password" autocomplete="current-password" required>
     </label>
     <button class="button" type="submit">{{ icon('key') }}{{ t("Sign in") }}</button>
+    <p class="subtle-note">{{ t("Forgot your password? Ask the person who runs the club for a reset link.") }}</p>
     <p class="subtle-note">{{ t("No account yet?") }} <a class="text-link" href="{{ url_for('register') }}">{{ t("Create account") }}</a></p>
   </form>
 </section>
