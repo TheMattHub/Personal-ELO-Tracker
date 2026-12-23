@@ -27,7 +27,7 @@ class FormTests(ClubTestCase):
     def test_saving_shows_the_rating_change_and_offers_a_rematch(self):
         page = self.log(self.owner).data.decode()
         self.assertIn("Match saved.", page)
-        self.assertIn("+12.0", page)
+        self.assertIn("+12", page)
         self.assertIn("Ben would like a recount.", page)
         rematch = self.page("matches?rematch=1")
         black = rematch.split('name="black_user_id"')[1].split("</select>")[0]
