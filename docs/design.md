@@ -37,6 +37,8 @@ new colours, and check both themes and a 390 px phone.
   `.card-tomato` `.card-basil` `.card-mustard` `.card-plum` are for the one thing to notice.
 - **Small parts:** `.chip` (`-accent` `-success` `-danger` `-warning` `-info` `-gold`),
   `.section-head`, `.card-title`, `.stat-tile`, `.empty-state`, `.menu` with `.menu-panel`.
+- **Lists:** `game_row` from `groups/_games.html` for a finished game, `.roster` for people.
+- **Dates:** `day()` and `month()` in templates, never the stored text.
 - **Tablecloth:** `.cloth` on an area, `.cloth-edge` as a strip. Set `--check` for its size.
 - **Icons:** `{{ icon('name') }}` from `_icons.html`.
 - **Shape and motion:** `--radius-sm` `--radius-md` `--radius-lg`, `--gap`, `--shadow-2` for
@@ -47,6 +49,10 @@ new colours, and check both themes and a 390 px phone.
 `templates/_nav.html` lists the club's pages by section. Add a page there and it appears in
 the header, the phone tab bar and the section's row of tabs. Anything fixed to the bottom of
 the screen must sit above `--tabbar-h`.
+
+Finished work celebrates itself once: new medals pop up on the dashboard, a profile, the
+coffee page and a game just saved, at most three at a time. Never on a page someone is
+working in.
 
 ## 3D
 

@@ -58,6 +58,7 @@
     </button>
   </div>
 {% endmacro %}
+{% macro why(debt) %}{% if debt.entry_type == "match_auto" %}{{ t("Match result coffee") }}{% else %}{{ debt.reason }}{% endif %}{% endmacro %}
 {% macro debt_card(pair) %}
   {% set first = pair.debts[0] %}
   <div class="debt-pair{% if pair.is_mine %} is-mine{% endif %}">
@@ -79,13 +80,13 @@
       {% endif %}
     </div>
     {% if pair.debts|length == 1 %}
-      <p class="debt-why">{{ pair.label }}{% if first.reason %} · {{ first.reason }}{% endif %} · {{ day(first.created_at) }}</p>
+      <p class="debt-why">{% if first.reason %}{{ why(first) }} · {% endif %}{{ day(first.created_at) }}</p>
     {% else %}
       <details class="debt-lines">
         <summary>{{ pair.label }} · {{ t("see each one") }}</summary>
         {% for debt in pair.debts %}
           <div class="debt-line">
-            <span>{{ debt.amount_label }}{% if debt.reason %} · {{ debt.reason }}{% endif %} · {{ day(debt.created_at) }}</span>
+            <span>{{ debt.amount_label }}{% if debt.reason %} · {{ why(debt) }}{% endif %} · {{ day(debt.created_at) }}</span>
             {% if pair.can_settle %}
               <form method="post">
                 <input type="hidden" name="action" value="settle">

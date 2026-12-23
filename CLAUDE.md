@@ -49,5 +49,6 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
   `data-` attributes.
 - Wrap interface text in `t("...")` (templates) or `tr("...")` (Python) and add it to all
   three locale files. Never pass text that people typed through them.
+- Say "club" in the interface. Only the code calls it a group.
 - Pages must work on a phone at 390 px, in the dark theme, and with reduced motion.
 - Never commit exports, snapshots or databases: they hold emails and password hashes.

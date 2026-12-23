@@ -167,6 +167,9 @@ class AccountTests(ClubTestCase):
         user = self.query("SELECT * FROM users")[0]
         self.assertEqual((user["avatar_upload_format"], user["avatar_color"]), ("image/jpeg", "#b5472f"))
         self.assertEqual(self.app.test_client().get("/avatars/1.jpg").status_code, 302)
+        self.create_group(client)
+        self.assertEqual(self.join("Friend").get("/avatars/1.jpg").status_code, 200)
+        self.assertEqual(self.register("Stranger")[0].get("/avatars/1.jpg").status_code, 404)
 
 
 class HostedTests(ClubTestCase):

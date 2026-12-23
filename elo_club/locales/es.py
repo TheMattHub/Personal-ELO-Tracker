@@ -123,7 +123,7 @@ MESSAGES = {
     "Game type": "Tipo de partida",
     "Games": "Partidas",
     "Club name": "Nombre del club",
-    "Club name in the link": "Slug del club",
+    "Club name in the link": "Nombre del club en el enlace",
     "History": "Historial",
     "Import games": "Importar partidas",
     "Join": "Unirse",
@@ -312,7 +312,7 @@ MESSAGES = {
     "You are the first one here, so this account will run the site.": "Eres la primera persona aquí, así que esta cuenta gestionará el sitio.",
     "You need an invite link to create an account here.": "Necesitas un enlace de invitación para crear una cuenta aquí.",
     "Your current password is not right.": "Tu contraseña actual no es correcta.",
-    "{count} drawn games.": "{count} partidas en tablas.",
+    "Draws: {count}": "Tablas: {count}",
     "{count} straight wins.": "{count} victorias seguidas.",
     "Last game": "Última partida",
     "You joined the club.": "Te has unido al club.",
@@ -1007,4 +1007,5 @@ MESSAGES = {
     "counts towards the ELO": "cuenta para el ELO",
     "just for fun": "solo por diversión",
     "This game belongs to a tournament. Change its result on the tournament page.": "Esta partida pertenece a un torneo. Cambia su resultado en la página del torneo.",
+    "coffee": "café",
 }

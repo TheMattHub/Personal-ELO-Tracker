@@ -101,7 +101,8 @@ def rate_game(db, group, game, result: str, played_at: str, *, reporter_id: int)
         # Keep an opening or a note that someone added to the match since.
         match = db.execute("SELECT * FROM matches WHERE id = ?", (game["match_id"],)).fetchone()
         payload = {**dict(match), "result": result, "played_at": played_at}
-        reporter_id = match["reported_by"]
+        # Whoever corrects a result now vouches for it, so they cannot also confirm it.
+        db.execute("UPDATE matches SET reported_by = ? WHERE id = ?", (reporter_id, match["id"]))
     match_id, status = save_match_record(db, group, payload, reporter_id=reporter_id, match_id=game["match_id"])
     if not game["match_id"]:
         db.execute("UPDATE tournament_games SET match_id = ? WHERE id = ?", (match_id, game["id"]))

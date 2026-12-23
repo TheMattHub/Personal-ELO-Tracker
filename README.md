@@ -2,22 +2,22 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A self-hosted, group-based chess ELO tracker. Built originally to settle lunch-break
+A self-hosted chess ELO tracker for your club. Built originally to settle lunch-break
 chess arguments at work, it works just as well for any group of friends, a club, or a
-gaming meetup: create personal accounts, join private groups by invite, customize a
+gaming meetup: create personal accounts, join private clubs by invite, customize a
 player identity, log matches, run mini tournaments, track coffee bets, and export
 standings without relying on spreadsheets.
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" width="760" alt="Group dashboard with podium, leaderboard, and activity stats">
+  <img src="docs/screenshots/dashboard.png" width="760" alt="Club dashboard with podium, leaderboard, and activity stats">
   <br>
-  <sub>Group dashboard — podium, leaderboard, belt holder, and coffee balance at a glance</sub>
+  <sub>Club dashboard: podium, leaderboard, belt holder, and coffee balance at a glance</sub>
 </p>
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/rating-history.png" width="260" alt="Rating history chart for all players"><br>
+      <img src="docs/screenshots/rating-history.png" width="260" alt="Club statistics with rating history"><br>
       <sub><b>Rating history</b><br>per-player ELO over time</sub>
     </td>
     <td align="center" width="33%">
@@ -41,9 +41,9 @@ standings without relying on spreadsheets.
 - Leaderboard with wins, draws, games played, and last rating movement
 - Season support, including optional rating resets
 - Rivalry and activity stats, head-to-head player comparisons
-- Player profile customization with color avatars, taglines, bio, and favorite opening
+- Player cards with photos or drawn characters, taglines, bio, and favorite opening
 - Match suggestions based on freshness and close ratings, plus a challenge system
-- Tournament creation and tracking (Swiss, knockout, round-robin)
+- Tournament creation and tracking (Swiss, knockout, round-robin), counting towards the ELO if you like
 - "Braccio Mente" / One Arm, One Brain 2v2 team matches with their own separate ELO ladder
 - King-of-the-hill style belt tracking
 - Weekly missions, achievements, and team competitions
@@ -77,9 +77,9 @@ take your data along.
 
 ## Default workflow
 
-1. Create an account, then a group.
+1. Create an account, then a club.
 2. Open the `Invite` page and share the link or the QR code. It takes people straight into
-   the group.
+   the club.
 3. Let members customize their profiles, and start recording matches.
 4. Use tournaments, matchup suggestions, and the coffee ledger to keep things lively.
 5. For Braccio Mente / One Arm, One Brain matches, log the caller as `mente` and the

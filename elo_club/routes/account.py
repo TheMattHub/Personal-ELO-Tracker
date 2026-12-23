@@ -40,9 +40,19 @@ COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 @routes.route("/avatars/<int:user_id>.jpg")
 @login_required
 def uploaded_avatar(user_id: int):
+    """Only for people who share a club, now or in the past, so nobody can page through every picture."""
     row = get_db().execute(
-        "SELECT avatar_upload_data, avatar_upload_format, avatar_version FROM users WHERE id = ?",
-        (user_id,),
+        """
+        SELECT avatar_upload_data, avatar_upload_format, avatar_version
+        FROM users
+        WHERE id = ? AND (id = ? OR EXISTS (
+            SELECT 1
+            FROM memberships mine
+            JOIN memberships theirs ON theirs.group_id = mine.group_id
+            WHERE mine.user_id = ? AND mine.is_active = 1 AND theirs.user_id = users.id
+        ))
+        """,
+        (user_id, g.user["id"], g.user["id"]),
     ).fetchone()
     if row is None or not row["avatar_upload_data"]:
         abort(404)

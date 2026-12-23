@@ -160,6 +160,14 @@ class FormTests(ClubTestCase):
         self.owner.post("/groups/club/confirmations", data={"match_id": "1"})
         self.assertEqual(len(self.query("SELECT * FROM rating_history")), 2)
 
+    def test_nobody_can_flip_a_cup_result_and_confirm_it_alone(self):
+        self.rated_cup(is_rated="1")
+        self.record(self.owner, "white")
+        match = self.record(self.ben, "black")[0]
+        self.assertEqual(match["confirmation_status"], "pending")
+        self.ben.post("/groups/club/confirmations", data={"match_id": match["id"]})
+        self.assertEqual(self.query("SELECT * FROM matches")[0]["confirmation_status"], "pending")
+
     def test_a_cup_result_changes_only_on_the_tournament_page(self):
         self.rated_cup(is_rated="1")
         match = self.record(self.owner, "white")[0]

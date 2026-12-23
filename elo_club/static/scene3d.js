@@ -335,9 +335,10 @@
     },
     piece(canvas) {
       const [item = {}] = readList(canvas, "pieces");
+      const wide = canvas.clientWidth / Math.max(1, canvas.clientHeight);
       return {
         actors: [{ part: item.piece || "pawn", at: [0, 0, 0], turn: item.piece === "knight" ? -0.5 : 0.3, color: item.color, trim: item.trim || MEDALS.gold, enter: { kind: "drop", wait: 0 }, tap: 0 }],
-        half: 1.15, target: [0, 1, 0], eye: [0, 2.3, 7], sway: 0.5, spin: true, fade: [1.1, 1.1],
+        half: 1.15 * Math.max(1, 1.25 * wide), target: [0, 1, 0], eye: [0, 2.3, 7], sway: 0.5, spin: true, fade: [1.1, 1.1],
       };
     },
   };

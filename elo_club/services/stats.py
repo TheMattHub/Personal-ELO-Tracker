@@ -380,7 +380,7 @@ def get_achievements(db, group_id: int):
         results.append({"title": "Table Boss", "player": top["name"], "description": tr("Current rating leader.")})
     most_draws = max(leaderboard, key=lambda row: row["draws"], default=None)
     if most_draws and most_draws["draws"] > 0:
-        results.append({"title": "Draw Specialist", "player": most_draws["name"], "description": tr("{count} drawn games.", count=most_draws["draws"])})
+        results.append({"title": "Draw Specialist", "player": most_draws["name"], "description": tr("Draws: {count}", count=most_draws["draws"])})
     giant_killer = get_group_records(db, group_id)["biggest_upset"]
     if giant_killer:
         results.append({"title": "Giant Killer", "player": giant_killer["winner_name"], "description": tr("Beat {name} as the underdog.", name=giant_killer["loser_name"])})

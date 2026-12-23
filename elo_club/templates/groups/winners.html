@@ -85,4 +85,4 @@
   </article>
 </section>
 {% endblock %}
-{% block scripts %}{% if champion %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if hall_of_fame.champion %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endif %}{% endblock %}
