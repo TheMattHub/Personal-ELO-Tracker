@@ -3,6 +3,7 @@
 {% block title %}{{ t("Group invite") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="auth-shell">
+  <div class="scene3d auth-scene"><canvas data-scene3d="piece" aria-hidden="true" data-pieces='[{"piece": "queen", "color": "#6f3a72", "trim": "#f0b323"}]'></canvas></div>
   <article class="card form-card">
     {% if group %}
       <div>
@@ -25,3 +26,4 @@
   </article>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endblock %}

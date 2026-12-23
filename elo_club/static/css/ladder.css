@@ -2,7 +2,8 @@
    The stage: 3D podium on the left, your own standing on the right
    -------------------------------------------------------------------------- */
 .stage { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.5rem 2.2rem; align-items: center; margin-bottom: 1.6rem; }
-.stage h1 { text-align: center; }
+.stage h1, .podium, .stage-empty { position: relative; z-index: 1; }
+.stage h1 { text-align: center; pointer-events: none; }
 .stage-side { position: relative; z-index: 1; display: grid; gap: var(--gap); }
 .stage-empty { text-align: center; }
 
@@ -32,7 +33,7 @@
 
 .podium-scene { aspect-ratio: 3 / 2; }
 .podium-scene.no-3d { aspect-ratio: auto; height: 1rem; }
-.podium-scene canvas { width: 130%; margin-left: -15%; }
+.podium-scene canvas { position: absolute; left: -15%; top: -20%; width: 130%; height: 140%; }
 .podium-number { font-size: clamp(1.3rem, 5.5vw, 2.2rem); color: #c23319; }
 
 .podium { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -107,8 +108,8 @@
 .club-life small { font-size: 0.9rem; font-weight: 700; }
 .club-life strong { font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1.12; margin: 0.15rem 0 auto; overflow-wrap: anywhere; }
 .club-life strong.numeral { font-size: 2.3rem; }
-.club-life p { margin: 0.6rem 0 0; font-size: 0.92rem; line-height: 1.3; padding-right: 2.6rem; }
-.club-life .icon { position: absolute; right: -0.5rem; bottom: -0.6rem; width: 4.6rem; height: 4.6rem; opacity: 0.28; stroke-width: 1.6; transition: transform 0.3s var(--spring); }
+.club-life p { position: relative; z-index: 1; margin: 0.6rem 0 0; font-size: 0.92rem; line-height: 1.3; padding-right: 1.6rem; }
+.club-life .icon { position: absolute; right: -0.5rem; bottom: -0.6rem; width: 4.6rem; height: 4.6rem; opacity: 0.2; stroke-width: 1.6; transition: transform 0.3s var(--spring); }
 .club-life .tile:hover .icon { transform: rotate(-12deg) scale(1.15); }
 
 /* Latest games and next rivals */

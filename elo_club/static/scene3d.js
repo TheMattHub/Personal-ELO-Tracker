@@ -319,7 +319,7 @@
         actors.push({ part: "drum", at: [x, 0, 0], h, colors: () => ({ main: token("--podium") || "#fff3dc" }), enter: { kind: "grow", wait }, gloss: 0.25, anchor: k });
         actors.push({ part: item.piece || ["king", "queen", "rook"][k], at: [x, h, 0], size: 0.95, turn: k ? (k === 1 ? 0.35 : -0.35) : 0, color: item.color, trim: item.trim || MEDALS[medal], enter: { kind: "drop", wait: wait + 0.35 }, tap: k });
       });
-      /* The canvas is 1.3 times as wide as its wrapper. One step takes a third of the wrapper,
+      /* The canvas is 1.3 times as wide as its wrapper, and taller, so a hop has room. One step takes a third of the wrapper,
          so names can sit below in three columns. */
       return { actors, half: STEP * 1.5 * 1.3, target: [0, 1.5, 0], eye: [0, 3.5, 11], sway: 0.16, fade: [3.9, 2.7] };
     },
@@ -416,7 +416,6 @@
     /* What moves right now */
     const state = { yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0, dragging: null, visible: false, frame: 0, last: 0 };
     let clock = 0;
-    const entrance = 1.75;
     scene.actors.forEach((actor) => { actor.pose = { y: 0, turn: 0, squash: 1, lean: 0, grow: 1 }; });
     const poses = () => {
       let busy = false;
@@ -428,7 +427,8 @@
           if (t >= 1) enter.done = true; else busy = true;
           if (enter.kind === "grow") pose.grow = Math.max(0.001, overshoot(t));
           else {
-            pose.y = 4.5 * (1 - bounce(t));
+            pose.y = 2.4 * (1 - bounce(t));
+            pose.grow = Math.max(0.001, ease(clamp(t / 0.3)));
             pose.squash = 1 - 0.16 * Math.max(0, 1 - Math.abs(t - 0.58) / 0.08);
             pose.hidden = t <= 0;
           }
@@ -474,7 +474,7 @@
     const models = () => scene.actors.map((actor) => {
       const { pose, at, h, turn = 0, size: scale = 1 } = actor;
       if (actor.part === "drum") return new Float32Array([1, 0, 0, 0, 0, h * pose.grow, 0, 0, 0, 0, 1, 0, at[0], at[1], at[2], 1]);
-      return place([at[0], at[1] + pose.y, at[2]], turn + pose.turn, pose.squash, pose.lean, scale);
+      return place([at[0], at[1] + pose.y, at[2]], turn + pose.turn, pose.squash, pose.lean, scale * pose.grow);
     });
 
     const draw = () => {
@@ -548,7 +548,7 @@
       if (speaker) {
         const [x, y] = project([speaker.at[0], speaker.at[1] + speaker.mesh.top * (speaker.size || 1) + 0.15, speaker.at[2]]);
         const half = bubble.offsetWidth / 2 + 4;
-        bubble.style.transform = `translate(${clamp(x + canvas.offsetLeft, half, Math.max(half, wrapper.clientWidth - half))}px, ${Math.max(y, bubble.offsetHeight)}px) translate(-50%, -100%)`;
+        bubble.style.transform = `translate(${clamp(x + canvas.offsetLeft, half, Math.max(half, wrapper.clientWidth - half))}px, ${Math.max(y + canvas.offsetTop, bubble.offsetHeight / 2)}px) translate(-50%, -100%)`;
       }
     };
 
@@ -639,8 +639,6 @@
     window.addEventListener("pointerup", release);
     window.addEventListener("pointercancel", release);
     wrapper.classList.add("is-3d");
-    /* For tests and screenshots: jump to the end of the entrance */
-    canvas.finishEntrance = () => { clock += entrance + 1; wake(); };
   };
 
   canvases.forEach((canvas) => {

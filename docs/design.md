@@ -47,3 +47,11 @@ new colours, and check both themes and a 390 px phone.
 `templates/_nav.html` lists the club's pages by section. Add a page there and it appears in
 the header, the phone tab bar and the section's row of tabs. Anything fixed to the bottom of
 the screen must sit above `--tabbar-h`.
+
+## 3D
+
+`static/scene3d.js` draws chess pieces with plain WebGL, without a library. Add
+`<div class="scene3d"><canvas data-scene3d="piece" aria-hidden="true" data-pieces='[{"piece": "knight", "color": "#1f6b4a"}]'></canvas></div>`,
+give the wrapper a size, and load the file in `{% block scripts %}`. The comment at the top of
+the file lists the scenes and options. It must stay decoration: without WebGL 2 the canvas is
+hidden, and with reduced motion it stands still. One or two canvases per page at most.

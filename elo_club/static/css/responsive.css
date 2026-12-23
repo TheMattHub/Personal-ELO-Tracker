@@ -23,6 +23,17 @@
   .h2h-versus-head { gap: 0.5rem; }
   .lb-optional { display: none; }
   .table-scroll { margin: 0 -1rem; padding: 0 1rem; }
+  /* Each table row becomes a small block instead of scrolling sideways */
+  .table-stack, .table-stack tbody { display: block; }
+  .table-stack thead { display: none; }
+  .table-stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; margin: 0 -0.6rem; padding: 0.75rem 0.6rem; border-bottom: 1px solid var(--line); border-radius: var(--radius-sm); }
+  .table-stack td { padding: 0; border: 0; }
+  .table-stack td:not(.lb-optional) { display: block; }
+  .table-stack .person-cell { flex-wrap: nowrap; }
+  .table-stack td:first-child:not(:has(+ .stack-main)), .table-stack .stack-main { flex: 1 1 0; min-width: 0; }
+  .table-stack .stack-wide { flex: 1 1 100%; }
+  .h2h-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .h2h-form .button { grid-column: 1 / -1; }
   .card { padding: 1rem; }
   .stat-row { grid-template-columns: 1fr 1fr; }
 }
