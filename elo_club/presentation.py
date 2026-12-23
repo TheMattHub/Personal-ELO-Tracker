@@ -205,6 +205,25 @@ def match_result_label(match_row) -> str:
     )
 
 
+def ago_label(played_at: str | None) -> str:
+    """How long ago a day like 2026-12-23 was, in words."""
+    try:
+        days = (datetime.now().date() - datetime.fromisoformat((played_at or "")[:10]).date()).days
+    except ValueError:
+        return played_at or ""
+    if days <= 0:
+        return tr("today")
+    if days == 1:
+        return tr("yesterday")
+    if days < 14:
+        return tr("{count} days ago", count=days)
+    if days < 60:
+        return tr("{count} weeks ago", count=days // 7)
+    if days < 365:
+        return tr("{count} months ago", count=days // 30)
+    return tr("over a year ago")
+
+
 def challenge_age_label(created_at: str | None) -> str:
     if not created_at:
         return tr("Launched today")

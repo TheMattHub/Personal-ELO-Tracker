@@ -1,67 +1,54 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ t("Your groups") }} · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("My clubs") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="page-intro">
-  <div>
-    <p class="eyebrow">{{ t("Workspace") }}</p>
-    <h1>{{ t("Your groups") }}</h1>
-    <p>{{ t("Jump into a ladder, create a new one, or join with an invite code.") }}</p>
-  </div>
-  <div class="page-actions">
-    <a class="button" href="{{ url_for('create_group') }}">{{ icon('plus') }}{{ t("Create group") }}</a>
-    <a class="button button-secondary" href="{{ url_for('join_group') }}">{{ icon('key') }}{{ t("Join group") }}</a>
-  </div>
+  <h1>{{ t("Pick a table, {name}", name=g.user.name.split()[0]) if groups else t("Hungry for a game, {name}?", name=g.user.name.split()[0]) }}</h1>
+  {% if groups %}
+    <div class="page-actions">
+      <a class="button button-secondary" href="{{ url_for('join_group') }}">{{ icon('key') }}{{ t("Join with a code") }}</a>
+      <a class="button" href="{{ url_for('create_group') }}">{{ icon('plus') }}{{ t("Start a new club") }}</a>
+    </div>
+  {% endif %}
 </section>
 
 {% if can_manage_app_data and signup_notifications %}
-  <article class="card" style="margin-bottom: 1.05rem;">
+  <article class="card signup-card">
     <div class="section-head">
-      <h2 class="card-title">{{ icon('bolt') }}{{ t("New signups") }}</h2>
-      <div class="button-row">
-        <a class="button button-small button-secondary" href="{{ url_for('system_data') }}">{{ t("Data") }}</a>
-        <form method="post" action="{{ url_for('mark_signup_notifications_read') }}">
-          <button class="button button-small button-ghost" type="submit">{{ t("Mark all read") }}</button>
-        </form>
-      </div>
+      <h2>{{ t("New signups") }}</h2>
+      <form method="post" action="{{ url_for('mark_signup_notifications_read') }}">
+        <button class="button button-small button-ghost" type="submit">{{ icon('check') }}{{ t("Mark all read") }}</button>
+      </form>
     </div>
-    <div class="list-stack">
+    <div class="list-stack list-plain">
       {% for item in signup_notifications %}
         <div class="list-item">
           <div>
             <strong>{{ item.new_user_name }}</strong>
             <p>{{ item.new_user_email }}</p>
           </div>
-          <small>{{ item.created_at }}</small>
+          <small>{{ ago(item.created_at) }}</small>
         </div>
       {% endfor %}
     </div>
   </article>
 {% endif %}
 
-<div class="cards-grid">
-  {% for group in groups %}
-    <a class="card" href="{{ url_for('group_dashboard', slug=group.slug) }}">
-      <p class="eyebrow">{{ role_label(group.role) }}</p>
-      <h2>{{ group.name }}</h2>
-      <p>{{ group.description or t("No description yet.") }}</p>
-      <div class="meta-row">
-        <span class="chip chip-muted">{{ icon('link') }}{{ group.slug }}</span>
-        <span class="text-link">{{ t("Open workspace") }} →</span>
-      </div>
-    </a>
-  {% else %}
-    <article class="card span-3">
-      <div class="empty-state">
-        {{ icon('logo') }}
-        <strong>{{ t("No groups yet") }}</strong>
-        <p>{{ t("Create your first company ladder or join an existing one with an invite code.") }}</p>
-        <div class="button-row" style="margin-top: 0.5rem;">
-          <a class="button" href="{{ url_for('create_group') }}">{{ t("Create group") }}</a>
-          <a class="button button-secondary" href="{{ url_for('join_group') }}">{{ t("Join group") }}</a>
-        </div>
-      </div>
-    </article>
-  {% endfor %}
-</div>
+{% if groups %}
+  <div class="cards-grid clubs">
+    {% for group in groups %}
+      <a class="card club-card club-{{ ['tomato', 'basil', 'mustard', 'plum'][group.id % 4] }}" href="{{ url_for('group_dashboard', slug=group.slug) }}">
+        <span class="club-cover cloth">{{ icon(['king', 'knight', 'queen', 'bishop', 'rook'][group.id % 5]) }}</span>
+        <h2>{{ group.name }}</h2>
+        <p>{{ group.description or t("No description. Mysterious.") }}</p>
+        <span class="chip">{{ role_label(group.role) }}</span>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="start-choices">
+    <a class="card" href="{{ url_for('join_group') }}">{{ icon('key') }}<h2>{{ t("I have an invite") }}</h2><p>{{ t("Open the link a friend sent you, or type the code here.") }}</p></a>
+    <a class="card" href="{{ url_for('create_group') }}">{{ icon('king') }}<h2>{{ t("Start a new club") }}</h2><p>{{ t("Give it a silly name, then invite your victims.") }}</p></a>
+  </div>
+{% endif %}
 {% endblock %}

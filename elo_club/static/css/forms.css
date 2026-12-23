@@ -141,29 +141,3 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .auth-shell { display: grid; place-items: center; padding: 2.5rem 0 1rem; }
 .auth-shell .card { width: min(26.5rem, 100%); }
 .form-page-shell { max-width: 44rem; margin: 0 auto; }
-
-/* Avatar picker */
-.avatar-picker { display: grid; gap: 0.5rem; }
-.avatar-picker-label { font-size: 0.83rem; font-weight: 600; color: var(--ink-2); }
-.avatar-choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 0.5rem; }
-.avatar-choice { position: relative; cursor: pointer; text-align: center; display: grid; gap: 0.3rem; justify-items: center; margin: 0; }
-.avatar-choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.avatar-choice-card {
-  width: 3.3rem;
-  height: 3.3rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  font-weight: 700;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2);
-  transition: transform 0.13s, box-shadow 0.15s;
-  overflow: hidden;
-}
-.avatar-choice-card img { width: 66%; height: 66%; object-fit: contain; }
-.avatar-choice:hover .avatar-choice-card { transform: scale(1.06); }
-.avatar-choice input:checked ~ .avatar-choice-card {
-  box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 5px var(--accent);
-}
-.avatar-choice-name { font-size: 0.7rem; color: var(--muted); font-weight: 550; line-height: 1.2; }
-.avatar-choice input:checked ~ .avatar-choice-name { color: var(--accent); font-weight: 650; }

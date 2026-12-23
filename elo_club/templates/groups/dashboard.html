@@ -3,376 +3,229 @@
 {% from "_macros.html" import avatar, delta_chip, wdl_bar, form_dots, sparkline with context %}
 {% block title %}{{ group.name }} · Lunchbreak ELO{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
+
+{% set profile = 'group_member_profile' %}
+{% set has_podium = leaderboard | selectattr('games') | list | length >= 3 %}
+
+{% macro ladder(players, trend_map, lines, name) %}
+  <ol class="ladder" data-ladder>
+    {% for player in players %}
+      {% set trend = trend_map.get(player.id) %}
+      <li class="ladder-row{% if player.id == g.user.id %} is-me{% elif loop.index > 8 %} is-extra{% endif %}">
+        <a class="avatar-profile-link" href="{{ url_for(profile, slug=group.slug, user_id=player.id) }}">
+          <span class="rank rank-{{ placement_tier(loop.index) if player.games else 'default' }}">{{ loop.index }}</span>
+          {{ avatar(player) }}
+          <span class="ladder-who">
+            <strong>{{ player.name }}</strong>
+            {% if not player.games %}<small>{{ t("Still warming up") }}</small>
+            {% elif trend %}{{ form_dots(trend.recent_form) }}
+            {% else %}<small>{{ player.games }} {{ t("Games") | lower }}</small>{% endif %}
+          </span>
+          <span class="ladder-record">
+            {{ wdl_bar(player.wins, player.draws, player.losses) }}
+            <small>{{ player.wins }}W · {{ player.draws }}D · {{ player.losses }}L</small>
+          </span>
+          <span class="ladder-line">{{ sparkline(lines.get(player.id)) }}</span>
+          <span class="ladder-score">
+            <span class="numeral">{{ player.rating | round | int }}</span>
+            {% if player.games %}{{ delta_chip(player.last_delta) }}{% endif %}
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ol>
+  {% if players | length > 8 %}
+    <button class="button button-ghost button-small ladder-more" type="button" data-ladder-more>{{ t("Show all {count} players", count=players | length) }}</button>
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
 {% set trend_map = {} %}
-{% for tr in trends %}{% set _ = trend_map.update({tr.user_id: tr}) %}{% endfor %}
+{% for trend in trends %}{% set _ = trend_map.update({trend.user_id: trend}) %}{% endfor %}
+{% set people = {} %}
+{% for player in leaderboard %}{% set _ = people.update({player.id: player}) %}{% endfor %}
 
-<section class="page-intro">
-  <div>
-    <p class="eyebrow">{{ role_label(group.membership_role) }}</p>
-    <h1>{{ group.name }}</h1>
-    <p>{{ group.description or t("Private chess ladder for your team.") }}</p>
-  </div>
-  <div class="page-actions">
-    {% if pending_count %}
-      <a class="chip chip-warning" href="{{ url_for('group_confirmations', slug=group.slug) }}">{{ icon('clock') }}{{ pending_count }} {{ t("pending") }}</a>
+<section class="stage">
+  <div class="stage-main">
+    {% if has_podium %}
+      <h1>{{ t("{name} runs this table", name=leaderboard[0].name.split()[0]) }}</h1>
+      <div class="scene3d podium-scene">
+        {# Each piece wears its player's colour. Players with the same one get a house colour. #}
+        {% set pieces, colors, spare = [], [], ['#d23c24', '#1f6b4a', '#6f3a72'] %}
+        {% for player in leaderboard[:3] %}
+          {% set color = spare[loop.index0] if not player.avatar_color or player.avatar_color in colors else player.avatar_color %}
+          {% set _ = colors.append(color) %}
+          {% set _ = pieces.append({'color': color, 'id': player.id}) %}
+        {% endfor %}
+        <canvas data-scene3d="podium" aria-hidden="true" data-pieces="{{ pieces | tojson | forceescape }}"
+          data-quips="{{ [t('Touch move!'), t('I let you win last time.'), t('Is it lunch yet?'), t('Careful, I bite en passant.'), t('My coffee is worth more than your queen.'), t('That was theory. Probably.')] | tojson | forceescape }}"></canvas>
+        {% for number in [1, 2, 3] %}<span class="podium-number numeral" data-anchor="{{ loop.index0 }}" aria-hidden="true">{{ number }}</span>{% endfor %}
+      </div>
+      <ol class="podium">
+        {% for player in leaderboard[:3] %}
+          <li class="podium-{{ loop.index }}">
+            <a class="avatar-profile-link" href="{{ url_for(profile, slug=group.slug, user_id=player.id) }}">
+              {{ avatar(player) }}
+              <strong>{{ player.name }}</strong>
+              <span class="numeral">{{ player.rating | round | int }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <h1>{{ t("The table is set") }}</h1>
+      <div class="scene3d podium-scene">
+        <canvas data-scene3d="podium" aria-hidden="true" data-pieces="{{ [{'color': '#d23c24'}, {'color': '#1f6b4a'}, {'color': '#6f3a72'}] | tojson | forceescape }}"></canvas>
+      </div>
+      <p class="stage-empty">{{ t("Three players with a game each, and these three get names.") }}</p>
     {% endif %}
-    <a class="button button-secondary" href="{{ url_for('group_stats', slug=group.slug) }}">{{ icon('chart') }}{{ t("Stats") }}</a>
-    <a class="button" href="{{ url_for('group_matches', slug=group.slug) }}">{{ icon('plus') }}{{ t("Log match") }}</a>
+  </div>
+
+  <div class="stage-side">
+    {% if standing %}
+      <article class="card you-card">
+        <div class="you-score">
+          <span class="you-place numeral">{{ standing.position }}<small>/{{ leaderboard | length }}</small></span>
+          <div>
+            <h2>{{ standing.player.name }}</h2>
+            <p><strong>{{ standing.player.rating | round | int }}</strong> {% if standing.player.games %}{{ delta_chip(standing.player.last_delta) }}{% endif %}</p>
+          </div>
+        </div>
+        <p class="you-line">
+          {% if not standing.player.games %}{{ t("No games yet. Everybody is a grandmaster until move one.") }}
+          {% elif standing.above %}{{ t("{points} points behind {name}. Rude of them, really.", points=standing.gap_above, name=standing.above.name) }}
+          {% elif standing.gap_below is not none %}{{ t("Top of the table, {points} points clear. Everyone wants your chair.", points=standing.gap_below) }}
+          {% else %}{{ t("First out of one. A flawless record.") }}{% endif %}
+        </p>
+        <div class="button-row">
+          {% if leaderboard | length > 1 %}
+            {% if 'group_play' in endpoints %}<a class="button button-basil" href="{{ url_for('group_play', slug=group.slug) }}">{{ icon('pawn') }}{{ t("Play now") }}</a>
+            {% else %}<a class="button button-basil" href="{{ url_for('group_challenges', slug=group.slug) }}">{{ icon('target') }}{{ t("Challenge someone") }}</a>{% endif %}
+          {% else %}
+            <a class="button button-secondary" href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
+          {% endif %}
+        </div>
+      </article>
+    {% endif %}
+
+    {% if pending_count %}
+      <a class="tile notice-tile" href="{{ url_for('group_confirmations', slug=group.slug) }}">
+        {{ icon('hourglass') }}<span><strong>{{ t("Waiting for a yes") }}</strong><small>{{ pending_count }} {{ t("pending") }}</small></span>{{ icon('chevron-right') }}
+      </a>
+    {% endif %}
+    {% for challenge in open_challenges[:2] %}
+      <a class="tile notice-tile" href="{{ url_for('group_matches', slug=group.slug, challenge=challenge.id) ~ '#log' if challenge.status == 'accepted' else url_for('group_challenges', slug=group.slug) }}">
+        {{ icon('swords') }}<span><strong>{{ challenge.challenger_name }} vs {{ challenge.challenged_name }}</strong><small>{{ challenge_status_label(challenge.status) }}</small></span>{{ icon('chevron-right') }}
+      </a>
+    {% endfor %}
+
+    <article class="card missions">
+      <h2>{{ t("Weekly missions") }}</h2>
+      {% for mission in missions %}
+        <div class="mission-row{% if mission.progress >= mission.target %} is-done{% endif %}">
+          <span>{{ mission.title }}</span>
+          <span class="mission-pips" role="img" aria-label="{{ mission.progress }}/{{ mission.target }}">
+            {% for pip in range(mission.target) %}<span class="{% if pip < mission.progress %}is-on{% endif %}">{{ icon('pawn') }}</span>{% endfor %}
+          </span>
+        </div>
+      {% endfor %}
+    </article>
   </div>
 </section>
 
-<div class="stat-row">
-  <div class="stat-tile">
-    <span class="stat-tile-label">{{ icon('users') }}{{ t("Members") }}</span>
-    <span class="stat-tile-value">{{ members|length }}</span>
-  </div>
-  <div class="stat-tile">
-    <span class="stat-tile-label">{{ icon('swords') }}{{ t("Matches logged") }}</span>
-    <span class="stat-tile-value">{{ stats.total_matches or 0 }}</span>
-    <span class="stat-tile-note">{{ stats.standard_matches or 0 }} {{ t("Standard") }} {{ t("Matches") }} · {{ stats.braccio_matches or 0 }} {{ t("One Arm, One Brain") }} {{ t("Matches") }}</span>
-  </div>
-  <div class="stat-tile">
-    <span class="stat-tile-label">{{ icon('calendar') }}{{ t("Active season") }}</span>
-    <span class="stat-tile-value" style="font-size: 1.1rem; padding-top: 0.35rem;">{{ active_season.name if active_season else t("None") }}</span>
-  </div>
-  <div class="stat-tile">
-    <span class="stat-tile-label">{{ icon('belt') }}{{ t("Belt holder") }}</span>
-    <span class="stat-tile-value" style="font-size: 1.1rem; padding-top: 0.35rem;">{{ belt.current_holder_name or t("Unclaimed") }}</span>
-  </div>
-  <div class="stat-tile">
-    <span class="stat-tile-label">{{ icon('coffee') }}{{ t("Coffee balance") }}</span>
-    <span class="stat-tile-value {% if (coffee_balance.owed_to_me or 0) - (coffee_balance.i_owe or 0) > 0 %}delta-up{% elif (coffee_balance.owed_to_me or 0) - (coffee_balance.i_owe or 0) < 0 %}delta-down{% endif %}">
-      {{ '%+d' | format((coffee_balance.owed_to_me or 0) - (coffee_balance.i_owe or 0)) }}
-    </span>
-    <span class="stat-tile-note">+{{ coffee_balance.owed_to_me or 0 }} / -{{ coffee_balance.i_owe or 0 }}</span>
-  </div>
-</div>
-
-{% if leaderboard | length >= 3 and (stats.standard_matches or 0) > 0 %}
-  <div class="podium">
-    {% for position in [1, 0, 2] %}
-      {% set player = leaderboard[position] %}
-      <article class="podium-card podium-{{ position + 1 }}">
-        <span class="podium-medal rank rank-{{ placement_tier(position + 1) }}">{{ position + 1 }}</span>
-        {% if position == 0 %}{{ icon('crown', 'podium-crown') }}{% endif %}
-        <a class="avatar-link avatar-profile-link" aria-label="{{ t('View profile') }}: {{ player.name }}" href="{{ url_for('group_member_profile', slug=group.slug, user_id=player.id) }}">
-          {{ avatar(player, 'avatar-lg') }}
-        </a>
-        <span class="podium-name">{{ player.name }}</span>
-        {% if player.tagline %}<span class="podium-tagline">{{ player.tagline }}</span>{% endif %}
-        <div class="podium-rating">{{ player.rating|round|int }}</div>
-        <div class="podium-meta">
-          {{ delta_chip(player.last_delta) }}
-          <span class="chip chip-muted">{{ player.games }} {{ t("Games") }}</span>
-        </div>
-        {{ wdl_bar(player.wins, player.draws, player.losses) }}
-      </article>
-    {% endfor %}
-  </div>
-{% endif %}
-
-<article class="card" style="margin-bottom: 1.05rem;">
+<article class="card ladder-card">
   <div class="section-head">
-    <h2 class="card-title">{{ icon('crown') }}{{ t("Leaderboard") }}</h2>
-    <div class="row-actions">
-      <div class="seg-tabs" data-tab-group="ladder" role="tablist">
+    <h2>{{ t("Leaderboard") }}</h2>
+    {% if braccio_leaderboard %}
+      <div class="seg-tabs" data-tab-group="ladder">
         <button type="button" class="is-active" data-tab-target="standard">{{ t("Standard") }}</button>
         <button type="button" data-tab-target="braccio">{{ t("One Arm, One Brain") }}</button>
       </div>
-      <a class="text-link" href="{{ url_for('export_leaderboard', slug=group.slug) }}">{{ icon('download') }}CSV</a>
-    </div>
-  </div>
-
-  <div data-panel="standard" data-panel-group="ladder">
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 2.4rem;">#</th>
-            <th>{{ t("Player") }}</th>
-            <th class="num">{{ t("Rating") }}</th>
-            <th class="num">±</th>
-            <th class="lb-optional">{{ t("Record") }}</th>
-            <th class="num lb-optional">{{ t("Games") }}</th>
-            <th class="lb-optional">{{ t("Form") }}</th>
-            <th class="lb-optional">{{ t("Trend") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for player in leaderboard %}
-            {% set trend = trend_map.get(player.id) %}
-            <tr {% if player.id == g.user.id %}class="lb-row-me"{% endif %}>
-              <td><span class="rank rank-{{ placement_tier(loop.index) }}">{{ loop.index }}</span></td>
-              <td>
-                <div class="person-cell">
-                  <a class="avatar-link avatar-profile-link" aria-label="{{ t('View profile') }}: {{ player.name }}" href="{{ url_for('group_member_profile', slug=group.slug, user_id=player.id) }}">{{ avatar(player) }}</a>
-                  <div>
-                    <a class="person-name" href="{{ url_for('group_member_profile', slug=group.slug, user_id=player.id) }}">{{ player.name }}</a>
-                    {% if player.tagline %}<span class="person-sub">{{ player.tagline }}</span>{% endif %}
-                  </div>
-                </div>
-              </td>
-              <td class="num"><span class="lb-rating">{{ player.rating|round|int }}</span></td>
-              <td class="num">{{ delta_chip(player.last_delta) }}</td>
-              <td class="lb-optional">
-                <div style="display: grid; gap: 0.25rem; min-width: 6.5rem;">
-                  {{ wdl_bar(player.wins, player.draws, player.losses) }}
-                  <small style="font-variant-numeric: tabular-nums;">{{ player.wins }}W · {{ player.draws }}D · {{ player.losses }}L</small>
-                </div>
-              </td>
-              <td class="num lb-optional">{{ player.games }}</td>
-              <td class="lb-optional">{% if trend %}{{ form_dots(trend.recent_form) }}{% endif %}</td>
-              <td class="lb-optional">{{ sparkline(sparklines.get(player.id)) }}</td>
-            </tr>
-          {% else %}
-            <tr><td colspan="8">{{ t("No matches yet.") }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div data-panel="braccio" data-panel-group="ladder" aria-label="{{ t('One Arm, One Brain ladder') }}" hidden>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 2.4rem;">#</th>
-            <th>{{ t("Player") }}</th>
-            <th class="num">{{ t("Rating") }}</th>
-            <th class="num">±</th>
-            <th class="lb-optional">{{ t("Record") }}</th>
-            <th class="num lb-optional">{{ t("Games") }}</th>
-            <th class="lb-optional">{{ t("Trend") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% set braccio_active = braccio_leaderboard | selectattr('games', 'gt', 0) | list %}
-          {% for player in braccio_active %}
-            <tr {% if player.id == g.user.id %}class="lb-row-me"{% endif %}>
-              <td><span class="rank rank-{{ placement_tier(loop.index) }}">{{ loop.index }}</span></td>
-              <td>
-                <div class="person-cell">
-                  <a class="avatar-link avatar-profile-link" aria-label="{{ t('View profile') }}: {{ player.name }}" href="{{ url_for('group_member_profile', slug=group.slug, user_id=player.id) }}">{{ avatar(player) }}</a>
-                  <div>
-                    <a class="person-name" href="{{ url_for('group_member_profile', slug=group.slug, user_id=player.id) }}">{{ player.name }}</a>
-                  </div>
-                </div>
-              </td>
-              <td class="num"><span class="lb-rating">{{ player.rating|round|int }}</span></td>
-              <td class="num">{{ delta_chip(player.last_delta) }}</td>
-              <td class="lb-optional">
-                <div style="display: grid; gap: 0.25rem; min-width: 6.5rem;">
-                  {{ wdl_bar(player.wins, player.draws, player.losses) }}
-                  <small style="font-variant-numeric: tabular-nums;">{{ player.wins }}W · {{ player.draws }}D · {{ player.losses }}L</small>
-                </div>
-              </td>
-              <td class="num lb-optional">{{ player.games }}</td>
-              <td class="lb-optional">{{ sparkline(braccio_sparklines.get(player.id)) }}</td>
-            </tr>
-          {% else %}
-            <tr><td colspan="7">{{ t("Play team matches to see rating trends.") }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-</article>
-
-<div class="grid-rail">
-  <div class="rail-stack">
-    <article class="card">
-      <div class="section-head">
-        <h2 class="card-title">{{ icon('swords') }}{{ t("Recent matches") }}</h2>
-        <a class="text-link" href="{{ url_for('group_matches', slug=group.slug) }}">{{ t("Open match center") }} →</a>
-      </div>
-      <div class="list-stack">
-        {% for match in recent_matches %}
-          <div class="match-row">
-            <span class="match-outcome match-outcome-{{ match.result }}">
-              {% if match.result == 'white' %}1-0{% elif match.result == 'black' %}0-1{% else %}½{% endif %}
-            </span>
-            <div class="match-main">
-              <div class="match-players">
-                <span class="{% if match.result == 'white' %}match-winner{% elif match.result == 'black' %}match-loser{% endif %}">{{ match_side_label(match, 'white') }}</span>
-                <span class="match-vs">vs</span>
-                <span class="{% if match.result == 'black' %}match-winner{% elif match.result == 'white' %}match-loser{% endif %}">{{ match_side_label(match, 'black') }}</span>
-              </div>
-              <div class="meta-row">
-                <span class="chip chip-muted">{{ icon('calendar') }}{{ match.played_at }}</span>
-                {% if match.game_type == 'one_arm_one_brain' %}<span class="chip chip-info">2v2</span>{% endif %}
-                {% if time_control_label(match) %}<span class="chip chip-muted">{{ icon('clock') }}{{ time_control_label(match) }}</span>{% endif %}
-                {% if match.season_name %}<span class="chip chip-muted">{{ match.season_name }}</span>{% endif %}
-                {% if match.opening_name %}<span class="chip chip-muted">{{ match.opening_name }}</span>{% endif %}
-              </div>
-            </div>
-          </div>
-        {% else %}
-          <div class="empty-state">
-            {{ icon('swords') }}
-            <strong>{{ t("No matches yet.") }}</strong>
-            <p>{{ t("Log the first game to start the ladder.") }}</p>
-          </div>
-        {% endfor %}
-      </div>
-    </article>
-
-    <article class="card">
-      <div class="section-head">
-        <h2 class="card-title">{{ icon('laurel', 'tint-gold') }}{{ t("Hall of Fame") }}</h2>
-        <a class="text-link" href="{{ url_for('group_winners', slug=group.slug) }}">{{ t("Open") }} →</a>
-      </div>
-      <div class="list-stack">
-        <div class="list-item">
-          <div class="person-cell">
-            <span class="rank rank-gold">{{ icon('crown') }}</span>
-            <div>
-              <strong>{{ hall_of_fame.champion.name if hall_of_fame.champion else t("Nobody yet") }}</strong>
-              <p>{{ t("Current champion") }}</p>
-            </div>
-          </div>
-        </div>
-        <div class="list-item">
-          <div class="person-cell">
-            <span class="rank">{{ icon('swords') }}</span>
-            <div>
-              <strong>{{ hall_of_fame.most_wins.name if hall_of_fame.most_wins else t("Nobody yet") }}</strong>
-              <p>{{ t("Most wins") }}</p>
-            </div>
-          </div>
-        </div>
-        <div class="list-item">
-          <div class="person-cell">
-            <span class="rank">{{ icon('bolt') }}</span>
-            <div>
-              <strong>{{ hall_of_fame.busiest.name if hall_of_fame.busiest else t("Nobody yet") }}</strong>
-              <p>{{ t("Most active") }}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </article>
-  </div>
-
-  <div class="rail-stack">
-    <article class="card">
-      <div class="section-head">
-        <h2 class="card-title">{{ icon('target', 'tint-ember') }}{{ t("Open challenges") }}</h2>
-        <a class="text-link" href="{{ url_for('group_challenges', slug=group.slug) }}">{{ t("All") }} →</a>
-      </div>
-      <div class="list-stack">
-        {% for challenge in open_challenges[:4] %}
-          <div class="list-item">
-            <div>
-              <strong>{{ challenge.challenger_name }} → {{ challenge.challenged_name }}</strong>
-              <p>{{ challenge_status_label(challenge.status) }}</p>
-            </div>
-            {% if challenge.status == 'accepted' %}
-              <a class="button button-small button-secondary" href="{{ url_for('group_matches', slug=group.slug, challenge=challenge.id) }}">{{ t("Log it") }}</a>
-            {% endif %}
-          </div>
-        {% else %}
-          <div class="empty-state">
-            {{ icon('target', 'tint-ember') }}
-            <p>{{ t("No open challenges right now.") }}</p>
-          </div>
-        {% endfor %}
-      </div>
-    </article>
-
-    <article class="card">
-      <div class="section-head">
-        <h2 class="card-title">{{ icon('spark', 'tint-violet') }}{{ t("Suggested matchups") }}</h2>
-        <a class="text-link" href="{{ url_for('group_suggestions', slug=group.slug) }}">{{ t("All") }} →</a>
-      </div>
-      <div class="list-stack">
-        {% for item in suggestions[:3] %}
-          <div class="list-item">
-            <div>
-              <strong>{{ item.opponent.name }}</strong>
-              <p><span class="delta delta-up">+{{ item.win_points }}</span> / <span class="delta delta-down">-{{ item.loss_points }}</span> ELO{% if item.last_played %} · {{ item.last_played }}{% endif %}</p>
-            </div>
-          </div>
-        {% else %}
-          <div class="empty-state">
-            {{ icon('spark', 'tint-violet') }}
-            <p>{{ t("Add more members first.") }}</p>
-          </div>
-        {% endfor %}
-      </div>
-    </article>
-
-    <article class="card">
-      <h2 class="card-title">{{ icon('check-badge', 'tint-green') }}{{ t("Weekly missions") }}</h2>
-      <div style="margin-top: 0.4rem;">
-        {% for mission in missions %}
-          <div class="mission-row">
-            <div class="mission-head">
-              <strong>{{ mission.title }}</strong>
-              <span class="mission-count">{{ mission.progress }}/{{ mission.target }}</span>
-            </div>
-            <div class="progress-track">
-              <span class="progress-fill {% if mission.progress >= mission.target %}is-complete{% endif %}" style="width: {{ (100 * mission.progress / mission.target) | round | int }}%;"></span>
-            </div>
-          </div>
-        {% endfor %}
-      </div>
-    </article>
-
-    <article class="card">
-      <h2 class="card-title">{{ icon('fire', 'tint-ember') }}{{ t("Win streaks") }}</h2>
-      <div class="list-stack list-plain">
-        {% set top_trends = trends | sort(attribute='win_streak', reverse=true) %}
-        {% for trend in top_trends[:3] if trend.win_streak > 0 %}
-          <div class="list-item">
-            <div>
-              <strong>{{ trend.name }}</strong>
-              <p>{{ trend.win_streak }} {{ t("win streak") }}</p>
-            </div>
-            {{ form_dots(trend.recent_form) }}
-          </div>
-        {% else %}
-          <p class="subtle-note">{{ t("No active streaks.") }}</p>
-        {% endfor %}
-      </div>
-    </article>
-
-    <article class="card">
-      <h2 class="card-title">{{ icon('clock') }}{{ t("Need a nudge") }}</h2>
-      <div class="list-stack list-plain">
-        {% for item in nudges.inactive_players[:3] %}
-          <div class="list-item">
-            <div>
-              <strong>{{ item.name }}</strong>
-              <p>{% if item.last_played %}{{ t("Last game") }} {{ item.last_played }}{% else %}{{ t("Still waiting for a first game") }}{% endif %}</p>
-            </div>
-          </div>
-        {% endfor %}
-      </div>
-    </article>
-
-    {% if team_standings %}
-      <article class="card">
-        <div class="section-head">
-          <h2 class="card-title">{{ icon('flag', 'tint-teal') }}{{ t("Team race") }}</h2>
-          <a class="text-link" href="{{ url_for('group_teams', slug=group.slug) }}">{{ t("All") }} →</a>
-        </div>
-        <div class="list-stack list-plain">
-          {% for team in team_standings[:3] %}
-            <div class="list-item">
-              <div class="person-cell">
-                <span class="team-swatch" style="background: {{ team.color }};"></span>
-                <div>
-                  <strong>{{ team.name }}</strong>
-                  <p>{{ team.points }} pts · {{ team.members }} {{ t("Members") | lower }}</p>
-                </div>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      </article>
     {% endif %}
   </div>
+  <div data-panel="standard" data-panel-group="ladder">{{ ladder(leaderboard, trend_map, sparklines) }}</div>
+  {% if braccio_leaderboard %}
+    <div data-panel="braccio" data-panel-group="ladder" aria-label="{{ t('One Arm, One Brain ladder') }}" hidden>{{ ladder(braccio_leaderboard, {}, braccio_sparklines) }}</div>
+  {% endif %}
+</article>
+
+<section class="club-life" aria-label="{{ t('Club life') }}">
+  <a class="tile card-mustard" href="{{ url_for('group_winners', slug=group.slug) }}">
+    {{ icon('belt') }}<small>{{ t("Belt holder") }}</small>
+    <strong>{{ belt.current_holder_name or t("Unclaimed") }}</strong>
+    <p>{{ t("Beat them and it is yours.") if belt.current_holder_name else t("Win a game and it is yours.") }}</p>
+  </a>
+  {% set balance = (coffee_balance.owed_to_me or 0) - (coffee_balance.i_owe or 0) %}
+  <a class="tile card-basil" href="{{ url_for('group_coffee', slug=group.slug) }}">
+    {{ icon('coffee') }}<small>{{ t("Your coffee tab") }}</small>
+    <strong class="numeral">{{ '%+d' | format(balance) if balance else '0' }}</strong>
+    <p>{% if balance > 0 %}{{ t("They owe you. Look thirsty.") }}{% elif balance < 0 %}{{ t("You owe. Bring biscuits too.") }}{% else %}{{ t("All square. Suspicious.") }}{% endif %}</p>
+  </a>
+  {% set hot = trends | sort(attribute='win_streak', reverse=true) | first %}
+  <a class="tile card-tomato" href="{{ url_for('group_stats', slug=group.slug) }}">
+    {{ icon('fire') }}<small>{{ t("Hottest streak") }}</small>
+    {% if hot and hot.win_streak > 1 %}
+      <strong>{{ hot.name }}</strong><p>{{ t("{count} wins in a row. Somebody stop this.", count=hot.win_streak) }}</p>
+    {% else %}
+      <strong>{{ t("Nobody") }}</strong><p>{{ t("The kitchen is cold. Win two in a row.") }}</p>
+    {% endif %}
+  </a>
+  {% set missing = nudges.inactive_players | first %}
+  <a class="tile card-plum" href="{{ url_for('group_challenges', slug=group.slug) }}">
+    {{ icon('ghost') }}<small>{{ t("Missing in action") }}</small>
+    <strong>{{ missing.name if missing else t("Nobody") }}</strong>
+    <p>{% if missing and missing.last_played %}{{ t("Last seen {when}.", when=ago(missing.last_played)) }}{% else %}{{ t("Still looking for the board.") }}{% endif %}</p>
+  </a>
+</section>
+
+<div class="grid-rail">
+  <article class="card">
+    <div class="section-head">
+      <h2>{{ t("Latest games") }}</h2>
+      {% if recent_matches %}<a class="text-link" href="{{ url_for('group_matches', slug=group.slug) }}">{{ t("All games") }}{{ icon('chevron-right') }}</a>{% endif %}
+    </div>
+    {% if recent_matches %}
+      <ul class="games">
+        {% for match in recent_matches %}
+          <li>
+            {% for side in ['white', 'black'] %}
+              {% set player = people.get(match[side ~ '_user_id']) %}
+              <span class="game-side game-{{ side }}{% if match.result == side %} is-winner{% endif %}">
+                {% if player %}{{ avatar(player, 'avatar-sm') }}{% endif %}
+                <span>{{ match_side_label(match, side) }}</span>
+              </span>
+              {% if side == 'white' %}<span class="game-score numeral">{{ {'white': '1–0', 'black': '0–1'}.get(match.result, '½') }}</span>{% endif %}
+            {% endfor %}
+            <small>{{ ago(match.played_at) }}{% if match.game_type == 'one_arm_one_brain' %} · 2v2{% endif %}{% if match.opening_name %} · {{ match.opening_name }}{% endif %}</small>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty-state">
+        {{ icon('coffee') }}
+        <strong>{{ t("No games yet") }}</strong>
+        <p>{{ t("The coffee is hot and the board is bored.") }}</p>
+      </div>
+    {% endif %}
+  </article>
+
+  <article class="card">
+    <div class="section-head">
+      <h2>{{ t("Who is next?") }}</h2>
+      {% if suggestions %}<a class="text-link" href="{{ url_for('group_suggestions', slug=group.slug) }}">{{ t("All") }}{{ icon('chevron-right') }}</a>{% endif %}
+    </div>
+    <ul class="rivals">
+      {% for item in suggestions %}
+        <li><a href="{{ url_for('group_head_to_head', slug=group.slug, left=g.user.id, right=item.opponent.id) }}">
+          {{ avatar(item.opponent) }}
+          <span><strong>{{ item.opponent.name }}</strong><small>{% if item.last_played %}{{ t("Last game") }} {{ ago(item.last_played) }}{% else %}{{ t("Never played. Fix that.") }}{% endif %}</small></span>
+          <span class="rival-stakes"><span class="delta delta-up">+{{ item.win_points | round | int }}</span><span class="delta delta-down">−{{ item.loss_points | round | int }}</span></span>
+        </a></li>
+      {% else %}
+        <li class="empty-state">{{ icon('user-plus') }}<p>{{ t("Playing alone is just moving furniture. Invite someone.") }}</p><a class="button button-small" href="{{ url_for('invite_friends') }}">{{ t("Invite people") }}</a></li>
+      {% endfor %}
+    </ul>
+  </article>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endblock %}

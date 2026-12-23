@@ -20,23 +20,19 @@ from ..invites import (
     join_error,
     lan_access_urls,
 )
-from ..presentation import result_label, tr
+from ..presentation import tr
 from ..routing import Routes
-from ..services.members import get_group_members, get_signup_notifications, get_user_groups
+from ..services.members import get_signup_notifications, get_user_groups
 from ..services.stats import (
-    get_achievements,
-    get_active_season,
     get_activity_nudges,
     get_belt_history,
     get_group_leaderboard,
-    get_group_records,
-    get_hall_of_fame,
     get_ladder_leaderboard,
     get_match_suggestions,
     get_player_trends,
     get_rating_sparklines,
     get_recent_matches,
-    get_team_standings,
+    get_standing,
     get_weekly_missions,
 )
 
@@ -60,6 +56,9 @@ def index():
     db = get_db()
     groups = get_user_groups(db, g.user["id"])
     signup_notifications = get_signup_notifications(db, g.user["id"]) if g.user["is_site_admin"] else []
+    # With one club there is nothing to choose, unless they asked for the list
+    if len(groups) == 1 and not signup_notifications and "clubs" not in request.args:
+        return redirect(url_for("group_dashboard", slug=groups[0]["slug"]))
     return render_template(
         "dashboard_home.html",
         groups=groups,
@@ -178,18 +177,12 @@ def group_dashboard(slug: str):
     db = get_db()
     leaderboard = get_group_leaderboard(db, group["id"])
     braccio_leaderboard = get_ladder_leaderboard(db, group["id"], ladder_type="braccio_mente")
-    recent_matches = get_recent_matches(db, group["id"])
-    members = get_group_members(db, group["id"])
-    active_season = get_active_season(db, group["id"])
-    suggestions = get_match_suggestions(db, group["id"], user_id=g.user["id"])
-    hall_of_fame = get_hall_of_fame(db, group["id"])
+    recent_matches = get_recent_matches(db, group["id"], limit=6)
+    suggestions = get_match_suggestions(db, group["id"], user_id=g.user["id"], limit=3)
     belt = get_belt_history(db, group["id"])
     trends = get_player_trends(db, group["id"])
-    records = get_group_records(db, group["id"])
     nudges = get_activity_nudges(db, group["id"])
-    achievements = get_achievements(db, group["id"])
     missions = get_weekly_missions(db, group["id"], g.user["id"])
-    team_standings = get_team_standings(db, group["id"])
     open_challenges = db.execute(
         """
         SELECT c.*, challenger.name AS challenger_name, challenged.name AS challenged_name
@@ -212,18 +205,6 @@ def group_dashboard(slug: str):
         """,
         (g.user["id"], g.user["id"], group["id"]),
     ).fetchone()
-    stats = db.execute(
-        """
-        SELECT
-            COUNT(*) AS total_matches,
-            SUM(CASE WHEN game_type = 'standard' THEN 1 ELSE 0 END) AS standard_matches,
-            SUM(CASE WHEN game_type = 'one_arm_one_brain' THEN 1 ELSE 0 END) AS braccio_matches,
-            SUM(CASE WHEN result = 'draw' THEN 1 ELSE 0 END) AS draws
-        FROM matches
-        WHERE group_id = ? AND deleted_at IS NULL AND confirmation_status = 'confirmed'
-        """,
-        (group["id"],),
-    ).fetchone()
     sparklines = get_rating_sparklines(db, group["id"], "standard")
     braccio_sparklines = get_rating_sparklines(db, group["id"], "braccio_mente")
     pending_count = db.execute(
@@ -235,26 +216,19 @@ def group_dashboard(slug: str):
         "groups/dashboard.html",
         group=group,
         leaderboard=leaderboard,
-        braccio_leaderboard=braccio_leaderboard,
+        braccio_leaderboard=[player for player in braccio_leaderboard if player["games"]],
+        standing=get_standing(leaderboard, g.user["id"]),
         sparklines=sparklines,
         braccio_sparklines=braccio_sparklines,
         pending_count=pending_count,
         recent_matches=recent_matches,
-        members=members,
-        active_season=active_season,
         suggestions=suggestions,
-        hall_of_fame=hall_of_fame,
         belt=belt,
         trends=trends,
-        records=records,
         nudges=nudges,
-        achievements=achievements,
         missions=missions,
-        team_standings=team_standings,
         open_challenges=open_challenges,
         coffee_balance=coffee_balance,
-        stats=stats,
-        result_label=result_label,
     )
 
 

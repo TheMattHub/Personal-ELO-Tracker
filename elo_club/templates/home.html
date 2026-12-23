@@ -1,58 +1,43 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Lunchbreak ELO · Private Chess ELO for Teams{% endblock %}
+{% block title %}Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="hero">
-  <div>
-    <p class="eyebrow">{{ t("Private group-based ranking") }}</p>
-    <h1>{{ t("Run your company chess ladder without spreadsheets.") }}</h1>
-    <p class="hero-copy">
-      {{ t("Lunchbreak ELO gives your colleagues a private workspace to record games, track ratings, compare rivalries, and settle who rules the lunch table.") }}
-    </p>
-    <div class="hero-pills">
-      <span class="chip">{{ icon('key') }}{{ t("Private groups") }}</span>
-      <span class="chip">{{ icon('link') }}{{ t("Shareable invites") }}</span>
-      <span class="chip">{{ icon('fire') }}{{ t("Lunch-break rivalries") }}</span>
-    </div>
-    <div class="hero-actions">
-      <a class="button" href="{{ url_for('register') }}">{{ icon('plus') }}{{ t("Create account") }}</a>
-      <a class="button button-secondary" href="{{ url_for('login') }}">{{ t("Sign in") }}</a>
+  <div class="hero-text">
+    <h1>{{ t("Friends. Chess. Grudges.") }}</h1>
+    <p>{{ t("Lunchbreak ELO keeps score for your friends, your club or your office: who won, who lost, and who owes the coffee.") }}</p>
+    <div class="button-row">
+      <a class="button button-large" href="{{ url_for('register') }}">{{ t("Create account") }}</a>
+      <a class="button button-large button-secondary" href="{{ url_for('login') }}">{{ t("Sign in") }}</a>
     </div>
   </div>
-  <div class="hero-panel">
-    <div class="hero-board hero-board-card">
-      <span class="float-piece float-piece-1" aria-hidden="true"><img src="{{ url_for('static', filename='icons/avatar-knight.svg') }}" alt=""></span>
-      <span class="float-piece float-piece-2" aria-hidden="true"><img src="{{ url_for('static', filename='icons/avatar-queen.svg') }}" alt=""></span>
-      <span class="float-piece float-piece-3" aria-hidden="true"><img src="{{ url_for('static', filename='icons/avatar-coffee.svg') }}" alt=""></span>
-      <span class="float-piece float-piece-4" aria-hidden="true"><img src="{{ url_for('static', filename='icons/avatar-trophy.svg') }}" alt=""></span>
-      <div class="hero-board-top">
-        <span class="eyebrow" style="margin: 0;">{{ t("Built for internal company use") }}</span>
-        <span class="chip chip-accent">{{ t("Browser first") }}</span>
-      </div>
-      <img src="{{ url_for('static', filename='illustrations/hero-club.svg') }}" alt="{{ t('Stylized chess club board illustration') }}" class="hero-illustration">
-    </div>
-    <div class="hero-cards">
-      <article class="mini-panel">
-        {{ icon('users') }}
-        <strong>{{ t("Private groups") }}</strong>
-        <p>{{ t("Invite-only spaces with optional company restrictions.") }}</p>
-      </article>
-      <article class="mini-panel">
-        {{ icon('chart') }}
-        <strong>{{ t("Live ELO") }}</strong>
-        <p>{{ t("Ratings, seasons, rivalries, and a proper lunch-table pecking order.") }}</p>
-      </article>
-      <article class="mini-panel">
-        {{ icon('handshake') }}
-        <strong>{{ t("Team modes") }}</strong>
-        <p>{{ t("One Arm, One Brain sits alongside singles without polluting the core ladder.") }}</p>
-      </article>
-      <article class="mini-panel">
-        {{ icon('trophy') }}
-        <strong>{{ t("Tournaments & coffee bets") }}</strong>
-        <p>{{ t("Mini cups, challenges, achievements, and a treat economy.") }}</p>
-      </article>
-    </div>
+  <div class="scene3d hero-scene">
+    <canvas data-scene3d="table" aria-hidden="true"
+      data-quips="{{ [t('Touch move!'), t('I let you win last time.'), t('Is it lunch yet?'), t('Careful, I bite en passant.'), t('My coffee is worth more than your queen.'), t('That was theory. Probably.')] | tojson | forceescape }}"></canvas>
+  </div>
+</section>
+
+<section class="showcase">
+  <article class="card showcase-ladder">
+    <h2>{{ t("One ladder. No mercy.") }}</h2>
+    <ol class="ladder" aria-hidden="true">
+      {% for name, piece, color, rating, delta in [('Rook Skywalker', 'rook', '#d23c24', 1487, 12), ('Queen Bea', 'queen', '#6f3a72', 1475, -12), ('Pawn Stars', 'pawn', '#1f6b4a', 1204, 21)] %}
+        <li class="ladder-row"><span class="showcase-row">
+          <span class="rank rank-{{ placement_tier(loop.index) }}">{{ loop.index }}</span>
+          <span class="avatar" style="background: {{ color }};">{{ icon(piece) }}</span>
+          <strong>{{ name }}</strong>
+          <span class="ladder-score"><span class="numeral">{{ rating }}</span><span class="delta {{ 'delta-up' if delta > 0 else 'delta-down' }}">{{ '▲ +' if delta > 0 else '▼ −' }}{{ delta | abs }}</span></span>
+        </span></li>
+      {% endfor %}
+    </ol>
+    <p>{{ t("Every game moves your rating, like the grandmasters. Unlike the grandmasters, you can blame the soup.") }}</p>
+  </article>
+  <div class="showcase-tiles">
+    <article class="card card-mustard">{{ icon('belt') }}<h2>{{ t("Steal the belt") }}</h2><p>{{ t("Beat the holder and it is yours, until someone beats you.") }}</p></article>
+    <article class="card card-basil">{{ icon('coffee') }}<h2>{{ t("Play for coffee") }}</h2><p>{{ t("The app remembers every espresso. So do your friends.") }}</p></article>
+    <article class="card card-plum">{{ icon('users') }}<h2>{{ t("Two heads, one move") }}</h2><p>{{ t("In 2v2 one player picks the piece and the other moves it. Friendships are tested.") }}</p></article>
+    <article class="card card-tomato">{{ icon('trophy') }}<h2>{{ t("Win small, brag big") }}</h2><p>{{ t("Tournaments, seasons and medals, some of them flattering.") }}</p></article>
   </div>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endblock %}
