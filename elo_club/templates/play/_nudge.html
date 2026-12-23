@@ -1,0 +1,8 @@
+{#- A bar for base.html. Prints nothing useful for visitors and on the board itself. -#}
+{% if g.user and request.endpoint not in ['play_game', 'group_play'] %}
+<link rel="stylesheet" href="{{ url_for('static', filename='play/play.css') }}">
+<div class="play-nudge-slot" data-play-nudge="{{ url_for('play_nudge') }}" aria-live="polite">
+  {%- with waiting = games_waiting_for_me() %}{% include "play/_nudge_bar.html" %}{% endwith -%}
+</div>
+<script type="module" src="{{ url_for('static', filename='play/nudge.js') }}"></script>
+{% endif %}

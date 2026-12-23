@@ -41,6 +41,7 @@ from .presentation import (
 from .security import add_security_headers, load_session_user, reject_cross_site_writes
 from .services.achievements import get_pending_achievement_unlocks
 from .services.members import get_user_groups
+from .services.play import waiting_for_user
 
 
 def register_hooks(app) -> None:
@@ -127,6 +128,7 @@ def register_hooks(app) -> None:
             "treat_breakdown": treat_breakdown,
             "treat_label": treat_label,
             "can_manage_app_data": bool(g.get("user") and g.user["is_site_admin"]),
+            "games_waiting_for_me": lambda: waiting_for_user(get_db(), g.user["id"]) if g.get("user") else [],
             "pending_achievement_unlocks": getattr(g, "pending_achievement_unlocks", []),
         }
 

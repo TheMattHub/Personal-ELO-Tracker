@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import segno
+from flask import abort, current_app, flash, g, redirect, render_template, request, url_for
+
+from ..access import group_membership_or_404, login_required
+from ..db import get_db
+from ..definitions import TIME_CONTROL_PRESETS
+from ..invites import share_base_url
+from ..routing import Routes
+from ..services.members import get_match_eligible_group_members
+from ..services.play import (
+    CLOCK_CHOICES,
+    Outdated,
+    PlayError,
+    act,
+    create_game,
+    game_state,
+    get_game,
+    lobby,
+    rating_stakes,
+    seat_of,
+    waiting_for_user,
+)
+from ..services.stats import get_group_leaderboard
+
+routes = Routes()
+
+ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch"
+
+
+def game_or_404(group, game_id: int):
+    game = get_game(get_db(), group["id"], game_id)
+    if game is None:
+        abort(404)
+    return game
+
+
+@routes.route("/groups/<slug>/play", methods=("GET", "POST"))
+@login_required
+def group_play(slug: str):
+    group = group_membership_or_404(slug)
+    db = get_db()
+    if request.method == "POST":
+        opponent = request.form.get("opponent", "")
+        try:
+            game_id = create_game(
+                db, group, g.user["id"],
+                mode=request.form.get("mode", ""),
+                opponent_id=int(opponent) if opponent.isdecimal() else None,
+                color=request.form.get("color", ""),
+                clock=request.form.get("clock", ""),
+            )
+        except PlayError as error:
+            flash(str(error), "danger")
+            return redirect(url_for("group_play", slug=slug))
+        db.commit()
+        return redirect(url_for("play_game", slug=slug, game_id=game_id))
+
+    presets = {preset["value"]: preset for preset in TIME_CONTROL_PRESETS}
+    return render_template(
+        "play/lobby.html",
+        group=group,
+        lists=lobby(db, group["id"], g.user["id"]),
+        opponents=[member for member in get_match_eligible_group_members(db, group["id"]) if member["id"] != g.user["id"]],
+        clocks=[presets.get(value) for value in CLOCK_CHOICES],
+        chosen_opponent=request.args.get("opponent", ""),
+    )
+
+
+@routes.get("/groups/<slug>/play/lists")
+@login_required
+def play_lists(slug: str):
+    """The game lists of the lobby, which it refreshes by itself."""
+    group = group_membership_or_404(slug)
+    return render_template("play/_lists.html", group=group, lists=lobby(get_db(), group["id"], g.user["id"]))
+
+
+@routes.get("/groups/<slug>/play/<int:game_id>")
+@login_required
+def play_game(slug: str, game_id: int):
+    group = group_membership_or_404(slug)
+    db = get_db()
+    game = game_or_404(group, game_id)
+    ratings = {row["id"]: row["rating"] for row in get_group_leaderboard(db, group["id"])}
+    seat = seat_of(game, g.user["id"])
+    stakes = None
+    if seat in ("white", "black") and game["status"] == "playing":
+        mine, theirs = (game[f"{color}_user_id"] for color in (seat, "black" if seat == "white" else "white"))
+        if mine in ratings and theirs in ratings:
+            stakes = rating_stakes(ratings[mine], ratings[theirs], group["default_k_factor"])
+    link = share_base_url() + url_for("play_game", slug=slug, game_id=game_id)
+    return render_template(
+        "play/game.html",
+        group=group,
+        game=game,
+        state=game_state(db, game),
+        seat=seat,
+        ratings=ratings,
+        stakes=stakes,
+        link=link,
+        qr=segno.make(link, error="m").svg_data_uri(scale=5, border=2) if game["status"] == "waiting" else None,
+        # The hosted app pushes changes; see cloudflare/front/src/live-game.js.
+        live=current_app.config["HOSTED"],
+    )
+
+
+@routes.get("/groups/<slug>/play/<int:game_id>/state")
+@login_required
+def play_state(slug: str, game_id: int):
+    game = game_or_404(group_membership_or_404(slug), game_id)
+    if request.args.get("v") == str(game["version"]):
+        return "", 204
+    return _state_response(game)
+
+
+@routes.post(f"/groups/<slug>/play/<int:game_id>/<any({ACTIONS}):action>")
+@login_required
+def play_action(slug: str, game_id: int, action: str):
+    """The board asks for JSON. The lobby's plain forms get a redirect."""
+    group = group_membership_or_404(slug)
+    db = get_db()
+    game = game_or_404(group, game_id)
+    wants_json = request.headers.get("Accept") == "application/json"
+    message, status, rematch_id = None, 200, None
+    try:
+        rematch_id = act(db, group, game, g.user["id"], action, request.form)
+        # Backups and snapshot files can wait until the game has a result.
+        if action == "move" and get_game(db, group["id"], game_id)["status"] == "playing":
+            db.after_commit = None
+        db.commit()
+    except Outdated:
+        status = 409
+    except PlayError as error:
+        message, status = str(error), 409
+    if wants_json:
+        return _state_response(get_game(db, group["id"], game_id), status, message)
+    if message:
+        flash(message, "warning")
+    if action in {"decline", "cancel"} or message:
+        return redirect(url_for("group_play", slug=slug))
+    return redirect(url_for("play_game", slug=slug, game_id=rematch_id or game_id))
+
+
+def _state_response(game, status: int = 200, message: str | None = None):
+    state = game_state(get_db(), game)
+    if message:
+        state["message"] = message
+    return state, status, {"Cache-Control": "no-store"}
+
+
+@routes.get("/play/nudge")
+def play_nudge():
+    """The bar that says someone is waiting, refreshed by static/play/nudge.js."""
+    return render_template("play/_nudge_bar.html", waiting=waiting_for_user(get_db(), g.user["id"]) if g.user else [])

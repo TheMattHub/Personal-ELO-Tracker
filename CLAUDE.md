@@ -25,6 +25,9 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
   exports will miss it.
 - `elo_club/storage.py`: the two databases, a SQLite file and a Cloudflare Durable Object.
 - `elo_club/access.py`, `security.py`, `invites.py`: who may do what.
+- `elo_club/services/play.py`, `chess_rules.py`, `static/play/`: the in-app board. The
+  server checks every move and clock; the browser uses chess.js only to show legal moves.
+  Hosted, `cloudflare/front/src/live-game.js` pushes changes. Elsewhere the page polls.
 - `elo_club/locales/{it,fr,es}.py`: translations, keyed by the English text.
 - `elo_club/definitions.py`: achievements, as families with levels. After a change there, run
   `scripts/draw_icons.py`, which draws every medal and avatar. Never edit those SVGs by hand.

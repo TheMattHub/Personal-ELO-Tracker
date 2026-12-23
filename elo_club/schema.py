@@ -238,6 +238,39 @@ CREATE TABLE IF NOT EXISTS user_achievements (
     FOREIGN KEY (source_season_id) REFERENCES seasons (id)
 );
 
+-- Games on the in-app board. Times are milliseconds; "moves" and "notation" are separated by spaces.
+CREATE TABLE IF NOT EXISTS live_games (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    mode TEXT NOT NULL CHECK(mode IN ('online', 'shared')),
+    status TEXT NOT NULL CHECK(status IN ('waiting', 'playing', 'finished', 'cancelled')),
+    created_by INTEGER NOT NULL,
+    invited_user_id INTEGER,
+    white_user_id INTEGER,
+    black_user_id INTEGER,
+    base_seconds INTEGER,
+    increment_seconds INTEGER NOT NULL DEFAULT 0,
+    moves TEXT NOT NULL DEFAULT '',
+    notation TEXT NOT NULL DEFAULT '',
+    white_ms INTEGER,
+    black_ms INTEGER,
+    turn_started_ms INTEGER NOT NULL DEFAULT 0,
+    draw_offer TEXT,
+    result TEXT CHECK(result IN ('white', 'black', 'draw')),
+    end_reason TEXT,
+    match_id INTEGER,
+    rematch_id INTEGER,
+    version INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES groups_workspace (id),
+    FOREIGN KEY (created_by) REFERENCES users (id),
+    FOREIGN KEY (invited_user_id) REFERENCES users (id),
+    FOREIGN KEY (white_user_id) REFERENCES users (id),
+    FOREIGN KEY (black_user_id) REFERENCES users (id),
+    FOREIGN KEY (match_id) REFERENCES matches (id),
+    FOREIGN KEY (rematch_id) REFERENCES live_games (id)
+);
+
 -- Tables below hold instance state and are never part of an export.
 
 CREATE TABLE IF NOT EXISTS instance_secrets (
@@ -274,6 +307,8 @@ CREATE INDEX IF NOT EXISTS idx_rating_history_match ON rating_history (match_id)
 CREATE INDEX IF NOT EXISTS idx_coffee_group ON coffee_ledger (group_id);
 CREATE INDEX IF NOT EXISTS idx_challenges_group ON challenges (group_id);
 CREATE INDEX IF NOT EXISTS idx_tournament_games_tournament ON tournament_games (tournament_id);
+CREATE INDEX IF NOT EXISTS idx_live_games_group ON live_games (group_id, status);
+CREATE INDEX IF NOT EXISTS idx_live_games_status ON live_games (status);
 CREATE INDEX IF NOT EXISTS idx_failed_attempts ON failed_attempts (bucket, created_at);
 """
 
@@ -295,6 +330,7 @@ TRACKED_TABLES = [
     "signup_notification_reads",
     "app_meta",
     "user_achievements",
+    "live_games",
 ]
 
 # Columns added after the first release: (table, column, definition).
