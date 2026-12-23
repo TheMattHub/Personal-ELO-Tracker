@@ -1,26 +1,29 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Join group · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("Join club") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="auth-shell">
-  <form class="card form-card" method="post">
-    <div>
-      <p class="eyebrow">{{ t("Invitation") }}</p>
-      <h1>{{ t("Join a group") }}</h1>
-    </div>
-    {% if pending_invite %}
-      <div class="notice-banner">
-        {{ icon('link') }}
-        <span>{{ t("This invite link is ready. Review it and click join.") }}</span>
+  <form class="card form-card" method="post" action="{{ url_for('join_group') }}">
+    {% if invited_group %}
+      <div>
+        <p class="eyebrow">{{ t("You are invited") }}</p>
+        <h1>{{ invited_group.name }}</h1>
       </div>
+      {% if invited_group.description %}<p>{{ invited_group.description }}</p>{% endif %}
+      <input type="hidden" name="slug" value="{{ slug }}">
+      <input type="hidden" name="invite_code" value="{{ invite_code }}">
+      <button class="button" type="submit">{{ icon('key') }}{{ t("Join {group_name}", group_name=invited_group.name) }}</button>
+    {% else %}
+      <h1>{{ t("Join a club") }}</h1>
+      <p class="subtle-note">{{ t("The easy way is to open the invite link you were sent. You can also type its two parts here.") }}</p>
+      <label>{{ t("Club name in the link") }}
+        <input type="text" name="slug" value="{{ slug }}" autocapitalize="none" required>
+      </label>
+      <label>{{ t("Invite code") }}
+        <input type="text" name="invite_code" value="{{ invite_code }}" autocapitalize="none" autocomplete="off" required>
+      </label>
+      <button class="button" type="submit">{{ icon('key') }}{{ t("Join") }}</button>
     {% endif %}
-    <label>{{ t("Group slug") }}
-      <input type="text" name="slug" value="{{ prefilled_slug or (pending_invite.slug if pending_invite else '') }}" required>
-    </label>
-    <label>{{ t("Invite code") }}
-      <input type="text" name="invite_code" value="{{ prefilled_code or (pending_invite.invite_code if pending_invite else '') }}" required>
-    </label>
-    <button class="button" type="submit">{{ icon('key') }}{{ t("Join") }}</button>
   </form>
 </section>
 {% endblock %}

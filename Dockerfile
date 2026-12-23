@@ -5,14 +5,17 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY app.py .
+COPY elo_club elo_club
 
-ENV FLASK_APP=app
+RUN useradd --create-home club && mkdir -p instance && chown club instance
+USER club
+
 ENV DATABASE_PATH=/app/instance/elo-club.sqlite3
-ENV SECRET_KEY=change-me
-ENV HOST=0.0.0.0
-ENV PORT=5000
 
 EXPOSE 5000
+VOLUME /app/instance
 
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "app:app"]
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz')"
+
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "app:app"]

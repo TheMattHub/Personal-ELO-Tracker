@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ code }} · Lunchbreak ELO{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <article class="card">
+    <div class="empty-state">
+      {{ icon('logo') }}
+      <strong>{{ message }}</strong>
+      <a class="button" href="{{ url_for('index') }}">{{ t("Back to the club") }}</a>
+    </div>
+  </article>
+</section>
+{% endblock %}

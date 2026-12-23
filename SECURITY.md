@@ -16,10 +16,18 @@ SLA, so please be patient — it's maintained in spare time.
 
 ## Scope
 
-This app is designed to be self-hosted on a trusted local network by a single admin for
-their own group, not exposed directly to the public internet. Some things to know:
+What the app does:
 
-- There is no built-in HTTPS, rate limiting, or CSRF protection — if you expose this
-  beyond a trusted LAN/VPN, put it behind a reverse proxy that provides those.
-- `AUTO_GIT_COMMIT` (off by default) will write your app's data into your git history if
-  enabled — don't turn it on for a repo you don't fully control.
+- Passwords are hashed with scrypt. Changing one signs out all other devices.
+- Repeated wrong passwords and setup codes are slowed down. Reset links work once.
+- Requests from other sites cannot change anything, and pages cannot be framed.
+- Groups are only visible to their members. Emails are only visible to group admins.
+- Only the site admin, which is the first account, can export, import or reset passwords.
+- With `OPEN_REGISTRATION=0`, and always on Cloudflare, registering needs an invite link.
+
+What it leaves to you:
+
+- HTTPS, unless you host on Cloudflare. Do not put plain HTTP on the public internet.
+- Backups away from the host. Exports and snapshot files contain emails and password
+  hashes, so treat them like passwords.
+- Trust in the site admin and group admins, who can edit any result in their groups.

@@ -1,5 +1,8 @@
 # Lunchbreak ELO — App Summary (for redesign brief)
 
+> Written before the code was split up and moved to Cloudflare. For how the app is built and
+> hosted today, see [CLAUDE.md](../CLAUDE.md) and [hosting.md](hosting.md).
+
 ## One-liner
 A private, self-hosted (LAN-first) Flask web app that lets a company's colleagues run an internal chess ELO ladder: personal accounts, invite-only groups, match logging with automatic ELO recalculation, tournaments, seasons, achievements, and a joke "coffee ledger" for side bets.
 
@@ -42,7 +45,7 @@ Key design points worth carrying into a redesign:
 - Warm, "cozy chess club" aesthetic: cream/parchment background (`--bg: #f4efe3`), terracotta accent (`--accent: #b44f33`), teal secondary, gold/silver/bronze medal colors, soft radial-gradient glows behind content, rounded cards (22–30px radius), subtle grid texture overlay.
 - Font stack: "Segoe UI Variable", Aptos, Trebuchet MS — Windows-native, no custom webfont.
 - Layout: sticky header with brand mark, language dropdown (flag icons), nav links as icon+label pairs; content in `.wrap` (max 1120px) with card-grid dashboard (`dashboard-grid` with many small `.card` widgets: leaderboard, recent matches, snapshot stats, suggestions, challenges, hall of fame, win streaks, nudges, missions, achievements, team race).
-- Custom icon set: ~101 files in `elo_club/static/icons` (nav icons, section icons, badges, achievement reward icons — some hand-generated per `docs/challenge-achievement-icon-prompts.md`), plus 2 illustrations.
+- Custom icon set: ~101 files in `elo_club/static/icons` (nav icons, section icons, badges, achievement reward icons), plus 2 illustrations.
 - Mobile: a single collapsible header toggle; otherwise the CSS appears to be hand-tuned per breakpoint rather than a systematic responsive framework.
 - No dark mode, no design system/component library — everything is bespoke CSS classes per section.
 

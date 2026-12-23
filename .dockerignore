@@ -1,0 +1,9 @@
+.git
+.env
+.venv
+instance
+data
+cloudflare
+tests
+**/node_modules
+**/__pycache__

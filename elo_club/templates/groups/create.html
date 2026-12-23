@@ -1,44 +1,51 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Create group · Lunchbreak ELO{% endblock %}
+{% block title %}{{ t("Create club") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <div class="form-page-shell">
   <section class="page-intro">
     <div>
-      <p class="eyebrow">{{ t("New workspace") }}</p>
-      <h1>{{ t("Create a private ELO group") }}</h1>
-      <p>{{ t("Set up a private group for your company.") }}</p>
+      <h1>{{ t("Start a club") }}</h1>
+      <p>{{ t("Give it a name. Everything else can wait.") }}</p>
     </div>
   </section>
 
   <form class="card form-card" method="post">
-    <div class="form-grid">
-      <label>{{ t("Group name") }}
-        <input type="text" name="name" required>
-      </label>
-      <label>{{ t("URL slug") }}
-        <input type="text" name="slug" placeholder="company-chess-club" required>
-        <span class="field-help">{{ t("Letters, numbers, and hyphens.") }}</span>
-      </label>
-    </div>
-    <label>{{ t("Description") }}
-      <textarea name="description" rows="3"></textarea>
+    <label>{{ t("Club name") }}
+      <input type="text" name="name" maxlength="80" value="{{ values.name or '' }}" placeholder="{{ t('The Tuesday Blunder Club') }}" required autofocus>
     </label>
-    <label>{{ t("Company email domain") }}
-      <input type="text" name="company_domain" placeholder="company.com">
-      <span class="field-help">{{ t("Optional: restrict joining to company email addresses.") }}</span>
-    </label>
-    <div class="form-grid">
-      <label>{{ t("Starting rating") }}
-        <input type="number" name="starting_rating" min="100" value="1200" required>
-      </label>
-      <label>{{ t("K-factor") }}
-        <input type="number" name="default_k_factor" min="4" value="24" required>
-      </label>
-    </div>
-    <div class="button-row">
-      <button class="button" type="submit">{{ icon('plus') }}{{ t("Create group") }}</button>
-    </div>
+    <details class="optional-panel" {% if values %}open{% endif %}>
+      <summary>{{ icon('chevron-down') }}<span>{{ t("More options") }}</span></summary>
+      <div class="optional-panel-body">
+        <label>{{ t("Description") }}
+          <textarea name="description" rows="2" placeholder="{{ t('Who is this for, and what is at stake?') }}">{{ values.description or '' }}</textarea>
+        </label>
+        <fieldset class="choice-row">
+          <legend>{{ t("How fast do ratings move?") }}</legend>
+          {% set speed = values.default_k_factor or '24' %}
+          {% for value, label, note in [('16', t("Calm"), t("Up to 16 points a game")), ('24', t("Normal"), t("Up to 24 points a game")), ('40', t("Wild"), t("Up to 40 points a game"))] %}
+            <label class="result-choice choice-box">
+              <input type="radio" name="default_k_factor" value="{{ value }}" {% if speed == value %}checked{% endif %}>
+              <span><strong>{{ label }}</strong><small>{{ note }}</small></span>
+            </label>
+          {% endfor %}
+        </fieldset>
+        <div class="form-grid">
+          <label>{{ t("Starting rating") }}
+            <input type="number" name="starting_rating" min="100" max="4000" inputmode="numeric" value="{{ values.starting_rating or 1200 }}" required>
+          </label>
+          <label>{{ t("Web address") }}
+            <input type="text" name="slug" pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" autocapitalize="none" value="{{ values.slug or '' }}" placeholder="{{ t('made from the name') }}">
+            <span class="field-help">{{ t("Letters, numbers, and hyphens.") }}</span>
+          </label>
+        </div>
+        <label>{{ t("Only let in emails from") }}
+          <input type="text" name="company_domain" autocapitalize="none" value="{{ values.company_domain or '' }}" placeholder="example.com">
+          <span class="field-help">{{ t("Leave it empty and anyone with the invite link can join.") }}</span>
+        </label>
+      </div>
+    </details>
+    <button class="button button-wide" type="submit">{{ icon('plus') }}{{ t("Create club") }}</button>
   </form>
 </div>
 {% endblock %}

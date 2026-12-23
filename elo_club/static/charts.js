@@ -40,8 +40,10 @@
   };
 
   const shortDate = (date, stripYear) => {
-    if (stripYear && /^\d{4}-\d{2}-\d{2}/.test(date)) return date.slice(5, 10);
-    return date;
+    if (!/^\d{4}-\d{2}-\d{2}/.test(date)) return date;
+    const options = { day: "numeric", month: "short", timeZone: "UTC" };
+    if (!stripYear) options.year = "numeric";
+    return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString(document.documentElement.lang || "en", options);
   };
 
   /* ------------------------------------------------------------------ */
@@ -138,7 +140,7 @@
       tooltip.textContent = "";
       const title = document.createElement("div");
       title.className = "chart-tooltip-title";
-      title.textContent = match.date;
+      title.textContent = shortDate(String(match.date), false);
       tooltip.appendChild(title);
       if (match.label) {
         const sub = document.createElement("div");

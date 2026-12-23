@@ -15,21 +15,11 @@
     });
   });
 
-  /* Mobile header menu */
-  const header = document.querySelector(".app-header");
-  const menuToggle = document.querySelector("[data-menu-toggle]");
-  if (header && menuToggle) {
-    menuToggle.addEventListener("click", () => {
-      const open = header.classList.toggle("is-mobile-open");
-      menuToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    window.matchMedia("(min-width: 701px)").addEventListener("change", (event) => {
-      if (event.matches) {
-        header.classList.remove("is-mobile-open");
-        menuToggle.setAttribute("aria-expanded", "false");
-      }
-    });
-  }
+  /* Bring the current page into view in a scrolling row of tabs */
+  document.querySelectorAll("[data-scroll-active]").forEach((row) => {
+    const current = row.querySelector("[aria-current]");
+    if (current) row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2;
+  });
 
   /* Close open <details> menus on outside click */
   document.addEventListener("click", (event) => {
@@ -64,6 +54,14 @@
     });
   });
 
+  /* A long leaderboard starts short */
+  document.querySelectorAll("[data-ladder-more]").forEach((button) => {
+    button.addEventListener("click", () => {
+      button.previousElementSibling.classList.add("is-open");
+      button.remove();
+    });
+  });
+
   /* Copy-to-clipboard buttons */
   document.querySelectorAll("[data-copy]").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -83,109 +81,24 @@
     });
   });
 
-  /* Match form: game-type dependent fields, custom time control, guest players */
-  document.querySelectorAll("form[data-match-form]").forEach((form) => {
-    const gameTypeInputs = form.querySelectorAll("[name='game_type']");
-    const teamOnly = form.querySelectorAll("[data-team-only]");
-    const help = form.querySelector("[data-game-type-copy]");
-
-    const currentGameType = () => {
-      const field = form.querySelector("[name='game_type']:checked") || form.querySelector("select[name='game_type']");
-      return field ? field.value : "standard";
-    };
-
-    const syncGameType = () => {
-      const isTeam = currentGameType() === "one_arm_one_brain";
-      teamOnly.forEach((node) => {
-        node.hidden = !isTeam;
-        node.querySelectorAll("select").forEach((field) => { field.disabled = !isTeam; });
-      });
-      if (help) help.textContent = isTeam ? help.dataset.teamCopy : help.dataset.standardCopy;
-    };
-    gameTypeInputs.forEach((input) => input.addEventListener("change", syncGameType));
-    syncGameType();
-
-    const timeControlSelect = form.querySelector("[data-time-control-select]");
-    const customTimeControl = form.querySelector("[data-time-control-custom]");
-    const syncTimeControl = () => {
-      if (!timeControlSelect || !customTimeControl) return;
-      const isCustom = timeControlSelect.value === "custom";
-      customTimeControl.hidden = !isCustom;
-      customTimeControl.querySelectorAll("[data-time-control-custom-field]").forEach((field) => {
-        field.disabled = !isCustom;
-      });
-    };
-    if (timeControlSelect) {
-      timeControlSelect.addEventListener("change", syncTimeControl);
-      syncTimeControl();
-    }
-
-    form.querySelectorAll("[data-guest-side]").forEach((side) => {
-      const toggle = side.querySelector("[data-guest-toggle]");
-      const selectField = form.querySelector(`[data-player-select="${side.dataset.guestSide}"]`);
-      const guestWrap = side.querySelector("[data-guest-input]");
-      const guestEmail = side.querySelector("[data-guest-email]");
-      if (!toggle || !selectField || !guestWrap || !guestEmail) return;
-      const syncGuest = () => {
-        const useGuest = toggle.checked;
-        selectField.disabled = useGuest;
-        selectField.required = !useGuest;
-        guestWrap.hidden = !useGuest;
-        guestEmail.disabled = !useGuest;
-        guestEmail.required = useGuest;
-      };
-      toggle.addEventListener("change", syncGuest);
-      syncGuest();
-    });
-  });
-
-  /* Sortable tables */
-  document.querySelectorAll("[data-sortable-table]").forEach((table) => {
-    const tbody = table.querySelector("tbody");
-    const buttons = table.querySelectorAll("[data-sort-column]");
-    if (!tbody || !buttons.length) return;
-    let activeColumn = table.dataset.defaultSort || buttons[0].dataset.sortColumn;
-    let activeDirection = "desc";
-
-    const camel = (column) => "sort" + column.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
-    const valueFor = (row, column, type) => {
-      const value = row.dataset[camel(column)] || "";
-      if (type === "number") return Number.parseFloat(value) || 0;
-      if (type === "date") return value ? Date.parse(value) : 0;
-      return value.toLocaleLowerCase();
-    };
-    const update = () => {
-      buttons.forEach((button) => {
-        const indicator = button.querySelector(".sort-indicator");
-        const isActive = button.dataset.sortColumn === activeColumn;
-        if (indicator) indicator.textContent = isActive ? (activeDirection === "asc" ? "▲" : "▼") : "↕";
-        button.setAttribute("aria-sort", isActive ? (activeDirection === "asc" ? "ascending" : "descending") : "none");
-      });
-    };
-    buttons.forEach((button) => {
-      button.addEventListener("click", () => {
-        const column = button.dataset.sortColumn;
-        const type = button.dataset.sortType;
-        activeDirection = activeColumn === column && activeDirection === "asc" ? "desc" : "asc";
-        activeColumn = column;
-        const direction = activeDirection === "asc" ? 1 : -1;
-        Array.from(tbody.querySelectorAll("tr"))
-          .sort((left, right) => {
-            const a = valueFor(left, column, type);
-            const b = valueFor(right, column, type);
-            if (a < b) return -direction;
-            if (a > b) return direction;
-            return 0;
-          })
-          .forEach((row) => tbody.appendChild(row));
-        update();
-      });
-    });
-    update();
-  });
-
   /* Auto-submit filter selects */
   document.querySelectorAll("form[data-auto-submit] select").forEach((select) => {
     select.addEventListener("change", () => select.form.submit());
+  });
+
+  /* Ask before destructive forms */
+  document.querySelectorAll("form[data-confirm]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
+  /* Native share sheet, where the browser has one */
+  document.querySelectorAll("[data-share-url]").forEach((button) => {
+    if (!navigator.share) return;
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      navigator.share({ title: button.dataset.shareTitle, url: button.dataset.shareUrl }).catch(() => {});
+    });
   });
 })();

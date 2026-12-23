@@ -5,23 +5,21 @@ Thanks for considering a contribution — bug reports, features, and cleanups ar
 ## Setup
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate   # or: source .venv/bin/activate
-python -m pip install -r requirements.txt
-cp .env.example .env     # optional, only needed for email sending
-python -m flask --app app init-db
-python app.py
+scripts/setup_dev.sh               # creates .venv; on Windows, install both requirements files
+.venv/bin/python scripts/demo.py   # the app with demo players, on http://127.0.0.1:5000
 ```
 
 ## Running tests
 
 ```bash
-python -m unittest discover -s tests
+.venv/bin/python -m pytest -n auto tests   # or: python -m unittest discover -s tests
+.venv/bin/ruff check
+tests/cloudflare/run.sh                    # the app on the Python that Cloudflare uses
 ```
 
-Please add or update tests for any behavior change — the test suite drives the app
-through its real routes (`elo_club/app.py`) rather than mocking internals, so most
-features already have a pattern in [tests/test_elo.py](tests/test_elo.py) you can follow.
+Please add or update tests for any behavior change. The tests drive the app through its real
+routes, so most features already have a pattern in [tests/](tests/) you can follow.
+[CLAUDE.md](CLAUDE.md) explains how the code is laid out.
 
 ## Making a change
 
@@ -30,8 +28,8 @@ features already have a pattern in [tests/test_elo.py](tests/test_elo.py) you ca
    and typos can go straight to a PR.
 2. Keep PRs focused — one logical change per PR is easier to review.
 3. Match the existing style: no framework/build step for CSS or JS, no ORM (raw SQL via
-   `elo_club/db.py`), translations added to `elo_club/i18n.py` for any new user-facing string.
-4. Make sure `python -m unittest discover -s tests` passes before opening the PR.
+   `get_db()`), and translations added to `elo_club/locales/` for any new user-facing string.
+4. Make sure the tests and `ruff check` pass before opening the PR.
 5. Describe what changed and why in the PR description; screenshots are appreciated for
    UI changes.
 

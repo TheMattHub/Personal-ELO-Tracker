@@ -1,0 +1,44 @@
+/* ==========================================================================
+   Playful layer — motion and small jokes
+   ========================================================================== */
+
+/* Gentle motion vocabulary */
+@keyframes token-pop {
+  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+  70% { transform: scale(1.25) rotate(6deg); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+/* Icon tints */
+.tint-ember { color: var(--accent) !important; }
+.tint-teal, .tint-green { color: var(--accent-2) !important; }
+.tint-gold { color: var(--gold) !important; }
+.tint-violet { color: var(--info) !important; }
+
+/* Coffee page — confetti tokens */
+.coffee-balance-icons { display: grid; gap: 0.2rem; margin-top: 0.4rem; }
+.coffee-balance-icon-row { display: flex; flex-wrap: wrap; gap: 0.15rem; }
+.coffee-token {
+  width: 1.35rem;
+  height: 1.35rem;
+  object-fit: contain;
+  animation: token-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  filter: drop-shadow(0 2px 3px rgba(88, 58, 24, 0.25));
+}
+.coffee-token-pizza { width: 1.6rem; height: 1.6rem; }
+.coffee-token-cake { width: 1.8rem; height: 1.8rem; }
+
+/* Friendly empty states */
+.empty-state .icon { color: var(--accent-2); opacity: 0.8; }
+
+/* Treat pills wobble on hover */
+.treat-pill { transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.treat-pill:hover { transform: scale(1.1) rotate(-3deg); }
+
+/* A display rule on a class must not reveal an element that is marked hidden */
+[hidden] { display: none !important; }
+
+/* Invite links with a QR code */
+.invite-share { display: flex; gap: 1.1rem; align-items: center; flex-wrap: wrap; }
+.invite-qr { border-radius: 14px; background: #fff; flex: none; }
+.invite-share-body { flex: 1 1 260px; min-width: 0; display: grid; gap: 0.6rem; justify-items: start; }
+.invite-share-body .invite-link-row { max-width: 100%; width: 100%; }

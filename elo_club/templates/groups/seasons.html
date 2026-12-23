@@ -1,74 +1,57 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Seasons · {{ group.name }}{% endblock %}
+{% set is_admin = group.membership_role in ['owner', 'admin'] %}
+{% block title %}{{ t("Seasons") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
-<section class="page-intro">
-  <div>
-    <p class="eyebrow">{{ t("Season management") }}</p>
-    <h1>{{ t("Keep rankings organized over time") }}</h1>
-  </div>
-</section>
-
-<section class="grid">
-  <form class="card form-card" method="post">
-    <input type="hidden" name="action" value="create">
-    <h2 class="card-title">{{ icon('plus') }}{{ t("Create season") }}</h2>
-    <label>{{ t("Name") }}
-      <input type="text" name="name" placeholder="Q3 2026" required>
-    </label>
-    <div class="form-grid">
-      <label>{{ t("Start date") }}
-        <input type="date" name="start_date" required>
-      </label>
-      <label>{{ t("End date") }}
-        <input type="date" name="end_date">
-      </label>
+<div class="form-page-shell">
+  <section class="page-intro">
+    <div>
+      <h1>{{ t("Seasons") }}</h1>
+      <p>{{ t("New season, new excuses.") }}</p>
     </div>
-    <label class="checkbox-row">
-      <input type="checkbox" name="reset_ratings">
-      {{ t("Reset ratings at season start") }}
-    </label>
-    <button class="button" type="submit">{{ icon('calendar') }}{{ t("Create season") }}</button>
-  </form>
+  </section>
 
-  <article class="card span-2">
-    <div class="section-head">
-      <h2 class="card-title">{{ icon('calendar') }}{{ t("Season history") }}</h2>
-    </div>
-    <div class="list-stack">
+  {% if is_admin %}
+    <details class="card fold" {% if not seasons %}open{% endif %}>
+      <summary>{{ icon('plus') }}<h2>{{ t("Start a new season") }}</h2></summary>
+      <form class="form-card" method="post">
+        <input type="hidden" name="action" value="create">
+        <label>{{ t("Name") }}
+          <input type="text" name="name" maxlength="60" placeholder="{{ t('The Summer of Blunders') }}" required>
+        </label>
+        <div class="form-grid">
+          <label>{{ t("Start date") }}<input type="date" name="start_date" value="{{ now.strftime('%Y-%m-%d') }}" required></label>
+          <label>{{ t("End date") }}<input type="date" name="end_date"></label>
+        </div>
+        <label class="checkbox-row"><input type="checkbox" name="reset_ratings">{{ t("Everyone starts again from the same rating") }}</label>
+        <button class="button" type="submit">{{ icon('calendar') }}{{ t("Start the season") }}</button>
+      </form>
+    </details>
+  {% endif %}
+
+  <article class="card">
+    <div class="list-stack list-plain">
       {% for season in seasons %}
         <div class="list-item">
           <div>
             <strong>{{ season.name }}</strong>
-            <div class="meta-row">
-              <span class="chip chip-muted">{{ icon('calendar') }}{{ season.start_date }}{% if season.end_date %} → {{ season.end_date }}{% endif %}</span>
-              {% if season.reset_ratings %}<span class="chip chip-info">{{ t("ratings reset") }}</span>{% endif %}
-              {% if season.is_active %}<span class="chip chip-success">{{ icon('check') }}{{ t("Active") }}</span>{% endif %}
-            </div>
-            <p>
-              {% if season.coffee_leader %}
-                {{ t("Coffee leader: {player_name} · {credited_coffees} credited", player_name=season.coffee_leader.player_name, credited_coffees=season.coffee_leader.credited_coffees) }}
-              {% else %}
-                {{ t("No credited coffees yet.") }}
-              {% endif %}
-            </p>
+            {% if season.is_active %}<span class="chip chip-success">{{ t("Now") }}</span>{% endif %}
+            <p>{{ day(season.start_date) }}{% if season.end_date %} – {{ day(season.end_date) }}{% endif %}{% if season.reset_ratings %} · {{ t("fresh ratings") }}{% endif %}</p>
+            {% if season.coffee_leader %}<p>{{ t("Most coffees won: {player_name}, {count}", player_name=season.coffee_leader.player_name, count=season.coffee_leader.credited_coffees) }}</p>{% endif %}
           </div>
-          <form method="post">
-            <input type="hidden" name="action" value="activate">
-            <input type="hidden" name="season_id" value="{{ season.id }}">
-            <button class="button button-small {% if season.is_active %}button-ghost{% else %}button-secondary{% endif %}" type="submit" {% if season.is_active %}disabled{% endif %}>
-              {% if season.is_active %}{{ t("Active") }}{% else %}{{ t("Set active") }}{% endif %}
-            </button>
-          </form>
+          {% if is_admin and not season.is_active %}
+            <form method="post">
+              <input type="hidden" name="action" value="activate">
+              <input type="hidden" name="season_id" value="{{ season.id }}">
+              <button class="button button-small button-ghost" type="submit">{{ t("Play this one") }}</button>
+            </form>
+          {% endif %}
         </div>
       {% else %}
-        <div class="empty-state">
-          {{ icon('calendar') }}
-          <p>{{ t("No seasons yet.") }}</p>
-        </div>
+        <div class="empty-state">{{ icon('calendar') }}<p>{{ t("No seasons yet.") }}</p></div>
       {% endfor %}
     </div>
   </article>
-</section>
+</div>
 {% endblock %}

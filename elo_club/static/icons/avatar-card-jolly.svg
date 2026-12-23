@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">
-  <g fill="none" stroke="#fff8f1" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
-    <rect x="14" y="10" width="36" height="44" rx="8" />
-    <path d="M23 28c2-6 6-9 9-9s7 3 9 9" />
-    <path d="M23 28c0 6 4 10 9 10s9-4 9-10" />
-    <path d="M24 41c2 3 5 5 8 5s6-2 8-5" />
-    <path d="M28 33c1 1 2 2 4 2s3-1 4-2" />
-    <circle cx="26" cy="24" r="1.5" fill="#fff8f1" stroke="none" />
-    <circle cx="32" cy="19" r="1.5" fill="#fff8f1" stroke="none" />
-    <circle cx="38" cy="24" r="1.5" fill="#fff8f1" stroke="none" />
-    <circle cx="28" cy="30" r="1.5" fill="#fff8f1" stroke="none" />
-    <circle cx="36" cy="30" r="1.5" fill="#fff8f1" stroke="none" />
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 104 104" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(50 50) rotate(-7) scale(1) translate(-50 -50)"><rect x="18" y="5" width="64" height="90" rx="9" fill="#fff3dc" stroke="#2b1b12" stroke-width="3.4"/><path d="M74 8Q79 9 79 14V86Q79 91 74 92Z" fill="#e9d0a2" stroke="none"/><path transform="translate(30 20) scale(0.75)" d="M0 12Q-14 2-11-6Q-6-13 0-5Q6-13 11-6Q14 2 0 12Z" fill="#8b62b3"/><path transform="translate(70 80) scale(0.75)" d="M0 12Q-14 2-11-6Q-6-13 0-5Q6-13 11-6Q14 2 0 12Z" fill="#8b62b3"/><path d="M50 46Q46 26 28 32Q34 38 32 50ZM50 46Q54 26 72 32Q66 38 68 50Z" fill="#8b62b3" stroke="#2b1b12" stroke-width="2.8" /><circle cx="28" cy="33" r="3.5" fill="#f7bf3f" stroke="#2b1b12" stroke-width="2.4"/><circle cx="72" cy="33" r="3.5" fill="#f7bf3f" stroke="#2b1b12" stroke-width="2.4"/><circle cx="50" cy="55" r="16" fill="#fff3dc" stroke="#2b1b12" stroke-width="3"/><g transform="translate(50 55) scale(1)"><circle cx="-6" cy="-2" r="2.5" fill="#2b1b12"/><circle cx="6" cy="-2" r="2.5" fill="#2b1b12"/><circle cx="-10.5" cy="3.5" r="2.6" fill="#d9573a" opacity=".45"/><circle cx="10.5" cy="3.5" r="2.6" fill="#d9573a" opacity=".45"/><path d="M-6 3H6Q5 10.5 0 10.5T-6 3Z" fill="#fff" stroke="#2b1b12" stroke-width="2.4" /></g></g></svg>

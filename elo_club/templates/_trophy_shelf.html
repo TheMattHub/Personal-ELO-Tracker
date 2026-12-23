@@ -1,0 +1,74 @@
+{# Medals by category. ``own`` adds what is left to win and the buttons to wear a medal. #}
+{% macro trophy_shelf(shelf, own=false, member_count=none, next_url='') -%}
+{% from "_icons.html" import icon %}
+<div class="shelf{% if own %} is-short{% endif %}" data-shelf>
+  {% for category in shelf.categories if category.medals %}
+    <section class="shelf-row shelf-{{ category.code }}">
+      <header>
+        <h3>{{ t(category.name) }}</h3>
+        <p>{{ t(category.blurb) }}</p>
+        <span class="shelf-count">{{ category.earned }}/{{ category.total }}</span>
+      </header>
+      <div class="shelf-medals">
+        {% for medal in category.medals %}
+          {% set name = t(medal.shown.name) if not medal.is_secret else t("Secret") %}
+          <button class="medal{% if not medal.is_earned %} is-locked{% endif %}" type="button" data-medal data-medal-key="{{ medal.shown.key }}" aria-haspopup="dialog">
+            {% if medal.is_secret %}<span class="medal-secret" aria-hidden="true">?</span>
+            {% else %}<img src="{{ medal.asset }}" alt="" width="84" height="84" loading="lazy">{% endif %}
+            <strong>{{ name }}</strong>
+            {% if medal.levels | length > 1 and not medal.is_secret %}
+              <span class="medal-levels" aria-hidden="true">{% for level in medal.levels %}<i {% if level.is_earned %}class="tier-{{ level.tier }}"{% endif %}></i>{% endfor %}</span>
+            {% endif %}
+            {% if medal.progress and medal.progress.value %}<span class="medal-progress" aria-hidden="true"><i style="width: {{ medal.progress.percent }}%"></i></span>{% endif %}
+            {% if not medal.is_earned %}<span class="visually-hidden">{{ t("Not won yet") }}</span>{% endif %}
+          </button>
+          <template>
+            <div class="medal-detail">
+              {% if medal.is_secret %}
+                <span class="medal-secret medal-big" aria-hidden="true">?</span>
+                <h2 id="medal-name">{{ t("Secret") }}</h2>
+                <p>{{ t("Something has to go wrong first. Keep playing, it will.") }}</p>
+              {% else %}
+                <span class="medal-big{% if not medal.is_earned %} is-locked{% endif %}" data-medal-spin><img src="{{ medal.asset }}" alt=""></span>
+                <p class="eyebrow">{{ t(medal.tier_name) }}{% if medal.levels | length > 1 and medal.is_earned %} · {{ t("Level {level} of {levels}", level=medal.shown.level, levels=medal.shown.levels) }}{% endif %}</p>
+                <h2 id="medal-name">{{ name }}</h2>
+                {% if medal.is_earned %}
+                  <p>{{ medal.levels[medal.shown.level - 1].rule }}</p>
+                  <p class="medal-facts">
+                    {% if medal.date %}<span>{{ t("Won on {date}", date=medal.date) }}</span>{% endif %}
+                    {% if member_count and medal.owners %}<span>{% if medal.owners == 1 %}{{ t("Nobody else here has it") }}{% else %}{{ t("{count} of {total} players have it", count=medal.owners, total=member_count) }}{% endif %}</span>{% endif %}
+                  </p>
+                {% endif %}
+                {% if medal.upcoming %}
+                  <div class="medal-next">
+                    <span>{% if medal.is_earned %}{{ t("Next") }}: <strong>{{ t(medal.upcoming.name) }}</strong>. {% endif %}{{ medal.upcoming_rule }}</span>
+                    {% if medal.progress %}
+                      <span class="medal-progress"><i style="width: {{ medal.progress.percent }}%"></i></span>
+                      <small>{{ medal.progress.value }} / {{ medal.progress.goal }}</small>
+                    {% endif %}
+                  </div>
+                {% endif %}
+                {% if own and medal.is_earned %}
+                  <form method="post" action="{{ url_for('wear_achievement') }}" class="button-row">
+                    <input type="hidden" name="achievement_key" value="{{ medal.shown.key }}">
+                    <input type="hidden" name="next_url" value="{{ next_url }}">
+                    <button class="button" type="submit" name="as" value="title">{{ t("Wear “{title}”", title=t(medal.shown.reward_title)) }}</button>
+                    <button class="button button-secondary" type="submit" name="as" value="picture">{{ t("Use as picture") }}</button>
+                  </form>
+                {% endif %}
+              {% endif %}
+            </div>
+          </template>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+</div>
+{% if own and shelf.earned < shelf.total %}
+  <button class="button button-secondary button-block shelf-more" type="button" data-shelf-more>{{ t("Show the {count} still to win", count=shelf.total - shelf.earned) }}</button>
+{% endif %}
+<dialog class="pop" data-medal-dialog aria-labelledby="medal-name">
+  <button class="icon-button pop-close" type="button" data-close aria-label="{{ t('Close') }}">{{ icon('close') }}</button>
+  <div data-medal-slot></div>
+</dialog>
+{%- endmacro %}

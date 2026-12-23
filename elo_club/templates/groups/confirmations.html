@@ -1,52 +1,38 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Confirmations · {{ group.name }}{% endblock %}
+{% from "groups/_games.html" import game_row with context %}
+{% block title %}{{ t("Did this happen?") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
-<section class="page-intro">
-  <div>
-    <p class="eyebrow">{{ t("Verification") }}</p>
-    <h1>{{ t("Pending result confirmations") }}</h1>
-    <p>{{ t("Player-submitted results wait here until an opponent or admin confirms them.") }}</p>
-  </div>
-</section>
+<div class="form-page-shell">
+  <section class="page-intro">
+    <div>
+      <h1>{{ t("Did this happen?") }}</h1>
+      <p>{{ t("Results wait here until the opponent or an admin says yes.") }}</p>
+    </div>
+  </section>
 
-<article class="card">
-  <div class="list-stack">
-    {% for match in pending_matches %}
-      <div class="match-row">
-        <span class="match-outcome match-outcome-{{ match.result }}">
-          {% if match.result == 'white' %}1-0{% elif match.result == 'black' %}0-1{% else %}½{% endif %}
-        </span>
-        <div class="match-main">
-          <div class="match-players">
-            <span class="{% if match.result == 'white' %}match-winner{% elif match.result == 'black' %}match-loser{% endif %}">{{ match_side_label(match, 'white') }}</span>
-            <span class="match-vs">vs</span>
-            <span class="{% if match.result == 'black' %}match-winner{% elif match.result == 'white' %}match-loser{% endif %}">{{ match_side_label(match, 'black') }}</span>
-          </div>
-          <div class="meta-row">
-            <span class="chip chip-muted">{{ icon('calendar') }}{{ match.played_at }}</span>
-            {% if match.game_type == 'one_arm_one_brain' %}<span class="chip chip-info">2v2</span>{% endif %}
-            {% if time_control_label(match) %}<span class="chip chip-muted">{{ icon('clock') }}{{ time_control_label(match) }}</span>{% endif %}
-            <span class="chip chip-muted">{{ t("reported by") }} {{ match.reporter_name }}</span>
-          </div>
+  <article class="card">
+    <div class="list-stack">
+      {% for match in pending_matches %}
+        {% call game_row(match, by=match.reporter_name) %}
+          {% if can_confirm_match(group, match) %}
+            <form method="post">
+              <input type="hidden" name="match_id" value="{{ match.id }}">
+              <button class="button button-small" type="submit">{{ icon('check') }}{{ t("Confirm") }}</button>
+            </form>
+          {% else %}
+            <span class="chip chip-warning">{{ t("Not your call") }}</span>
+          {% endif %}
+        {% endcall %}
+      {% else %}
+        <div class="empty-state">
+          {{ icon('check-badge') }}
+          <strong>{{ t("Nothing to confirm.") }}</strong>
+          <p>{{ t("Everybody agrees on everything. Enjoy it while it lasts.") }}</p>
         </div>
-        {% if can_confirm_match(group, match) %}
-          <form method="post">
-            <input type="hidden" name="match_id" value="{{ match.id }}">
-            <button class="button button-small" type="submit">{{ icon('check') }}{{ t("Confirm") }}</button>
-          </form>
-        {% else %}
-          <span class="chip chip-warning">{{ icon('clock') }}{{ t("Waiting for opponent/admin") }}</span>
-        {% endif %}
-      </div>
-    {% else %}
-      <div class="empty-state">
-        {{ icon('check-badge') }}
-        <strong>{{ t("No pending matches.") }}</strong>
-        <p>{{ t("Everything on the ladder is confirmed.") }}</p>
-      </div>
-    {% endfor %}
-  </div>
-</article>
+      {% endfor %}
+    </div>
+  </article>
+</div>
 {% endblock %}

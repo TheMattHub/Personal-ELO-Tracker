@@ -1,0 +1,186 @@
+{# The game form, shared by "log a game" and "edit". static/forms.js turns the
+   select fields into the tap-to-pick stage; without JavaScript they stay visible.
+   Needs: values (strings), pickers, field_members, seasons, openings, time_control_presets. #}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import avatar with context %}
+
+{% macro player_select(name, side, chosen, required=false) %}
+  <select name="{{ name }}" data-side-field="{{ side }}" {% if required %}required{% endif %}>
+    <option value="">{{ t("Choose a player") }}</option>
+    {% for member in field_members %}
+      <option value="{{ member.id }}"{% if chosen == member.id|string %} selected{% endif %}>{{ member.name }}{% if member.is_retired %} ({{ t("Retired") }}){% elif member.is_placeholder %} ({{ t("Guest") }}){% endif %}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}
+
+{% macro slot(side, role) %}
+  <button class="vs-slot" type="button" data-slot="{{ side }}-{{ role }}" {% if role == 'partner' %}data-team-only hidden{% endif %}>
+    <span class="vs-face" data-slot-face></span>
+    <span class="vs-name" data-slot-name></span>
+    <span class="vs-meta" data-slot-meta></span>
+    <span class="vs-role" data-team-only hidden>{{ t("Calls the piece") if role == 'lead' else t("Makes the move") }}</span>
+  </button>
+{% endmacro %}
+
+<div class="seg-control" role="radiogroup" aria-label="{{ t('Game type') }}">
+  <label>
+    <input type="radio" name="game_type" value="standard" {% if values.game_type != 'one_arm_one_brain' %}checked{% endif %}>
+    <span>1v1</span>
+  </label>
+  <label>
+    <input type="radio" name="game_type" value="one_arm_one_brain" {% if values.game_type == 'one_arm_one_brain' %}checked{% endif %}>
+    <span>2v2 {{ t("Braccio Mente") }}</span>
+  </label>
+</div>
+
+<div class="vs-stage" data-stage>
+  <div class="vs-side" data-side="left">
+    <span class="vs-colour" data-side-colour></span>
+    {{ slot('left', 'lead') }}
+    {{ slot('left', 'partner') }}
+  </div>
+  <button class="icon-button vs-swap" type="button" data-swap aria-label="{{ t('Swap colours') }}" title="{{ t('Swap colours') }}">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h12M15.5 4.5 19 8l-3.5 3.5M17 16H5M8.5 12.5 5 16l3.5 3.5"/></svg>
+  </button>
+  <div class="vs-side" data-side="right">
+    <span class="vs-colour" data-side-colour></span>
+    {{ slot('right', 'lead') }}
+    {{ slot('right', 'partner') }}
+  </div>
+</div>
+
+<div class="pick-block" data-picker>
+  <p class="pick-prompt" data-prompt aria-live="polite"></p>
+  {% if pickers|length > 12 %}
+    <input type="search" class="pick-search" data-pick-search placeholder="{{ t('Find a player') }}" aria-label="{{ t('Find a player') }}">
+  {% endif %}
+  <div class="pick-grid">
+    {% for member in pickers %}
+      <button class="pick" type="button" data-pick="{{ member.id }}" data-name="{{ member.name }}" data-rating="{{ member.rating }}" data-team-rating="{{ member.team_rating }}"
+              {% if member.next_colour %}data-next-colour="{{ member.next_colour }}"{% endif %} {% if member.has_challenge %}data-challenge{% endif %}>
+        {{ avatar(member) }}
+        <span class="pick-name">{{ t("You") if member.id == g.user.id else member.name }}</span>
+        {% if member.has_challenge %}<span class="pick-flag" title="{{ t('Open challenge') }}">{{ icon('target') }}</span>{% endif %}
+      </button>
+    {% endfor %}
+    {% if allow_guests %}
+      <button class="pick pick-guest" type="button" data-pick-guest>
+        <span class="avatar">{{ icon('plus') }}</span>
+        <span class="pick-name">{{ t("Guest") }}</span>
+      </button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="no-js-only form-grid">
+  <label>{{ t("White player") }}{{ player_select("white_user_id", "left", values.white_user_id, not allow_guests) }}</label>
+  <label>{{ t("Black player") }}{{ player_select("black_user_id", "right", values.black_user_id, not allow_guests) }}</label>
+  <label>{{ t("White braccio teammate") }}{{ player_select("white_partner_user_id", "left", values.white_partner_user_id) }}</label>
+  <label>{{ t("Black braccio teammate") }}{{ player_select("black_partner_user_id", "right", values.black_partner_user_id) }}</label>
+</div>
+
+{% if allow_guests %}
+  {% for side, position in [('white', 'left'), ('black', 'right')] %}
+    <div class="guest-row" data-guest="{{ position }}">
+      <label class="no-js-only checkbox-row">
+        <input type="checkbox" name="{{ side }}_use_guest" value="1" data-side-field="{{ position }}" {% if values[side ~ '_use_guest'] %}checked{% endif %}>
+        <span>{{ t("Use guest user") }}: {{ t("White") if side == 'white' else t("Black") }}</span>
+      </label>
+      <div class="form-grid">
+        <label>{{ t("Guest name") }}
+          <input type="text" name="{{ side }}_guest_name" value="{{ values[side ~ '_guest_name'] or '' }}" maxlength="60" autocomplete="off" data-side-field="{{ position }}">
+        </label>
+        <label>{{ t("Guest email") }}
+          <input type="email" name="{{ side }}_guest_email" value="{{ values[side ~ '_guest_email'] or '' }}" placeholder="name@example.com" autocomplete="off" data-side-field="{{ position }}">
+        </label>
+      </div>
+      <p class="field-help">{{ t("The email lets them claim their games when they join.") }}</p>
+    </div>
+  {% endfor %}
+{% endif %}
+
+<div class="result-control" role="radiogroup" aria-label="{{ t('Result') }}">
+  {% for value, label in [('white', '1-0 ' ~ t('White')), ('draw', t('Draw')), ('black', '0-1 ' ~ t('Black'))] %}
+    <label class="result-choice{% if value == 'draw' %} result-draw{% endif %}">
+      <input type="radio" name="result" value="{{ value }}" {% if value != 'draw' %}data-result-side="{{ 'left' if value == 'white' else 'right' }}"{% endif %} {% if values.result == value %}checked{% endif %} required>
+      <span><strong data-result-label>{{ label }}</strong></span>
+    </label>
+  {% endfor %}
+</div>
+
+{% if allow_guests %}
+  <div class="notice-banner" data-challenge-note {% if not selected_challenge %}hidden{% endif %}>{{ icon('target') }}<span>{{ t("This match will complete the linked challenge.") }}</span></div>
+  {% if selected_challenge %}<input type="hidden" name="challenge_id" value="{{ selected_challenge.id }}">{% endif %}
+{% endif %}
+
+<details class="optional-panel" {% if details_open %}open{% endif %}>
+  <summary>{{ icon('chevron-down') }}<span>{{ t("Details") }}</span><span class="optional-summary" data-details-summary>{{ t("date, clock, opening, notes") }}</span></summary>
+  <div class="optional-panel-body">
+    <div class="form-grid">
+      <label>{{ t("Played date") }}
+        <input type="date" name="played_at" value="{{ values.played_at }}" required {% if use_today %}data-today{% endif %}>
+      </label>
+      <label>{{ t("Season") }}
+        <select name="season_id" data-active-season="{{ active_season.id if active_season else '' }}">
+          <option value="">{{ t("No season") }}</option>
+          {% for season in seasons %}
+            <option value="{{ season.id }}"{% if values.season_id == season.id|string %} selected{% endif %}>{{ season.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="span-2">{{ t("Time control") }}
+        <select name="time_control_preset" data-clock>
+          <option value="">{{ t("Not specified") }}</option>
+          {% for preset in time_control_presets %}
+            <option value="{{ preset.value }}"{% if values.time_control_preset == preset.value %} selected{% endif %}>{{ preset.label }}</option>
+          {% endfor %}
+          <option value="custom"{% if values.time_control_preset == 'custom' %} selected{% endif %}>{{ t("Custom time control") }}</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-grid" data-clock-custom>
+      <label>{{ t("Custom minutes each") }}
+        <input type="number" name="time_control_custom_minutes" min="0" max="300" inputmode="numeric" value="{{ values.time_control_custom_minutes or 10 }}">
+      </label>
+      <label>{{ t("Custom seconds each") }}
+        <input type="number" name="time_control_custom_seconds" min="0" max="59" inputmode="numeric" value="{{ values.time_control_custom_seconds or 0 }}">
+      </label>
+      <label>{{ t("Increment seconds") }}
+        <input type="number" name="time_control_custom_increment" min="0" max="120" inputmode="numeric" value="{{ values.time_control_custom_increment or 0 }}">
+      </label>
+      <label>{{ t("Custom label") }}
+        <input type="text" name="time_control_custom_label" maxlength="40" value="{{ values.time_control_custom_label or '' }}" placeholder="19m 20s">
+      </label>
+    </div>
+    <div class="form-grid">
+      <label>{{ t("Opening name") }}
+        <input type="text" name="opening_name" maxlength="80" list="known-openings" value="{{ values.opening_name or '' }}" placeholder="Sicilian Defense">
+      </label>
+      <label>{{ t("Opening code") }}
+        <input type="text" name="opening_code" maxlength="10" value="{{ values.opening_code or '' }}" placeholder="B20">
+      </label>
+      {% for side, position in [('white', 'left'), ('black', 'right')] %}
+        <label data-team-only>{{ t("White call clarity") if side == 'white' else t("Black call clarity") }}
+          <select name="{{ side }}_instruction_clarity">
+            <option value="">{{ t("Not rated") }}</option>
+            {% for score in range(1, 6) %}
+              <option value="{{ score }}"{% if values[side ~ '_instruction_clarity'] == score|string %} selected{% endif %}>{{ score }}/5</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endfor %}
+    </div>
+    <datalist id="known-openings">
+      {% for opening in openings %}<option value="{{ opening.opening_name }}" data-code="{{ opening.opening_code or '' }}"></option>{% endfor %}
+    </datalist>
+    <label>{{ t("PGN moves") }}
+      <textarea name="pgn_text" rows="3" placeholder="1. e4 c5 2. Nf3 d6">{{ values.pgn_text or '' }}</textarea>
+    </label>
+    <label>{{ t("Notes") }}
+      <textarea name="notes" rows="2" placeholder="{{ t('Excuses, brilliancies, witnesses') }}">{{ values.notes or '' }}</textarea>
+    </label>
+  </div>
+</details>
+
+<p class="form-error" data-form-error role="alert" hidden></p>
+<noscript><style>.vs-stage, .pick-block { display: none; } .no-js-only { display: grid !important; }</style></noscript>

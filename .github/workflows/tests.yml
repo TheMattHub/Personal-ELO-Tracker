@@ -4,14 +4,73 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+          cache: pip
+      - run: python -m pip install -r requirements.txt ruff==0.17.8
+      - run: ruff check
       - run: python -m unittest discover -s tests
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --detach --wait --wait-timeout 60
+      - run: curl --fail http://localhost:5000/healthz
+      - if: failure()
+        run: docker compose logs
+
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v7
+      - run: tests/cloudflare/run.sh
+      - run: tests/cloudflare/smoke.sh
+
+  # Publishes main once the secrets exist. See docs/hosting.md.
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, cloudflare]
+    runs-on: ubuntu-latest
+    concurrency: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SETUP_CODE: ${{ secrets.SETUP_CODE }}
+    steps:
+      - id: secrets
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$SETUP_CODE" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published: the Cloudflare secrets are not set. See docs/hosting.md."
+          fi
+      - if: steps.secrets.outputs.ready
+        uses: actions/checkout@v7
+      - if: steps.secrets.outputs.ready
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - if: steps.secrets.outputs.ready
+        uses: astral-sh/setup-uv@v7
+      - if: steps.secrets.outputs.ready
+        run: scripts/deploy_cloudflare.sh

@@ -1,161 +1,146 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import avatar with context %}
-{% block title %}My account · Lunchbreak ELO{% endblock %}
+{% from "_player_card.html" import player_card with context %}
+{% from "_trophy_shelf.html" import trophy_shelf with context %}
+{% block title %}{{ t("My profile") }} · Lunchbreak ELO{% endblock %}
+{% macro look(value, asset=none, label='') %}
+  <label class="look" title="{{ label }}">
+    <input type="radio" name="avatar_icon" value="{{ value }}" aria-label="{{ label }}" {% if (profile.avatar_icon or 'initials') == value %}checked{% endif %}>
+    <span class="look-face">{% if asset %}<img src="{{ asset }}" alt="" loading="lazy">{% else %}<b class="numeral" data-initials>{{ avatar_initials(profile.name) }}</b>{% endif %}</span>
+  </label>
+{% endmacro %}
 {% block content %}
 <section class="page-intro">
   <div>
-    <p class="eyebrow">{{ t("Profile") }}</p>
-    <h1>{{ t("Customize your player card") }}</h1>
-    <p>{{ t("Keep it light: a color avatar, a short tagline, and a bit of chess personality.") }}</p>
+    <h1>{{ t("Your player card") }}</h1>
+    <p>{{ t("This is what people see right before they underestimate you.") }}</p>
   </div>
 </section>
 
-<section class="grid">
-  <article class="card">
-    <div class="profile-hero" style="flex-direction: column; text-align: center;">
-      {{ avatar(profile, 'avatar-xl') }}
-      {% if profile.selected_title %}
-        <span class="chip chip-gold">{{ icon('crown') }}{{ profile.selected_title }}</span>
-      {% endif %}
-      <div>
-        <h2>{{ profile.name }}</h2>
-        <p>{{ profile.tagline or t("Future lunch-break legend.") }}</p>
-      </div>
-      {% if profile.favorite_opening %}
-        <span class="chip chip-muted">{{ icon('scroll') }}{{ profile.favorite_opening }}</span>
-      {% endif %}
-      {% if profile.bio %}
-        <p class="subtle-note">{{ profile.bio }}</p>
-      {% endif %}
-    </div>
-  </article>
+<div class="profile-editor">
+  <div class="profile-editor-card">{{ player_card(profile, shelf) }}</div>
 
-  <form class="card form-card span-2" method="post" enctype="multipart/form-data">
-    <div class="form-grid">
-      <label>{{ t("Name") }}
-        <input type="text" name="name" value="{{ profile.name }}" required>
-      </label>
-      <label>{{ t("Tagline") }}
-        <input type="text" name="tagline" maxlength="80" value="{{ profile.tagline or '' }}" placeholder="King's Gambit enthusiast">
-      </label>
+  <form class="card profile-form" method="post" enctype="multipart/form-data" data-profile-form style="--player: {{ profile.avatar_color }};">
+    <section>
+      <h2>{{ t("Picture") }}</h2>
+      <div class="photo-drop" data-photo-drop>
+        <label class="look" title="{{ t('My photo') }}">
+          <input type="radio" name="avatar_icon" value="uploaded" aria-label="{{ t('My photo') }}" {% if profile.avatar_icon == 'uploaded' %}checked{% endif %} {% if not profile.avatar_upload_data %}disabled{% endif %}>
+          <span class="look-face" data-photo-face>{% if profile.avatar_upload_data %}<img src="{{ avatar_asset('uploaded', profile.id) }}" alt="" class="is-photo">{% else %}{{ icon('camera') }}{% endif %}</span>
+        </label>
+        <div>
+          <div class="button-row">
+            <button class="button button-basil button-small" type="button" data-photo-pick>{{ icon('camera') }}{{ t("Choose a photo") }}</button>
+            <button class="button button-ghost button-small" type="button" data-photo-adjust {% if not profile.avatar_upload_data %}hidden{% endif %}>{{ t("Adjust") }}</button>
+          </div>
+          <p class="field-help" data-photo-note data-ready="{{ t('Looking good. Save to make it official.') }}">{{ t("You choose the crop. You can also drop a picture here.") }}</p>
+          {% if profile.avatar_upload_data %}
+            <label class="checkbox-row photo-remove"><input type="checkbox" name="remove_photo" value="1"> {{ t("Delete my photo") }}</label>
+          {% endif %}
+        </div>
+        <input type="file" accept="image/*" data-photo-source hidden aria-label="{{ t('Choose a photo') }}">
+        <input type="file" name="avatar_upload" accept="image/jpeg,image/png,image/webp" data-photo-upload hidden aria-hidden="true" tabindex="-1">
+      </div>
+
+      <fieldset class="look-group">
+        <legend>{{ t("Or a character") }}</legend>
+        <div class="look-grid">
+          {% for code, label in base_avatar_choices %}{{ look(code, avatar_asset(code), t(label)) }}{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="look-group">
+        <legend>{{ t("Won, not given") }}</legend>
+        <div class="look-grid">
+          {% for choice in reward_avatar_choices %}{{ look(choice.code, choice.asset, t(choice.label)) }}{% endfor %}
+          {% for choice in locked_avatar_choices %}
+            <span class="look is-locked" title="{{ t(choice.label) }}: {{ choice.rule }}"><span class="look-face"><img src="{{ choice.asset }}" alt="{{ t(choice.label) }}: {{ choice.rule }}" loading="lazy"></span></span>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="look-group">
+        <legend>{{ t("Color") }}</legend>
+        <div class="swatches">
+          {% for color in avatar_colors %}<button type="button" data-swatch="{{ color }}" style="background: {{ color }}" aria-label="{{ t('Color') }} {{ loop.index }}"></button>{% endfor %}
+          <label class="swatch-custom" title="{{ t('Your own color') }}"><input type="color" name="avatar_color" value="{{ profile.avatar_color }}" aria-label="{{ t('Your own color') }}"></label>
+        </div>
+      </fieldset>
+    </section>
+
+    <section>
+      <h2>{{ t("Reputation") }}</h2>
+      <div class="form-grid">
+        <label>{{ t("Name") }}
+          <input type="text" name="name" maxlength="80" value="{{ profile.name }}" autocomplete="name" required>
+        </label>
+        <label>{{ t("Title") }}
+          <select name="selected_title">
+            <option value="">{{ t("No title") }}</option>
+            {% for title in unlocked_titles %}
+              <option value="{{ title }}" {% if profile.selected_title == title %}selected{% endif %}>{{ t(title) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label for="tagline">{{ t("Tagline") }}</label>
+      <div class="tagline-row">
+        <input type="text" id="tagline" name="tagline" maxlength="80" value="{{ profile.tagline or '' }}" placeholder="{{ tagline_ideas[0] }}">
+        <button class="button button-secondary" type="button" data-tagline-ideas='{{ tagline_ideas | tojson }}'>{{ icon('dice') }}{{ t("Surprise me") }}</button>
+      </div>
       <label>{{ t("Favorite opening") }}
-        <input type="text" name="favorite_opening" value="{{ profile.favorite_opening or '' }}" placeholder="Sicilian Defense">
+        <input type="text" name="favorite_opening" maxlength="80" value="{{ profile.favorite_opening or '' }}" list="opening-ideas" placeholder="Bongcloud Attack">
       </label>
-      <label>{{ t("Title") }}
-        <select name="selected_title">
-          <option value="">{{ t("No title") }}</option>
-          {% for title in unlocked_titles %}
-            <option value="{{ title }}" {% if profile.selected_title == title %}selected{% endif %}>{{ title }}</option>
-          {% endfor %}
-        </select>
+      <datalist id="opening-ideas">{% for opening in opening_ideas %}<option value="{{ opening }}"></option>{% endfor %}</datalist>
+      <label>{{ t("Bio") }}
+        <textarea name="bio" rows="3" maxlength="1000" placeholder="{{ t('Your side of the story.') }}">{{ profile.bio or '' }}</textarea>
       </label>
-      <label>{{ t("Avatar color") }}
-        <input type="color" name="avatar_color" value="{{ profile.avatar_color }}">
-      </label>
-      <label>{{ t("Custom avatar image") }}
-        <input type="file" name="avatar_upload" accept="image/png,image/jpeg,image/webp,image/gif">
-      </label>
-    </div>
+    </section>
 
-    {% if profile.avatar_upload_data %}
-      <div class="avatar-picker">
-        <span class="avatar-picker-label">{{ t("Uploaded avatar") }}</span>
-        <div class="avatar-choice-grid">
-          <label class="avatar-choice">
-            <input type="radio" name="avatar_icon" value="uploaded" {% if (profile.avatar_icon or 'initials') == 'uploaded' %}checked{% endif %}>
-            <span class="avatar-choice-card" style="background: {{ profile.avatar_color }};">
-              <img src="{{ avatar_asset('uploaded', profile.id) }}" alt="" style="width:100%;height:100%;object-fit:cover;">
-            </span>
-            <span class="avatar-choice-name">{{ t("Use uploaded image") }}</span>
-          </label>
-        </div>
-      </div>
-    {% endif %}
-
-    <div class="avatar-picker">
-      <span class="avatar-picker-label">{{ t("Avatar icon") }}</span>
-      <div class="avatar-choice-grid">
-        {% for code, label in base_avatar_choices %}
-          <label class="avatar-choice">
-            <input type="radio" name="avatar_icon" value="{{ code }}" {% if (profile.avatar_icon or 'initials') == code %}checked{% endif %}>
-            <span class="avatar-choice-card" style="background: {{ profile.avatar_color }};">
-              {% if code == 'initials' %}
-                <span>{{ avatar_initials(profile.name) }}</span>
-              {% else %}
-                <img src="{{ avatar_asset(code, profile.id) }}" alt="">
-              {% endif %}
-            </span>
-            <span class="avatar-choice-name">{{ t(label) }}</span>
-          </label>
-        {% endfor %}
-      </div>
-    </div>
-
-    <div class="avatar-picker">
-      <span class="avatar-picker-label">{{ t("Achievement icons") }}</span>
-      {% if reward_avatar_choices %}
-        <div class="avatar-choice-grid">
-          {% for choice in reward_avatar_choices %}
-            <label class="avatar-choice">
-              <input type="radio" name="avatar_icon" value="{{ choice.code }}" {% if (profile.avatar_icon or 'initials') == choice.code %}checked{% endif %}>
-              <span class="avatar-choice-card" style="background: {{ profile.avatar_color }};">
-                <img src="{{ choice.asset }}" alt="">
-              </span>
-              <span class="avatar-choice-name">{{ choice.label }}</span>
-            </label>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p class="subtle-note">{{ t("No achievement icons unlocked yet.") }}</p>
-      {% endif %}
-    </div>
-
-    <label>{{ t("Bio") }}
-      <textarea name="bio" rows="4" placeholder="{{ t('Tell the group how you play.') }}">{{ profile.bio or '' }}</textarea>
-    </label>
-    <div class="button-row">
+    <div class="save-bar" data-save-bar>
+      <span data-unsaved hidden>{{ t("Not saved yet") }}</span>
       <button class="button" type="submit">{{ icon('check') }}{{ t("Save profile") }}</button>
     </div>
   </form>
-</section>
+</div>
 
-<section class="card" style="margin-top: 1.05rem;">
+<section class="card shelf-card" id="trophies">
   <div class="section-head">
     <div>
-      <p class="eyebrow">{{ t("Achievements") }}</p>
-      <h2>{{ t("Unlocked titles and rewards") }}</h2>
+      <h2>{{ t("Trophy shelf") }}</h2>
+      <p>{{ t("{count} of {total} medals. Tap one for the details.", count=shelf.earned, total=shelf.total) }}</p>
     </div>
-    <span class="chip chip-gold">{{ icon('medal') }}{{ unlocked_achievements | length }}</span>
   </div>
-  {% if unlocked_achievements %}
-    <div class="achievement-grid">
-      {% for achievement in unlocked_achievements %}
-        <article class="achievement-card">
-          <div class="achievement-head">
-            <span class="achievement-icon" style="background: {{ profile.avatar_color }};">
-              <img src="{{ achievement_reward_asset(achievement.achievement_key, achievement.reward_avatar_icon) }}" alt="">
-            </span>
-            <div>
-              <strong>{{ achievement.name }}</strong>
-              <p>{{ achievement.description }}</p>
-            </div>
-          </div>
-          <div class="achievement-card-meta">
-            <span class="chip chip-gold">{{ achievement.reward_title }}</span>
-            {% if achievement.group_name %}
-              <span>{{ achievement.group_name }} · {{ achievement.unlocked_at[:10] }}</span>
-            {% endif %}
-          </div>
-        </article>
-      {% endfor %}
-    </div>
-  {% else %}
-    <div class="empty-state">
-      {{ icon('medal') }}
-      <strong>{{ t("Your achievement shelf is still empty.") }}</strong>
-      <p>{{ t("Your first unlock will appear here.") }}</p>
-    </div>
-  {% endif %}
+  {{ trophy_shelf(shelf, own=true, next_url=url_for('account')) }}
 </section>
+
+<details class="card password-card">
+  <summary>{{ icon('key') }}{{ t("Change password") }}{{ icon('chevron-down') }}</summary>
+  <form method="post" action="{{ url_for('change_password') }}" class="form-card">
+    <input type="text" name="username" value="{{ profile.email }}" autocomplete="username" hidden>
+    <div class="form-grid">
+      <label>{{ t("Current password") }}
+        <input type="password" name="current_password" autocomplete="current-password" required>
+      </label>
+      <label>{{ t("New password") }}
+        <input type="password" name="new_password" minlength="8" autocomplete="new-password" required>
+      </label>
+    </div>
+    <div class="button-row"><button class="button button-secondary" type="submit">{{ t("Save password") }}</button></div>
+  </form>
+</details>
+
+<dialog class="pop crop" data-crop aria-labelledby="crop-title" data-error="{{ t('This picture does not open here. Try a JPEG or PNG.') }}">
+  <h2 id="crop-title">{{ t("Find your good side") }}</h2>
+  <div class="crop-stage"><canvas width="640" height="640" tabindex="0" role="img" aria-label="{{ t('Drag to move the picture. Arrow keys work too.') }}"></canvas></div>
+  <div class="crop-tools">
+    <button class="icon-button" type="button" data-turn="-1" aria-label="{{ t('Turn left') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <input type="range" min="1" max="5" step="0.01" value="1" aria-label="{{ t('Zoom') }}">
+    <button class="icon-button" type="button" data-turn="1" aria-label="{{ t('Turn right') }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="transform: scaleX(-1)"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+  </div>
+  <div class="crop-previews" aria-hidden="true"><canvas width="144" height="144"></canvas><canvas width="80" height="80"></canvas><span>{{ t("How others will see you") }}</span></div>
+  <div class="button-row">
+    <button class="button" type="button" data-crop-done>{{ t("Use this photo") }}</button>
+    <button class="button button-ghost" type="button" data-close>{{ t("Cancel") }}</button>
+  </div>
+</dialog>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='profile.js') }}" defer></script>{% endblock %}

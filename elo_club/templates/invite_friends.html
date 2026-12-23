@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_invite.html" import invite_card with context %}
+{% block title %}{{ t("Invite friends") }} · Lunchbreak ELO{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <div>
+    <h1>{{ t("Invite friends") }}</h1>
+    <p>{{ t("One link per club. More victims, better ratings.") }}</p>
+  </div>
+</section>
+
+<section class="list-stack">
+  {% for invite in invites %}
+    <article class="card">{{ invite_card(invite, invite.group.name) }}</article>
+  {% else %}
+    <article class="card">
+      <div class="empty-state">
+        {{ icon('link') }}
+        <strong>{{ t("No invite links yet") }}</strong>
+        <p>{{ t("Create or join a club first.") }}</p>
+        <a class="button" href="{{ url_for('create_group') }}">{{ t("Create club") }}</a>
+      </div>
+    </article>
+  {% endfor %}
+
+  {% if lan_urls %}
+    <article class="card">
+      <h2 class="card-title">{{ icon('globe') }}{{ t("Running on this computer") }}</h2>
+      <p>{{ t("These links only work on the same network and while this computer is on. Its address can change, and then old links stop working. Host the app online for a permanent address.") }}</p>
+      <div class="list-stack" style="margin-top: 0.7rem;">
+        {% for item in lan_urls %}
+          <div class="invite-link-row">
+            <code>{{ item.url }}</code>
+            <button class="icon-button copy-button" type="button" data-copy="{{ item.url }}" aria-label="{{ t('Copy') }}">{{ icon('copy') }}</button>
+          </div>
+        {% endfor %}
+      </div>
+    </article>
+  {% endif %}
+</section>
+{% endblock %}

@@ -21,7 +21,7 @@ set PORT=5000
 
 echo.
 echo Lunchbreak ELO is starting in LAN mode on http://0.0.0.0:%PORT%
-echo Open the in-app Network page after login to see the LAN or VPN URL to share.
+echo Open the Invite page after login for the link and QR code to share.
 echo.
 
 python app.py

@@ -1,0 +1,15 @@
+{% from "_icons.html" import icon %}
+{% macro invite_card(invite, title) -%}
+  <div class="invite-share">
+    <img class="invite-qr" src="{{ invite.qr }}" alt="{{ t('QR code for the invite link') }}" width="164" height="164">
+    <div class="invite-share-body">
+      <strong>{{ title }}</strong>
+      <p>{{ t("Send this link or let people scan the code. It opens the app and puts them straight into the club.") }}</p>
+      <div class="invite-link-row">
+        <code>{{ invite.url }}</code>
+        <button class="icon-button copy-button" type="button" data-copy="{{ invite.url }}" aria-label="{{ t('Copy') }}">{{ icon('copy') }}</button>
+      </div>
+      <button class="button button-small" type="button" hidden data-share-url="{{ invite.url }}" data-share-title="{{ title }}">{{ icon('link') }}{{ t("Share invite") }}</button>
+    </div>
+  </div>
+{%- endmacro %}

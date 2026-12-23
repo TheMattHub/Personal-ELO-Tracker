@@ -1,0 +1,30 @@
+{# New achievements, one at a time. ``static/celebration.js`` opens it. #}
+{% if pending_achievement_unlocks %}
+{% set shown = pending_achievement_unlocks[:3] %}
+{% set rest = pending_achievement_unlocks | length - shown | length %}
+{% from "_icons.html" import icon %}
+<dialog class="pop celebration" data-celebration aria-labelledby="celebration-title">
+  <div class="celebration-confetti" aria-hidden="true">{% for piece in range(18) %}<i style="--n: {{ piece }}"></i>{% endfor %}</div>
+  <h2 class="eyebrow" id="celebration-title">{{ t("Achievement unlocked") }}</h2>
+  {% for achievement in shown %}
+    <form class="celebration-slide" method="post" action="{{ url_for('wear_achievement') }}" data-slide {% if not loop.first %}hidden{% endif %}>
+      <input type="hidden" name="achievement_key" value="{{ achievement.key }}">
+      <input type="hidden" name="next_url" value="{{ request.full_path if request.query_string else request.path }}">
+      <span class="medal-big" data-medal-spin><img src="{{ achievement_reward_asset(achievement.key) }}" alt=""></span>
+      <h3 class="numeral">{{ t(achievement.name) }}</h3>
+      <p>{{ t(achievement.rule, count=achievement.threshold) }}</p>
+      <div class="button-row">
+        {% if loop.last %}<button class="button" type="button" data-close>{{ t("Awesome") }}</button>
+        {% else %}<button class="button" type="button" data-next>{{ t("Next one") }}</button>{% endif %}
+        <button class="button button-secondary" type="submit" name="as" value="title">{{ t("Wear “{title}”", title=t(achievement.reward_title)) }}</button>
+      </div>
+      {% if loop.length > 1 %}
+        <p class="celebration-count">{{ loop.index }} / {{ loop.length }}{% if not loop.last %} · <button class="text-link" type="button" data-close>{{ t("Skip the applause") }}</button>{% endif %}</p>
+      {% endif %}
+      {% if loop.last and rest %}<p class="celebration-count"><a class="text-link" href="{{ url_for('account') }}#trophies">{{ t("And {count} more on your shelf", count=rest) }}</a></p>{% endif %}
+    </form>
+  {% endfor %}
+</dialog>
+<form method="post" action="{{ url_for('mark_achievement_notifications_read') }}" data-celebration-read hidden></form>
+<script src="{{ url_for('static', filename='celebration.js') }}" defer></script>
+{% endif %}
