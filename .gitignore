@@ -17,6 +17,7 @@ cloudflare/front/public/
 tests/cloudflare/.packages/
 node_modules/
 .wrangler/
+.dev.vars
 .venv-workers/
 python_modules/
 pylock.toml

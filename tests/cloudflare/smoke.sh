@@ -13,9 +13,10 @@ export WRANGLER_SEND_METRICS=false
 [ -d "$front/node_modules" ] || (cd "$front" && npm ci --no-audit --no-fund)
 python3 "$root/scripts/build_cloudflare.py"
 (cd "$app" && uv run pywrangler sync)
+[ -f "$app/.dev.vars" ] || echo "SETUP_CODE=gambit" > "$app/.dev.vars"
 
 (cd "$front" && exec node_modules/.bin/wrangler dev -c wrangler.jsonc -c "$app/wrangler.jsonc" \
-  --var SETUP_CODE:gambit --port "$port" --persist-to "$work/state") > "$work/dev.log" 2>&1 &
+  --port "$port" --persist-to "$work/state") > "$work/dev.log" 2>&1 &
 server=$!
 finish() {
   code=$?
