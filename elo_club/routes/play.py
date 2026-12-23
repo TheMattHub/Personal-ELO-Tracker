@@ -5,7 +5,7 @@ from flask import abort, current_app, flash, g, redirect, render_template, reque
 
 from ..access import group_membership_or_404, login_required
 from ..db import get_db
-from ..definitions import TIME_CONTROL_PRESETS
+from ..definitions import BOARD_MODES, TIME_CONTROL_PRESETS
 from ..invites import share_base_url
 from ..routing import Routes
 from ..services.bots import BOTS, bot_for_page, crowns
@@ -13,6 +13,7 @@ from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 from ..services.play import (
     CLOCK_CHOICES,
+    MODES_BY_ID,
     Outdated,
     PlayError,
     act,
@@ -47,7 +48,11 @@ def group_play(slug: str):
     db = get_db()
     if request.method == "POST":
         opponent = request.form.get("opponent", "")
-        chosen = {"color": request.form.get("color", ""), "clock": request.form.get("clock", "")}
+        chosen = {
+            "color": request.form.get("color", ""),
+            "clock": request.form.get("clock", ""),
+            "variant": request.form.get("variant", "standard"),
+        }
         try:
             if request.form.get("mode") == "computer":
                 game_id = create_bot_game(db, group, g.user["id"], bot=request.form.get("bot", ""), **chosen)
@@ -56,6 +61,7 @@ def group_play(slug: str):
                     db, group, g.user["id"],
                     mode=request.form.get("mode", ""),
                     opponent_id=int(opponent) if opponent.isdecimal() else None,
+                    rated=request.form.get("rated", "1") == "1",
                     **chosen,
                 )
         except PlayError as error:
@@ -79,6 +85,8 @@ def group_play(slug: str):
         opponents=opponents,
         clocks=[presets.get(value) for value in CLOCK_CHOICES],
         chosen_opponent=chosen_opponent,
+        board_modes=BOARD_MODES,
+        modes=MODES_BY_ID,
         mode=mode,
         bots=BOTS,
         crowns=crowns(db, group["id"]),
@@ -90,7 +98,7 @@ def group_play(slug: str):
 def play_lists(slug: str):
     """The game lists of the lobby, which it refreshes by itself."""
     group = group_membership_or_404(slug)
-    return render_template("play/_lists.html", group=group, lists=lobby(get_db(), group["id"], g.user["id"]))
+    return render_template("play/_lists.html", group=group, modes=MODES_BY_ID, lists=lobby(get_db(), group["id"], g.user["id"]))
 
 
 @routes.get("/groups/<slug>/play/<int:game_id>")
@@ -102,7 +110,7 @@ def play_game(slug: str, game_id: int):
     ratings = {row["id"]: row["rating"] for row in get_group_leaderboard(db, group["id"])}
     seat = seat_of(game, g.user["id"])
     stakes = None
-    if seat in ("white", "black") and game["status"] == "playing":
+    if seat in ("white", "black") and game["status"] == "playing" and game["rated"]:
         mine, theirs = (game[f"{color}_user_id"] for color in (seat, "black" if seat == "white" else "white"))
         if mine in ratings and theirs in ratings:
             stakes = rating_stakes(ratings[mine], ratings[theirs], group["default_k_factor"])
@@ -113,6 +121,7 @@ def play_game(slug: str, game_id: int):
         game=game,
         state=game_state(db, game),
         seat=seat,
+        board_mode=MODES_BY_ID[game["variant"]],
         ratings=ratings,
         stakes=stakes,
         link=link,

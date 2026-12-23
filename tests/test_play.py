@@ -12,7 +12,8 @@ from test_foundations import ClubTestCase
 
 from elo_club.db import export_data_snapshot, get_db, import_data_snapshot
 from elo_club.services import play
-from elo_club.services.chess_rules import IllegalMove, Position, ending, parse_square, replay, square_name
+from elo_club.services.chess_rules import IllegalMove, Position, ending, parse_square, square_name
+from elo_club.services.chess_variants import replay
 from elo_club.services.openings import OPENINGS, find_opening
 
 JSON = {"Accept": "application/json"}
@@ -41,7 +42,7 @@ class RulesTests(unittest.TestCase):
             ("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 3, 9467),
             ("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 3, 62379),
         ):
-            self.assertEqual(count_positions(Position.from_fen(fen), depth), expected, fen)
+            self.assertEqual(count_positions(Position(fen), depth), expected, fen)
 
     def test_notation(self):
         for fen, move, expected in (
@@ -53,16 +54,16 @@ class RulesTests(unittest.TestCase):
             ("3r3k/4P3/8/8/8/8/8/K7 w - - 0 1", "e7d8q", "exd8=Q+"),
             ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6", "exd6"),
         ):
-            self.assertEqual(Position.from_fen(fen).play(move), expected)
+            self.assertEqual(Position(fen).play(move), expected)
         for bad in ("e2e5", "e7e5", "", "banana", "e2e4q"):
             with self.assertRaises(IllegalMove):
                 Position().play(bad)
 
     def test_endings(self):
         def reason(fen):
-            return ending([Position.from_fen(fen)])
+            return (ending([Position(fen)]) or [None])[0]
 
-        self.assertEqual(ending(replay(SCHOLARS_MATE)), "checkmate")
+        self.assertEqual(ending(replay(SCHOLARS_MATE)), ("checkmate", "white"))
         self.assertEqual(reason("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"), "stalemate")
         self.assertEqual(reason("7k/8/6K1/8/8/8/8/6N1 b - - 0 1"), "material")
         self.assertEqual(reason("5b1k/8/6K1/8/8/8/8/2B5 b - - 0 1"), "material")
@@ -70,7 +71,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(reason("7k/8/6K1/8/8/8/8/R7 b - - 100 90"), "fifty")
         shuffle = "g1f3 g8f6 f3g1 f6g8".split()
         self.assertIsNone(ending(replay(shuffle * 2)[:-1]))
-        self.assertEqual(ending(replay(shuffle * 2)), "repetition")
+        self.assertEqual(ending(replay(shuffle * 2)), ("repetition", "draw"))
 
     def test_openings_are_playable_lines(self):
         for line in OPENINGS:
@@ -187,7 +188,7 @@ class BoardTests(BoardTestCase):
         self.assertEqual(self.query("SELECT confirmation_status FROM matches")[0]["confirmation_status"], "confirmed")
 
     def test_time_out_against_a_lone_king_is_a_draw(self):
-        self.assertFalse(Position.from_fen("7k/8/8/8/8/8/8/K6R w - - 0 1").can_win(False))
+        self.assertFalse(Position("7k/8/8/8/8/8/8/K6R w - - 0 1").can_win(False))
         path = self.started()
         self.play(path, ["e2e4", "e7e5"], self.alice, self.ben)
         self.now += 301_000

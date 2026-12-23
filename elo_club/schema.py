@@ -270,6 +270,9 @@ CREATE TABLE IF NOT EXISTS live_games (
     rematch_id INTEGER,
     white_suit TEXT,
     black_suit TEXT,
+    variant TEXT NOT NULL DEFAULT 'standard',
+    start_fen TEXT,
+    rated INTEGER NOT NULL DEFAULT 1,
     -- Who the computer plays as, see services/bots.py. Its seat has no user. "helped" counts
     -- hints and take-backs: with help there is no crown.
     bot TEXT,
@@ -416,6 +419,9 @@ ADDED_COLUMNS = [
     ("challenges", "source", "TEXT NOT NULL DEFAULT 'manual'"),
     ("live_games", "white_suit", "TEXT"),
     ("live_games", "black_suit", "TEXT"),
+    ("live_games", "variant", "TEXT NOT NULL DEFAULT 'standard'"),
+    ("live_games", "start_fen", "TEXT"),
+    ("live_games", "rated", "INTEGER NOT NULL DEFAULT 1"),
     ("live_games", "bot", "TEXT"),
     ("live_games", "helped", "INTEGER NOT NULL DEFAULT 0"),
 ]

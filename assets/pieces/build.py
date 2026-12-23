@@ -454,9 +454,40 @@ def arcade_king():
     return cubes(layers)
 
 
+# --- Duck chess ---------------------------------------------------------------------------------------
+# One rubber duck for every look. Slots: 0 rubber, 1 bill, 2 eye, 3 gleam.
+
+
+def duck_duck():
+    def shape(p):
+        body = blob(p, (0, -0.02, 0.2), 0.3, (0.9, 1.12, 0.68))
+        tail = limb(p, (0, -0.2, 0.26), (0, -0.4, 0.42), 0.13, 0.025)
+        neck = limb(p, (0, 0.1, 0.3), (0, 0.13, 0.5), 0.15, 0.15)
+        head = blob(p, (0, 0.14, 0.6), 0.205)
+        whole = blend(blend(body, tail, 0.12), blend(neck, head, 0.06), 0.08)
+        for side in (-1, 1):
+            wing = limb(p, (side * 0.25, 0.08, 0.25), (side * 0.29, -0.2, 0.3), 0.09, 0.03)
+            whole = blend(whole, wing, 0.03)
+        return np.maximum(whole, 0.012 - p[..., 2])
+
+    def bill(p):
+        upper = blob(p, (0, 0.35, 0.585), 0.1, (1.05, 1.0, 0.32))
+        lower = blob(p, (0, 0.33, 0.55), 0.075, (0.95, 1.0, 0.3))
+        return blend(upper, lower, 0.015)
+
+    parts = [
+        soft(shape, ((-0.42, -0.5, -0.02), (0.42, 0.42, 0.84)), 0, triangles=2600),
+        soft(bill, ((-0.16, 0.2, 0.48), (0.16, 0.5, 0.66)), 1, resolution=0.012, triangles=500),
+    ]
+    for side in (-1, 1):
+        parts.append(ball(0.036, 2, side * 0.105, 0.3, 0.665, detail=9))
+        parts.append(ball(0.012, 3, side * 0.108, 0.331, 0.68, detail=6))
+    return parts
+
+
 # --- Files --------------------------------------------------------------------------------------------
 
-NAMES = {"p": "pawn", "n": "knight", "b": "bishop", "r": "rook", "q": "queen", "k": "king"}
+NAMES = {"p": "pawn", "n": "knight", "b": "bishop", "r": "rook", "q": "queen", "k": "king", "d": "duck"}
 
 
 def reorder(indices, count: int):
@@ -496,7 +527,7 @@ def pack(mesh: dict) -> tuple[dict, bytes]:
 
 def build(name: str) -> None:
     header, body = {}, b""
-    for piece in PIECES:
+    for piece in ("d",) if name == "duck" else PIECES:
         reset()
         if name in cards.SUITS:
             tools = (horse_head, mane) if piece == "n" else ()
@@ -517,5 +548,5 @@ def build(name: str) -> None:
 
 
 if __name__ == "__main__":
-    for chosen in sys.argv[1:] or ("club", "lunch", "pals", "arcade", *cards.SUITS):
+    for chosen in sys.argv[1:] or ("club", "lunch", "pals", "arcade", "duck", *cards.SUITS):
         build(chosen)

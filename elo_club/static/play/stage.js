@@ -77,6 +77,8 @@ export class Stage {
     this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.suits = { white: "denari", black: "bastoni" };
     this.actors = new Map(); // square -> actor
+    this.duck = null; // It belongs to nobody, so it is not among the actors.
+    this.zone = null; // { kind, squares } marked for the whole game.
     this.extras = new Set(); // things that only exist during an animation
     this.tasks = new Set();
     this.time = 0;
@@ -164,6 +166,12 @@ export class Stage {
         })),
       };
     });
+    if (this.addresses.sets.duck && !this.duckling) {
+      this.duckling = this.models.loadSet(this.addresses.sets.duck).then(({ d }) => ({
+        shape: this.models.dress(THREE, d, this.looks.DUCK), material: this.models.material(THREE, { rim: 0.12 }),
+      }));
+    }
+    this.duckWear = this.duckling && (await this.duckling);
     this.alive = ["food", "jelly", "cards"].includes(look.kind);
     this.buildBoard();
     this.bits.dress(look.kind, flavour);
@@ -336,6 +344,41 @@ export class Stage {
     if (actor.fallen) this.moves.lie(this, actor);
   }
 
+  /* The duck wanders over the board on its own. */
+  placeDuck(square) {
+    const { THREE } = this;
+    if (!square || !this.duckWear) {
+      if (this.duck) this.scene.remove(this.duck.root);
+      this.duck = null;
+      return null;
+    }
+    const from = this.duck?.square ?? null;
+    if (!this.duck) {
+      const root = new THREE.Group();
+      const body = new THREE.Group();
+      const mesh = new THREE.Mesh(this.duckWear.shape, this.duckWear.material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.scale.setScalar(1.08);
+      root.add(body.add(mesh));
+      this.scene.add(root);
+      this.duck = { root, body, mesh, height: 0.9, color: "d", type: "duck" };
+    }
+    this.duck.square = square;
+    if (from !== square) this.duck.askew = (((square.charCodeAt(0) * 5 + Number(square[1]) * 3) % 7) - 3) * 0.25;
+    this.restDuck();
+    return from === square ? null : { from };
+  }
+
+  restDuck() {
+    if (!this.duck) return;
+    const { x, z } = place(this.duck.square);
+    this.duck.root.position.set(x, 0, z);
+    this.duck.body.position.set(0, 0, 0);
+    this.duck.body.scale.set(1, 1, 1);
+    this.duck.body.quaternion.identity();
+    this.duck.heading = null;
+  }
+
   remove(actor) {
     this.scene.remove(actor.root);
   }
@@ -362,6 +405,7 @@ export class Stage {
     for (const task of this.tasks) if (task.name !== "camera") this.tasks.delete(task);
     for (const extra of [...this.extras]) this.dropExtra(extra);
     for (const actor of this.actors.values()) this.rest(actor);
+    this.restDuck();
     Object.assign(this.view, { shake: 0, near: 0 });
     this.carried = null;
     this.selected = null;
@@ -370,8 +414,10 @@ export class Stage {
   }
 
   /* position: Map of square -> { color, type }. story says what happened since the last one. */
-  show(position, { move = null, lastMove = [], check = null, fallen = null, start = false, ending = null, hurry = 1 } = {}) {
+  show(everything, { move = null, lastMove = [], check = null, checks = 0, fallen = null, start = false, ending = null, hurry = 1 } = {}) {
     if (!this.costumes) return;
+    const position = new Map([...everything].filter(([, piece]) => piece.type !== "duck"));
+    const duckSquare = [...everything].find(([, piece]) => piece.type === "duck")?.[0];
     const first = !this.actors.size;
     this.settle();
     this.pace = hurry;
@@ -379,25 +425,29 @@ export class Stage {
     this.checked = check;
     const before = this.actors;
     const after = new Map();
-    const cast = { mover: null, victim: null, rook: null, strays: [] };
-    if (move && !first && before.get(move.from)?.color === move.color) {
+    const cast = { mover: null, victim: null, rook: null, blast: [], strays: [] };
+    if (move?.from && !first && before.get(move.from)?.color === move.color) {
       const mover = before.get(move.from);
-      const victimSquare = move.captured && (move.flags.includes("e") ? move.to[0] + move.from[1] : move.to);
       cast.mover = mover;
-      if (victimSquare && before.has(victimSquare)) {
-        cast.victim = before.get(victimSquare);
-        before.delete(victimSquare);
+      if (move.capturedAt && before.has(move.capturedAt)) {
+        cast.victim = before.get(move.capturedAt);
+        before.delete(move.capturedAt);
       }
       before.delete(move.from);
-      before.set(move.to, mover);
-      if (/[kq]/.test(move.flags)) {
-        const rank = move.to[1];
-        const [from, to] = move.flags.includes("k") ? [`h${rank}`, `f${rank}`] : [`a${rank}`, `d${rank}`];
-        cast.rook = before.get(from);
-        cast.rookFrom = from;
-        before.delete(from);
-        before.set(to, cast.rook);
+      if (move.rook) {
+        cast.rook = before.get(move.rook.from);
+        cast.rookFrom = move.rook.from;
+        before.delete(move.rook.from);
+        before.set(move.rook.to, cast.rook);
       }
+      /* What explodes leaves the board now, but stays in sight until it does. */
+      for (const square of move.blast) {
+        const actor = square === move.to ? mover : before.get(square);
+        before.delete(square);
+        if (actor) cast.blast.push(actor);
+      }
+      if (!move.blast.length) before.set(move.to, mover);
+      for (const actor of cast.blast) this.extra(actor.root, false);
     }
     const arriving = [];
     for (const [square, piece] of position) {
@@ -416,7 +466,8 @@ export class Stage {
       } else {
         const actor = this.actor(piece.type, piece.color, square);
         after.set(square, actor);
-        if (!first) cast.strays.push({ actor, from: null });
+        if (move?.drop && move.to === square) cast.dropped = actor;
+        else if (!first) cast.strays.push({ actor, from: null });
       }
     }
     for (const actor of before.values()) this.remove(actor);
@@ -427,11 +478,13 @@ export class Stage {
       if (actor === cast.mover && !cast.victim && actor.type !== position.get(square).type && !move.promotion) this.wear(actor, position.get(square).type);
     }
     this.actors = after;
+    const duck = this.placeDuck(duckSquare);
     for (const actor of after.values()) if (actor !== cast.mover && actor !== cast.rook) this.rest(actor);
     this.markSquares();
     if (this.calm) {
       if (cast.victim) this.remove(cast.victim);
-      if (cast.mover) this.wear(cast.mover, position.get(move.to).type);
+      for (const actor of cast.blast) this.dropExtra(actor.root);
+      if (cast.mover && !cast.blast.length) this.wear(cast.mover, position.get(move.to).type);
       for (const actor of after.values()) {
         actor.fallen = actor.square === fallen;
         const from = actor.root.position.clone();
@@ -442,9 +495,10 @@ export class Stage {
     }
     if (first) {
       if (start) this.moves.arrive(this);
-    } else if (cast.mover) this.moves.perform(this, { ...cast, move, check, ending, type: position.get(move.to).type });
+    } else if (cast.mover || cast.dropped) this.moves.perform(this, { ...cast, move, check, checks, ending, duck, type: position.get(move.to)?.type });
     else {
       for (const { actor, from } of cast.strays) this.moves.glide(this, actor, from);
+      if (duck) this.moves.quack(this, duck.from);
       if (ending) this.moves.finish(this, ending);
     }
   }
@@ -480,9 +534,32 @@ export class Stage {
         context.fillRect(0, 0, 128, 128);
       }),
     };
+    pictures.flag = draw((context) => {
+      context.fillStyle = "#fff";
+      for (let i = 0; i < 16; i += 1) if ((i + Math.floor(i / 4)) % 2) context.fillRect((i % 4) * 32, Math.floor(i / 4) * 32, 32, 32);
+    });
+    pictures.crown = draw((context) => {
+      context.strokeStyle = context.fillStyle = "#ffb300";
+      context.lineWidth = 9;
+      context.beginPath();
+      context.roundRect(8, 8, 112, 112, 12);
+      context.stroke();
+      context.globalAlpha = 0.4;
+      context.fill();
+      context.globalAlpha = 1;
+      context.beginPath();
+      for (const [x, y] of [[32, 88], [26, 44], [47, 62], [64, 34], [81, 62], [102, 44], [96, 88]]) context.lineTo(x, y);
+      context.closePath();
+      context.strokeStyle = "#4a2a0c";
+      context.lineJoin = "round";
+      context.stroke();
+      context.fillStyle = "#ffd451";
+      context.fill();
+    });
     this.pictures = pictures;
     const flat = new THREE.PlaneGeometry(1, 1);
     const kinds = {
+      hill: ["crown", "#ffffff", 0.9], finish: ["flag", "#fff6e0", 0.6],
       last: ["fill", "#ffc531", 0.42], selected: ["fill", "#ffc531", 0.8], over: ["frame", "#ffffff", 0.95],
       target: ["dot", "#ffd451", 0.95], capture: ["ring", "#ff4a3d", 0.95], check: ["glow", "#ff2a2a", 0.95], focus: ["frame", "#2b1a10", 1],
     };
@@ -498,10 +575,11 @@ export class Stage {
   /* Everything that is drawn flat on squares, from what the board knows now. */
   markSquares() {
     const wanted = [];
+    for (const square of this.zone?.squares ?? []) wanted.push([this.zone.kind, square]);
     for (const square of this.lastMove ?? []) wanted.push(["last", square]);
     if (this.checked) wanted.push(["check", this.checked]);
     if (this.selected) wanted.push(["selected", this.selected]);
-    for (const square of this.targets ?? []) wanted.push([this.actors.has(square) ? "capture" : "target", square]);
+    for (const square of this.targets ?? []) wanted.push([this.actors.has(square) && this.actors.get(square).color !== this.actors.get(this.selected)?.color ? "capture" : "target", square]);
     if (this.over) wanted.push(["over", this.over]);
     if (this.cursor) wanted.push(["focus", this.cursor]);
     while (this.markPool.length < wanted.length) {
@@ -716,6 +794,7 @@ export class Stage {
     const { distance, middle } = this.fit(base);
     const tilt = Math.min(1.5, Math.max(0.35, base + view.tilt - view.near * 0.28));
     const { turn } = view;
+    if (this.duck) this.duck.mesh.rotation.y = this.duck.heading ?? turn + Math.PI + this.duck.askew;
     const far = distance * view.zoom * (1 - 0.42 * view.near);
     const shake = view.shake;
     const centre = new this.THREE.Vector3(Math.sin(view.turn) * middle, 0, Math.cos(view.turn) * middle).lerp(view.focus, view.near * 0.75);

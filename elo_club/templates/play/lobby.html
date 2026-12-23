@@ -31,6 +31,19 @@
       </label>
     </fieldset>
 
+    <fieldset>
+      <legend>{{ t("What are you playing?") }}</legend>
+      <div class="play-picks">
+        {% for board_mode in board_modes %}
+        <label class="play-pick">
+          <input type="radio" name="variant" value="{{ board_mode.id }}" data-pitch="{{ t(board_mode.pitch) }}" {% if loop.first %}checked{% endif %}>
+          <span><i aria-hidden="true">{{ board_mode.icon }}</i>{{ t(board_mode.name) }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="play-pitch" data-pitch-text aria-live="polite">{{ t(board_modes[0].pitch) }}</p>
+    </fieldset>
+
     <fieldset data-against="computer" {% if mode != 'computer' %}hidden disabled{% endif %}>
       <legend>{{ t("Who is in the kitchen?") }}</legend>
       {{ bot_cards(bots, crowns) }}
@@ -70,6 +83,18 @@
         {% for value, label in [('random', t("Surprise me")), ('white', t("White")), ('black', t("Black"))] %}
         <label class="play-pick">
           <input type="radio" name="color" value="{{ value }}" {% if value == 'random' %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset data-against="people" {% if mode == 'computer' %}hidden disabled{% endif %}>
+      <legend>{{ t("Does it count?") }}</legend>
+      <div class="play-picks">
+        {% for value, label in [('1', t("For the ELO")), ('0', t("Just for fun"))] %}
+        <label class="play-pick">
+          <input type="radio" name="rated" value="{{ value }}" {% if value == '1' %}checked{% endif %}>
           <span>{{ label }}</span>
         </label>
         {% endfor %}

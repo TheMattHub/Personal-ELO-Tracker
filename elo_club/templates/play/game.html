@@ -22,7 +22,7 @@
   'osteria': ['#f8ebcb', '#b5342f'], 'piazza': ['#fdf4dc', '#2f78b8'], 'notte': ['#d9ccb0', '#2c2440'],
 } %}
 {% set play_file = namespace(sets={}, modules={}) %}
-{% for set in ['club', 'lunch', 'pals', 'arcade', 'coppe', 'spade', 'denari', 'bastoni'] %}{% set _ = play_file.sets.update({set: url_for('static', filename='play/sets/' ~ set ~ '.bin')}) %}{% endfor %}
+{% for set in ['club', 'lunch', 'pals', 'arcade', 'coppe', 'spade', 'denari', 'bastoni'] + (['duck'] if game.variant == 'duck' else []) %}{% set _ = play_file.sets.update({set: url_for('static', filename='play/sets/' ~ set ~ '.bin')}) %}{% endfor %}
 {% for name, file in {'three': 'three-0.188.0', 'models': 'models', 'looks': 'looks', 'moves': 'moves', 'bits': 'bits', 'stage': 'stage'}.items() %}{% set _ = play_file.modules.update({name: url_for('static', filename='play/' ~ file ~ '.js')}) %}{% endfor %}
 {% set parts = dict(play_file.modules, sets=play_file.sets) %}
 
@@ -36,10 +36,11 @@
   {% endif %}
   <div class="play-bar-text">
     <strong>{{ game[color ~ '_name'] or game.invited_name or t("Empty chair") }}</strong>
-    <small>{% if id in ratings %}{{ ratings[id] | round | int }}{% elif bot and color == bot_color %}{{ chillies(bot.heat) }}{% endif %} <span class="play-taken" data-taken="{{ color }}"></span></small>
+    <small>{% if id in ratings %}{{ ratings[id] | round | int }}{% elif bot and color == bot_color %}{{ chillies(bot.heat) }}{% endif %} <span class="play-taken" data-taken="{{ color }}"></span>{% if game.variant == 'threecheck' %}<span class="play-checks" data-checks="{{ color }}" role="img"></span>{% endif %}</small>
   </div>
   {% if bot and color == bot_color %}<span class="play-bubble" data-bubble role="status" hidden></span>{% endif %}
   <time class="play-clock" data-clock="{{ color }}" {% if not game.base_seconds or color == bot_color %}hidden{% endif %}></time>
+  {% if game.variant == 'crazyhouse' %}<div class="play-pocket" data-pocket="{{ color }}" role="group" aria-label="{{ t('Pieces to drop') }}"></div>{% endif %}
 </div>
 {% endmacro %}
 
@@ -67,7 +68,12 @@
   'white': t("White"),
   'black': t("Black"),
   'resign': t("{name} resigns"),
-  'pieces': {'p': t("pawn"), 'n': t("knight"), 'b': t("bishop"), 'r': t("rook"), 'q': t("queen"), 'k': t("king")},
+  'pieces': {'p': t("pawn"), 'n': t("knight"), 'b': t("bishop"), 'r': t("rook"), 'q': t("queen"), 'k': t("king"), 'duck': t("duck")},
+  'duck_now': t("Now put the duck somewhere annoying"),
+  'duck_there': t("Not there. Pick the square again."),
+  'drop': t("Drop a {piece}"),
+  'checks': t("{count} of 3 checks given"),
+  'casual': t("Just for fun. The ELO looks away."),
   'reasons': {
     'checkmate': t("Checkmate. The king has left the building."),
     'resignation': t("By resignation. Dignity partly intact."),
@@ -78,6 +84,15 @@
     'repetition': t("Same position three times. We get it."),
     'fifty': t("Fifty moves without progress. Lunch is over."),
     'agreement': t("Agreed. How very civilised."),
+    'hill': t("The king is on the hill. Lovely view."),
+    'three_checks': t("Three checks. Rude, but effective."),
+    'explosion': t("The king exploded. Please mind the crater."),
+    'king_taken': t("The king was taken. The duck saw everything."),
+    'all_gone': t("Everything is gone. Congratulations on losing."),
+    'stuck_wins': t("No moves left, which wins here."),
+    'horde_eaten': t("The horde has been eaten. All 36 of them."),
+    'race': t("First across the line. No photo needed."),
+    'race_tied': t("Both kings made it. Photo finish."),
   },
 } %}
 {% if bot %}{% set _ = texts.update({
@@ -87,10 +102,11 @@
   'hint': t("Try the {piece} from {from} to {to}"),
   'no_draw': t("A draw? Not on my table."),
 }) %}{% endif %}
-<div class="play-game" data-play-game
+<div class="play-game play-{{ game.variant }}" data-play-game
   data-url="{{ url_for('play_game', slug=group.slug, game_id=game.id) }}"
   data-games-url="{{ url_for('group_play', slug=group.slug) }}"
   data-board-src="{{ url_for('static', filename='play/board.js') }}"
+  data-rules-src="{{ url_for('static', filename='play/rules.js') }}"
   data-sounds-src="{{ url_for('static', filename='play/sounds.js') }}"
   data-parts='{{ parts | tojson }}'
   data-seat="{{ seat or '' }}"
@@ -165,6 +181,8 @@
     </p>
     {% endif %}
 
+    {% if not game.rated and not bot and seat and game.status == 'playing' %}<p class="play-stakes" data-while-playing>{{ t("Just for fun. The ELO looks away.") }}</p>{% endif %}
+
     <div class="play-tools">
       <button class="icon-button" type="button" data-step="first" aria-label="{{ t('First move') }}">⏮</button>
       <button class="icon-button" type="button" data-step="back" aria-label="{{ t('Previous move') }}">◀</button>
@@ -202,6 +220,15 @@
       <button class="button button-small button-ghost" type="button" data-ask="resign" data-after-start>{{ icon('flag') }}{{ t("Resign") }}</button>
       <button class="button button-small button-ghost" type="button" data-do="cancel" data-before-start>{{ t("Call it off") }}</button>
     </div>
+    {% endif %}
+
+    {% if board_mode.rules %}
+    <details class="card play-rules" {% if game.status == 'waiting' or not game.moves %}open{% endif %}>
+      <summary><span aria-hidden="true">{{ board_mode.icon }}</span><strong>{{ t(board_mode.name) }}</strong><small>{{ t("How it works") }}</small></summary>
+      <ul>
+        {% for rule in board_mode.rules %}<li>{{ t(rule) }}</li>{% endfor %}
+      </ul>
+    </details>
     {% endif %}
   </aside>
 
