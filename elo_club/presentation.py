@@ -97,6 +97,13 @@ def build_time_control_label(base_seconds: int | None, increment_seconds: int | 
     return label
 
 
+def clock_name(base_seconds: int, increment_seconds: int) -> str:
+    """Such as "Blitz 5+3". The kind follows the length of a game of 40 moves, like on Lichess."""
+    length = base_seconds + 40 * increment_seconds
+    kind = "Bullet" if length < 180 else "Blitz" if length < 480 else "Rapid" if length < 1500 else "Classical"
+    return f"{kind} {base_seconds // 60}+{increment_seconds}"
+
+
 def time_control_label(match_row) -> str | None:
     return build_time_control_label(
         row_value(match_row, "time_control_base_seconds"),
