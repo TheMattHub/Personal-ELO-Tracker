@@ -649,6 +649,7 @@ export class Stage {
 
   orbit(dx, dy) {
     const { view } = this;
+    if ([...this.tasks].some((task) => task.name === "camera")) return; // On its way to the other side.
     view.turn = Math.max(this.home - 1.1, Math.min(this.home + 1.1, view.turn - dx * 0.006));
     view.tilt = Math.max(-0.55, Math.min(0.5, view.tilt + dy * 0.005));
     this.wake();

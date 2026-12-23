@@ -49,7 +49,6 @@ export class Board {
     root.addEventListener("pointermove", (event) => this.pull(event));
     root.addEventListener("pointerup", (event) => this.drop(event));
     root.addEventListener("pointercancel", (event) => this.cancel(event));
-    root.addEventListener("dblclick", (event) => { if (this.stage && !this.targets(this.squareOf(event))) this.stage.recentre(); });
     root.addEventListener("focusin", (event) => { if (event.target.matches(":focus-visible")) this.stage?.point(event.target.dataset.square); });
     root.addEventListener("focusout", () => this.stage?.point(null));
   }
@@ -179,6 +178,11 @@ export class Board {
       return;
     }
     const square = this.squareOf(event);
+    /* Not every phone reports double taps, so they are timed here. */
+    if (!square || !(this.targets(square) || this.selected)) {
+      if (event.timeStamp - (this.tapped ?? -1000) < 400) this.stage?.recentre();
+      this.tapped = event.timeStamp;
+    }
     if (!square) {
       this.select(null);
       return;
