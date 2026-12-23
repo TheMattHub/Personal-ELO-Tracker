@@ -46,11 +46,14 @@ person=(--data-urlencode "name=Matteo" --data "email=admin@elo.test&password=pas
 check "wrong setup code" 200 "$(post "${person[@]}" --data setup_code=wrong "$base/register")"
 check "sign up" 302 "$(post "${person[@]}" --data setup_code=gambit "$base/register")"
 # The cookie is marked Secure and this address is plain http, so pass it by hand.
-cookie="$(awk '$6 == "session" { print "session=" $7 }' "$work/jar")"
+session() { awk '$6 == "session" { print "session=" $7 }' "$work/jar"; }
+cookie="$(session)"
 check "account page" 200 "$(status -H "Cookie: $cookie" "$base/account")"
 check "forged request" 403 "$(status -H "Cookie: $cookie" -H "Sec-Fetch-Site: cross-site" --data name=x "$base/groups/create")"
-check "import" 302 "$(status -H "Cookie: $cookie" -H "Sec-Fetch-Site: same-origin" \
+check "import" 302 "$(status -c "$work/jar" -H "Cookie: $cookie" -H "Sec-Fetch-Site: same-origin" \
   -F "snapshot_file=@$root/demo-data/sample-snapshot.json" "$base/system/data")"
+# The import gives the admin a new id, and with it a new session.
+cookie="$(session)"
 check "import kept" 200 "$(status -H "Cookie: $cookie" "$base/system/data")"
 check "matches imported" 1 "$(curl --silent -H "Cookie: $cookie" "$base/system/data" | grep -c -m1 'Lunch Break Chess Club')"
 echo "Cloudflare smoke test passed"
