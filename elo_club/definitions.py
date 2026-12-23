@@ -14,6 +14,114 @@ TIME_CONTROL_PRESETS = [
     {"value": "1800|0", "label": "Classical 30+0", "base_seconds": 1800, "increment_seconds": 0},
 ]
 
+# The modes of the in-app board, in the order in which they are offered. Their rules are in
+# services/chess_variants.py and static/play/rules.js.
+BOARD_MODES = [
+    {
+        "id": "standard",
+        "icon": "♟️",
+        "name": "Classic",
+        "pitch": "The one your grandfather cheated at.",
+        "rules": [],
+    },
+    {
+        "id": "kingofthehill",
+        "icon": "⛰️",
+        "name": "King of the Hill",
+        "pitch": "Walk your king to the middle and win.",
+        "rules": [
+            "The first king on one of the four middle squares wins.",
+            "Checkmate still works. So does walking into one.",
+        ],
+    },
+    {
+        "id": "atomic",
+        "icon": "💥",
+        "name": "Atomic",
+        "pitch": "Every capture explodes. Stand back.",
+        "rules": [
+            "Whoever takes blows up, with the victim and every piece around it. Pawns next to it survive.",
+            "Blow up the other king to win. You may not blow up your own.",
+            "Kings cannot take, so a king next to the other king is safe from check.",
+        ],
+    },
+    {
+        "id": "duck",
+        "icon": "🦆",
+        "name": "Duck chess",
+        "pitch": "There is a rubber duck on the board. It blocks everything.",
+        "rules": [
+            "After your move, put the duck on any empty square. It has to move every time.",
+            "Nothing goes through the duck. Knights jump over it.",
+            "There is no check. Take the king to win, and mind your own.",
+            "Whoever cannot move wins.",
+        ],
+    },
+    {
+        "id": "crazyhouse",
+        "icon": "🪂",
+        "name": "Crazyhouse",
+        "pitch": "Pieces you take work for you now.",
+        "rules": [
+            "Taken pieces change sides and wait next to your name.",
+            "Instead of moving, tap one and drop it on an empty square.",
+            "Pawns cannot land on the first or the last row.",
+        ],
+    },
+    {
+        "id": "threecheck",
+        "icon": "⚡",
+        "name": "Three-check",
+        "pitch": "Give check three times and win.",
+        "rules": [
+            "The third check wins on the spot.",
+            "Everything else is normal chess, only ruder.",
+        ],
+    },
+    {
+        "id": "antichess",
+        "icon": "🙃",
+        "name": "Antichess",
+        "pitch": "Lose everything first. Finally, your kind of game.",
+        "rules": [
+            "If you can take, you must.",
+            "You win when you have no pieces or no moves left.",
+            "The king is just another piece. No check, no castling, and pawns may become kings.",
+        ],
+    },
+    {
+        "id": "chess960",
+        "icon": "🎲",
+        "name": "Chess960",
+        "pitch": "The back row is shuffled. Your openings are worthless.",
+        "rules": [
+            "Both sides get the same random back row.",
+            "To castle, move the king onto its own rook. They end up where they always do.",
+        ],
+    },
+    {
+        "id": "horde",
+        "icon": "🐜",
+        "name": "Horde",
+        "pitch": "36 pawns against an army.",
+        "rules": [
+            "White has 36 pawns and no king. White wins by checkmate.",
+            "Black wins by eating every last one.",
+        ],
+    },
+    {
+        "id": "racingkings",
+        "icon": "🏁",
+        "name": "Racing Kings",
+        "pitch": "First king to the far side wins. No pushing.",
+        "rules": [
+            "Bring your king to the last row before the other one.",
+            "Giving check is not allowed.",
+            "If White arrives first, Black gets one move to draw.",
+        ],
+    },
+]
+
 TREAT_UNIT_VALUES = {
     "coffee": 1,
     "pizza": 10,

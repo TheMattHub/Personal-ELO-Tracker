@@ -25,9 +25,17 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
   exports will miss it.
 - `elo_club/storage.py`: the two databases, a SQLite file and a Cloudflare Durable Object.
 - `elo_club/access.py`, `security.py`, `invites.py`: who may do what.
-- `elo_club/services/play.py`, `chess_rules.py`, `static/play/`: the in-app board. The
-  server checks every move and clock; the browser uses chess.js only to show legal moves.
-  Hosted, `cloudflare/front/src/live-game.js` pushes changes. Elsewhere the page polls.
+- `elo_club/services/play.py`, `static/play/`: the in-app board. The server checks every move and
+  clock. Hosted, `cloudflare/front/src/live-game.js` pushes changes. Elsewhere the page polls.
+- The rules exist twice, and must agree: `chess_rules.py` with `chess_variants.py` on the server,
+  `static/play/rules.js` in the browser. `tests/test_variants.py` plays random games with both.
+  A new mode is a class in each, an entry in `BOARD_MODES` (`definitions.py`) and its endings in
+  `game.html`. Moves are UCI text, plus `N@f3` (drop), `e2e4@d5` (duck) and king-takes-rook
+  castling in Chess960. A game with `rated = 0` never becomes a match.
+- The computer opponents: `elo_club/services/bots.py` (who they are, how strong), `static/play/bot.js`
+  (when they move and talk), `static/play/brain.js` (the chess engine, in a Web Worker on the player's
+  phone). Their games have `live_games.bot`, never become a match and never touch the ELO. After a change
+  to their strength, run `node scripts/bot_ladder.mjs`.
 - The 3D board, all in `static/play/`: `stage.js` (scene, camera, touch), `moves.js` (animations
   per piece and per set), `looks.js` (colours of each look), `bits.js` (particles), `sounds.js`.
   They get each other and their URLs from `game.js`: a plain `import` between them would miss the

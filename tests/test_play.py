@@ -11,8 +11,10 @@ from unittest import mock
 from test_foundations import ClubTestCase
 
 from elo_club.db import export_data_snapshot, get_db, import_data_snapshot
+from elo_club.definitions import BOARD_MODES
 from elo_club.services import play
-from elo_club.services.chess_rules import IllegalMove, Position, ending, parse_square, replay, square_name
+from elo_club.services.chess_rules import IllegalMove, Position, ending, parse_square, square_name
+from elo_club.services.chess_variants import replay
 from elo_club.services.openings import OPENINGS, find_opening
 
 JSON = {"Accept": "application/json"}
@@ -41,7 +43,7 @@ class RulesTests(unittest.TestCase):
             ("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 3, 9467),
             ("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 3, 62379),
         ):
-            self.assertEqual(count_positions(Position.from_fen(fen), depth), expected, fen)
+            self.assertEqual(count_positions(Position(fen), depth), expected, fen)
 
     def test_notation(self):
         for fen, move, expected in (
@@ -53,16 +55,16 @@ class RulesTests(unittest.TestCase):
             ("3r3k/4P3/8/8/8/8/8/K7 w - - 0 1", "e7d8q", "exd8=Q+"),
             ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6", "exd6"),
         ):
-            self.assertEqual(Position.from_fen(fen).play(move), expected)
+            self.assertEqual(Position(fen).play(move), expected)
         for bad in ("e2e5", "e7e5", "", "banana", "e2e4q"):
             with self.assertRaises(IllegalMove):
                 Position().play(bad)
 
     def test_endings(self):
         def reason(fen):
-            return ending([Position.from_fen(fen)])
+            return (ending([Position(fen)]) or [None])[0]
 
-        self.assertEqual(ending(replay(SCHOLARS_MATE)), "checkmate")
+        self.assertEqual(ending(replay(SCHOLARS_MATE)), ("checkmate", "white"))
         self.assertEqual(reason("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"), "stalemate")
         self.assertEqual(reason("7k/8/6K1/8/8/8/8/6N1 b - - 0 1"), "material")
         self.assertEqual(reason("5b1k/8/6K1/8/8/8/8/2B5 b - - 0 1"), "material")
@@ -70,7 +72,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(reason("7k/8/6K1/8/8/8/8/R7 b - - 100 90"), "fifty")
         shuffle = "g1f3 g8f6 f3g1 f6g8".split()
         self.assertIsNone(ending(replay(shuffle * 2)[:-1]))
-        self.assertEqual(ending(replay(shuffle * 2)), "repetition")
+        self.assertEqual(ending(replay(shuffle * 2)), ("repetition", "draw"))
 
     def test_openings_are_playable_lines(self):
         for line in OPENINGS:
@@ -86,7 +88,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(parse_square("h8"), 63)
 
 
-class BoardTests(ClubTestCase):
+class BoardTestCase(ClubTestCase):
     def setUp(self):
         super().setUp()
         self.alice, _ = self.register("Alice")
@@ -118,6 +120,8 @@ class BoardTests(ClubTestCase):
         self.assertEqual(self.do(self.ben, path, "accept").json["status"], "playing")
         return path
 
+
+class BoardTests(BoardTestCase):
     def test_checkmate_becomes_a_confirmed_match(self):
         self.ben.post("/groups/club/challenges", data={"action": "create", "challenged_user_id": self.user_id("Alice")})
         path = self.started()
@@ -185,7 +189,7 @@ class BoardTests(ClubTestCase):
         self.assertEqual(self.query("SELECT confirmation_status FROM matches")[0]["confirmation_status"], "confirmed")
 
     def test_time_out_against_a_lone_king_is_a_draw(self):
-        self.assertFalse(Position.from_fen("7k/8/8/8/8/8/8/K6R w - - 0 1").can_win(False))
+        self.assertFalse(Position("7k/8/8/8/8/8/8/K6R w - - 0 1").can_win(False))
         path = self.started()
         self.play(path, ["e2e4", "e7e5"], self.alice, self.ben)
         self.now += 301_000
@@ -330,6 +334,58 @@ class BoardTests(ClubTestCase):
             self.assertEqual(export_data_snapshot(db)["tables"]["live_games"], snapshot["tables"]["live_games"])
             del snapshot["tables"]["live_games"]  # An export from before the board existed.
             import_data_snapshot(db, snapshot)
+
+
+class ModeTests(BoardTestCase):
+    """The other ways to play. Their rules are in test_variants.py."""
+
+    HILL = "e2e4 a7a6 e1e2 a6a5 e2e3 a5a4 e3d4".split()
+
+    def test_a_game_for_fun_leaves_the_ladder_alone(self):
+        path = self.started(variant="kingofthehill", rated="0")
+        state = self.play(path, self.HILL, self.alice, self.ben)
+        self.assertEqual((state["status"], state["result"], state["reason"]), ("finished", "white", "hill"))
+        self.assertEqual((state["variant"], state["rated"], state["rating"]), ("kingofthehill", False, None))
+        self.assertEqual(self.query("SELECT id FROM matches") + self.query("SELECT id FROM coffee_ledger"), [])
+
+    def test_a_game_that_counts_names_its_mode(self):
+        path = self.started(variant="kingofthehill", rated="1")
+        state = self.play(path, self.HILL, self.alice, self.ben)
+        self.assertEqual(state["rating"]["white"]["delta"], 12.0)
+        match = self.query("SELECT * FROM matches")[0]
+        self.assertEqual((match["notes"], match["opening_name"]), ("King of the Hill", None))
+
+    def test_moves_of_the_modes_reach_the_server(self):
+        path = self.started(variant="duck", rated="0")
+        self.assertEqual(self.do(self.alice, path, "move", move="e2e4", ply=0).status_code, 409, "the duck is missing")
+        self.play(path, ["e2e4@e5", "b8c6@d5"], self.alice, self.ben)
+        self.assertEqual(self.alice.get(path + "/state").json["moves"], ["e2e4@e5", "b8c6@d5"])
+        path = self.started(variant="crazyhouse", rated="0")
+        self.play(path, ["e2e4", "d7d5", "e4d5", "d8d5", "P@e6"], self.alice, self.ben)
+
+    def test_shuffled_games_and_rematches(self):
+        path = self.started(variant="chess960", rated="0")
+        with mock.patch.object(play, "shuffled_start", return_value="bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"):
+            self.do(self.ben, path, "resign")
+            rematch = self.do(self.ben, path, "rematch").json["rematch_id"]
+        game = self.query("SELECT * FROM live_games WHERE id = ?", (rematch,))[0]
+        self.assertEqual((game["variant"], game["rated"]), ("chess960", 0))
+        self.assertTrue(game["start_fen"].startswith("bbqnnrkr/"), "a new shuffle for every game")
+
+    def test_every_mode_has_its_pages(self):
+        lobby = self.alice.get("/groups/club/play").get_data(as_text=True)
+        for mode in BOARD_MODES:
+            self.assertIn(f'value="{mode["id"]}"', lobby)
+            page = self.ben.get(self.started(variant=mode["id"])).get_data(as_text=True)
+            self.assertEqual("play-rules" in page, mode["id"] != "standard")
+            for rule in mode["rules"]:
+                self.assertIn(rule, html.unescape(page))
+            self.assertIn(mode["name"] if mode["id"] != "standard" else "5+0", self.ben.get("/groups/club/play").get_data(as_text=True))
+
+    def test_unknown_modes_are_refused(self):
+        data = {"mode": "online", "opponent": "", "color": "white", "clock": "300|0", "variant": "fourdimensional"}
+        self.alice.post("/groups/club/play", data=data)
+        self.assertEqual(self.query("SELECT id FROM live_games"), [])
 
 
 if __name__ == "__main__":

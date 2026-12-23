@@ -44,6 +44,9 @@ export class Sounds {
       spade: [["ring", 2700, 0.26], ["ring", 3400, 0.2, 0.05], ["ring", 2300, 0.16, 0.13]],
       denari: [0, 0.06, 0.11, 0.17, 0.25, 0.36].map((after, i) => ["ring", [3100, 3700, 3300, 4100, 3500, 3900][i], 0.18, after]),
       bastoni: [["knock", 260, 1.3], ["knock", 340, 0.9, 0.1], ["knock", 220, 0.7, 0.2]],
+      quack: [["reed", 420, 0.5], ["reed", 380, 0.35, 0.11]],
+      boom: [["crush", 260, 3], ["thump", 60, 2.2], ["crush", 900, 1.6, 0.04], ["thump", 42, 2, 0.12], ["crush", 140, 2, 0.22]],
+      fuse: [["squish", 2600, 0.5], ["squish", 3000, 0.5, 0.16], ["squish", 3400, 0.5, 0.32]],
       knock: [["knock", 760, 0.5]],
       warn: [["knock", 1100, 0.5], ["knock", 1100, 0.5, 0.15], ["knock", 1100, 0.5, 0.3]],
       pick: [[...voice.step[0]].map((value, i) => (i === 1 ? value * 1.5 : i === 2 ? value * 0.5 : value))],
@@ -54,6 +57,7 @@ export class Sounds {
     }[name] ?? voice[name];
     if (recipe) for (const [how, tone, volume, after = 0] of recipe) this[how](tone * varied, volume * loudness, after);
     if (name === "glide") this.sweep(500, 1500, 0.1, seconds);
+    if (name === "chute") this.sweep(900, 260, 0.3, 0.8);
     if (name === "slide") this.sweep(180, 420, 0.4, seconds);
     if (name === "slash") this.sweep(1200, 6500, 0.4, 0.17);
     if (name === "rear") this.sweep(500, 1900, 0.14, 0.34);
@@ -103,6 +107,10 @@ export class Sounds {
   crush(tone, volume, after) { this.hiss({ type: "lowpass", frequency: tone * 3, Q: 1 }, volume * 0.35, after, 0.28, tone * 0.4); }
   sweep(from, to, volume, length) { this.hiss({ type: "bandpass", frequency: from, Q: 1.6 }, volume * 0.6, 0, length, to); }
   thump(tone, volume, after) { this.wave("sine", tone * 1.6, tone * 0.6, volume * 0.7, after, 0.16); }
+  /* Something between a clarinet and a bath toy. */
+  reed(tone, volume, after) {
+    for (const [part, share] of [[1, 0.3], [3, 0.24], [5, 0.14], [7, 0.06]]) this.wave("sawtooth", tone * part * 1.1, tone * part * 0.82, volume * share * 0.5, after, 0.13);
+  }
   bloop(tone, volume, after) { this.wave("sine", tone, tone * 1.9, volume * 0.4, after, 0.12); }
   beep(tone, volume, after) { this.wave("square", tone, tone, volume * 0.35, after, 0.07); }
   fall(tone, volume, after) { this.wave("square", tone, tone * 0.15, volume * 0.35, after, 0.35); }

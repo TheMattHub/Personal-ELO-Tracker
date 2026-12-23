@@ -1,11 +1,9 @@
 /* One game on the board. The server is the referee: this page shows its state, plays the
    player's own moves at once, and puts them back if the server disagrees. */
 
-import { Chess } from "./chess-1.4.0.js";
-
 const root = document.querySelector("[data-play-game]");
 const parts = JSON.parse(root.dataset.parts);
-const [{ Board, pieceImage }, { Sounds }] = await Promise.all([import(root.dataset.boardSrc), import(root.dataset.soundsSrc)]);
+const [{ Board, pieceImage }, { Sounds }, { Game, piecesOf, squareName }] = await Promise.all([root.dataset.boardSrc, root.dataset.soundsSrc, root.dataset.rulesSrc].map((src) => import(src)));
 const find = (selector) => root.querySelector(selector);
 const findAll = (selector) => [...root.querySelectorAll(selector)];
 
@@ -21,12 +19,14 @@ let sending = null; // The move on its way to the server.
 let offline = false;
 let viewing = null; // The move being looked back at, or null for the current position.
 let shownPly = -1;
-const chess = new Chess();
-const played = []; // What chess.move() returned for each move. Asking chess.history() replays the game.
+const { variant } = state;
+const game = new Game(variant, state.start);
+let unfinished = null; // In duck chess: the move that still waits for its duck, as { uci, position, change }.
 
 const sides = ["white", "black"];
 const other = (side) => (side === "white" ? "black" : "white");
-const turn = () => (chess.turn() === "w" ? "white" : "black");
+const sideOf = (color) => (color === "w" ? "white" : "black");
+const turn = () => game.turn;
 const mayMove = () => state.status === "playing" && !sending && viewing === null && (seat === "both" || seat === turn());
 
 /* --- Preferences and sound ------------------------------------------------ */
@@ -46,25 +46,35 @@ function remember() {
 const sounds = new Sounds(() => settings.sound);
 document.addEventListener("pointerdown", () => sounds.unlock());
 /* For the flat board. On the 3D one, the pieces make their own noise. */
-function moveSound(notation) {
-  sounds.play(notation.includes("x") ? "hit" : "step");
+function moveSound({ notation, captured, blast }) {
+  sounds.play(blast.length ? "boom" : captured ? "hit" : "step");
   if (/[+#]/.test(notation)) sounds.play("check", { delay: 0.12 });
 }
 
 /* --- Board ----------------------------------------------------------------- */
 
+const ZONES = {
+  kingofthehill: { kind: "hill", squares: ["d4", "e4", "d5", "e5"] },
+  racingkings: { kind: "finish", squares: [..."abcdefgh"].map((file) => `${file}8`) },
+};
+const isMine = (square) => {
+  const piece = piecesOf(game.position).get(square);
+  return Boolean(piece) && piece.color !== "d" && sideOf(piece.color) === turn();
+};
 const board = new Board(find("[data-board]"), {
+  zone: ZONES[variant],
   targets(square) {
-    if (!mayMove() || chess.get(square)?.color !== chess.turn()) return null;
-    return chess.moves({ square, verbose: true }).map((move) => move.to);
+    if (!mayMove() || unfinished || !isMine(square)) return null;
+    return [...new Set(game.legal().filter((move) => move.from === square).map((move) => move.to))];
   },
   onMove(from, to) {
-    const promotes = chess.moves({ square: from, verbose: true }).some((move) => move.to === to && move.promotion);
-    if (promotes) askPromotion(from, to);
+    const kinds = game.legal().filter((move) => move.from === from && move.to === to).map((move) => move.promotion);
+    if (kinds[0]) askPromotion(from, to, kinds);
     else play(from + to);
   },
   describe(square, piece) {
     if (!piece) return `${square}, ${texts.empty}`;
+    if (piece.type === "duck") return `${square}, ${texts.pieces.duck}`;
     return `${square}, ${texts[piece.color === "w" ? "white" : "black"]} ${texts.pieces[piece.type]}`;
   },
 });
@@ -143,15 +153,13 @@ function chooseBoard(isFace) {
   } else if (!real && board.stage) board.attach(null);
 }
 
-const uciMove = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-
-function askPromotion(from, to) {
+function askPromotion(from, to, kinds) {
   const picker = find("[data-promotion]");
   picker.replaceChildren(
-    ...["q", "n", "r", "b"].map((type) => {
+    ...["q", "n", "r", "b", "k"].filter((type) => kinds.includes(type)).map((type) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `piece-${chess.turn()}`;
+      button.className = `piece-${turn()[0]}`;
       button.setAttribute("aria-label", texts.pieces[type]);
       button.append(pieceImage(type));
       button.addEventListener("click", () => {
@@ -167,19 +175,122 @@ function askPromotion(from, to) {
 
 function play(uci) {
   if (!mayMove()) return;
+  if (variant === "duck" && !uci.includes("@") && needsDuck(uci)) return;
+  commit(uci);
+}
+function commit(uci) {
+  viewing = null;
   const ply = state.moves.length;
   const mover = turn();
   const now = clocks();
-  played.push(chess.move(uciMove(uci)));
+  if (!game.play(uci)) return;
+  unfinished = null;
   state.moves.push(uci);
   if (state.clock) {
     if (state.clock.running) now[mover] += increment;
-    state.clock = { ...now, running: ply + 1 >= 2 ? other(mover) : null };
+    state.clock = { ...now, running: ply + 1 >= 2 && other(mover) !== bot?.seat ? other(mover) : null };
     receivedAt = performance.now();
   }
   sending = { move: uci, ply };
   render();
   send("move", sending);
+}
+
+/* Duck chess: show the move, then ask where the duck goes. Taking the king needs no duck. */
+function needsDuck(uci) {
+  const position = game.position.copy();
+  const move = position.parse(uci);
+  position.apply(move);
+  if (position.goal()) return false;
+  unfinished = { uci, position, change: game.describe(game.position, position, move, uci, "") };
+  render();
+  return true;
+}
+function askForDuck() {
+  const { uci, position, change } = unfinished;
+  const free = position.board.flatMap((piece, square) => (piece === " " ? [squareName(square)] : []));
+  board.ask(free, (square) => play(`${uci}@${square}`), (square) => {
+    /* Tapping the piece again takes the move back. */
+    if (square === change.to) {
+      unfinished = null;
+      render();
+    } else setStatus(texts.duck_there);
+    return true;
+  });
+}
+
+/* Crazyhouse: the pieces next to a name can be dropped. */
+function drawPockets(position) {
+  if (variant !== "crazyhouse") return;
+  for (const side of sides) {
+    const pocket = position.pockets[side === "white" ? 0 : 1];
+    const usable = mayMove() && turn() === side;
+    find(`[data-pocket="${side}"]`).replaceChildren(...[..."pnbrq"].map((kind) => {
+      const count = [...pocket].filter((one) => one === kind).length;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `piece-${side[0]}`;
+      button.disabled = !count || !usable;
+      button.classList.toggle("is-empty", !count);
+      button.setAttribute("aria-label", `${say("drop", { piece: texts.pieces[kind] })} (${count})`);
+      button.append(pieceImage(kind));
+      if (count > 1) button.append(Object.assign(document.createElement("b"), { textContent: count }));
+      button.addEventListener("click", () => takeFromPocket(button, kind));
+      return button;
+    }));
+  }
+}
+function takeFromPocket(button, kind) {
+  const again = button.classList.contains("is-selected");
+  findAll("[data-pocket] .is-selected").forEach((node) => node.classList.remove("is-selected"));
+  if (again || !mayMove()) {
+    board.select(null);
+    return;
+  }
+  button.classList.add("is-selected");
+  sounds.play("pick");
+  board.ask(game.legal().filter((move) => move.drop === kind).map((move) => move.to), (square) => play(`${kind.toUpperCase()}@${square}`), () => {
+    button.classList.remove("is-selected");
+    return false;
+  });
+}
+
+/* --- The computer -------------------------------------------------------------
+
+   It thinks on this phone (bot.js) and its moves go to the server like any others. */
+
+const asGame = () => ({ variant, start: state.start ?? undefined, moves: [...state.moves] });
+let bot = null;
+if (root.dataset.bot && seat) {
+  const { Bot } = await import(root.dataset.botSrc);
+  bot = new Bot({ address: root.dataset.brainSrc, bot: JSON.parse(root.dataset.bot), seat: other(seat), bubble: find("[data-bubble]"), play: commit });
+}
+const tellBot = () => bot?.follow({ game: asGame(), history: game.moves, turn: turn(), playing: state.status === "playing", ready: !sending });
+
+async function showHint(button) {
+  if (!mayMove()) return;
+  button.disabled = true;
+  const ply = state.moves.length;
+  setStatus(texts.thinking);
+  const uci = await bot.advise(asGame()).catch(() => null);
+  button.disabled = false;
+  if (!uci || ply !== state.moves.length || !mayMove()) return;
+  await send("hint");
+  /* On a phone the button is below the board. */
+  find("[data-stage]").scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+  if (uci[1] === "@") {
+    const kind = uci[0].toLowerCase();
+    board.ask([uci.slice(2)], (square) => play(`${uci[0]}@${square}`));
+    setStatus(say("hint_drop", { piece: texts.pieces[kind], to: uci.slice(2) }));
+    return;
+  }
+  const [from, to, duck] = [uci.slice(0, 2), uci.slice(2, 4), uci.split("@")[1]];
+  setStatus(say(duck ? "hint_duck" : "hint", { piece: texts.pieces[piecesOf(game.position).get(from).type], from, to, duck }));
+  board.select(from, [to]);
+}
+async function askBotForDraw() {
+  if (await bot.wantsDraw(asGame(), turn()).catch(() => false)) send("draw");
+  else bot.tell(texts.no_draw);
 }
 
 /* --- Talking to the server -------------------------------------------------- */
@@ -325,12 +436,10 @@ function tick() {
 
 /* Make the local game match the server's list of moves. */
 function catchUp() {
-  const same = played.findIndex((move, index) => move.lan !== state.moves[index]);
-  while (same >= 0 && played.length > same) {
-    chess.undo();
-    played.pop();
-  }
-  for (const uci of state.moves.slice(played.length)) played.push(chess.move(uciMove(uci)));
+  const same = game.moves.findIndex((move, index) => move.uci !== state.moves[index]);
+  while (same >= 0 && game.moves.length > same) game.undo();
+  if (game.moves.length < state.moves.length || !mayMove()) unfinished = null;
+  for (const uci of state.moves.slice(game.moves.length)) game.play(uci);
 }
 
 function setStatus(text) {
@@ -343,17 +452,22 @@ function statusText() {
   if (state.status === "cancelled") return state.reason === "declined" ? texts.declined : texts.cancelled;
   if (state.status === "finished") return "";
   const mover = turn();
-  if (seat === mover) return chess.inCheck() ? texts.your_check : texts.you_move;
+  if (unfinished) return texts.duck_now;
+  if (seat === mover) return game.position.inCheck() ? texts.your_check : texts.you_move;
   const thinking = say("they_move", { name: names[mover] });
   return seat ? thinking : `${texts.watching}. ${thinking}`;
 }
 
 function flippedNow() {
+  /* Both sides race the same way, so everybody sees the board from there. */
+  if (variant === "racingkings") return settings.flip;
   let flipped = seat === "black";
   if (seat === "both" && settings.table === "pass" && state.status === "playing") flipped = turn() === "black";
   return flipped !== settings.flip;
 }
 
+/* Endings after which no king has a reason to lie down. */
+const STANDING = ["hill", "race", "all_gone", "stuck_wins"];
 let ended = state.status === "finished";
 /* Animations keep up with fast games. */
 function hurry() {
@@ -364,49 +478,56 @@ function hurry() {
 
 function render() {
   catchUp();
-  const history = played;
+  const history = game.moves;
   const ply = viewing ?? history.length;
-  const move = history[ply - 1];
-  const shown = ply === history.length ? chess : new Chess(ply ? history[ply - 1].after : undefined);
-  const position = new Map();
-  for (const row of shown.board()) for (const piece of row) if (piece) position.set(piece.square, piece);
+  const half = unfinished && viewing === null;
+  const move = half ? unfinished.change : history[ply - 1];
+  const shown = half ? unfinished.position : game.positions[ply];
+  const position = piecesOf(shown);
 
   const isFace = seat === "both" && settings.table === "face" && state.status === "playing";
   chooseBoard(isFace);
-  const forward = shownPly >= 0 && ply === shownPly + 1;
+  const step_ = half ? ply + 0.5 : ply;
+  /* A move that was already on the board and now has its duck does not need to be played again. */
+  const forward = shownPly >= 0 && (step_ === shownPly + 0.5 ? half : step_ === shownPly + 1);
   const flipped = flippedNow();
-  board.flip(flipped, forward && settings.table === "pass" ? 0.9 : 0);
+  board.flip(flipped, shownPly >= 0 && step_ > shownPly && settings.table === "pass" ? 0.9 : 0);
   const top = find(`[data-bar="${flipped ? "white" : "black"}"]`);
   const bottom = find(`[data-bar="${flipped ? "black" : "white"}"]`);
   if (top.parentNode !== find("[data-bars-top]")) {
     find("[data-bars-top]").replaceChildren(top);
     find("[data-bars-bottom]").replaceChildren(bottom);
   }
-  const king = [...position.values()].find((piece) => piece.type === "k" && piece.color === shown.turn());
-  const loser = state.result && state.result !== "draw" && viewing === null ? other(state.result)[0] : null;
+  const kingOf = (color) => [...position].find(([, piece]) => piece.type === "k" && piece.color === color)?.[0] ?? null;
   /* The board knows a mate before the server has answered. Everybody else ends games by hand. */
-  const over = viewing === null && (state.status === "finished" || chess.isGameOver());
-  const winner = chess.isCheckmate() ? other(turn())[0] : state.result && state.result !== "draw" ? state.result[0] : null;
+  const end = viewing === null && !half ? (state.status === "finished" ? [state.reason, state.result] : game.ending()) : null;
+  const over = Boolean(end);
+  const [reason, result] = end ?? [];
+  const winner = result && result !== "draw" ? result[0] : null;
+  const toMove = shown.whiteToMove ? "w" : "b";
   board.show(position, {
-    key: `${ply} ${move?.lan} ${over}`,
-    lastMove: move ? [move.from, move.to] : [],
+    key: `${step_} ${move?.uci} ${over}`,
+    lastMove: move ? [move.from, move.to].filter(Boolean) : [],
     move: forward ? move : null,
-    check: shown.inCheck() ? king.square : null,
-    fallen: loser && [...position.values()].find((piece) => piece.type === "k" && piece.color === loser).square,
-    start: ply === 0 && state.status === "playing",
-    ending: over && !ended ? { winner } : null,
+    check: shown.inCheck() ? kingOf(toMove) : null,
+    checks: shown.checks ? shown.checks[toMove === "w" ? 1 : 0] : 0,
+    fallen: winner && !STANDING.includes(reason) ? kingOf(winner === "w" ? "b" : "w") : null,
+    start: ply === 0 && !half && state.status === "playing",
+    ending: over && !ended ? { winner, reason } : null,
     hurry: hurry(),
   });
   ended ||= over;
-  if (!board.stage && shownPly >= 0 && ply > shownPly && move) moveSound(move.san);
-  shownPly = ply;
+  if (!board.stage && shownPly >= 0 && step_ > shownPly && move) moveSound(move);
+  shownPly = step_;
+  if (half) askForDuck();
 
   root.classList.toggle("is-face", isFace);
   root.classList.toggle("is-playing", state.status === "playing");
   root.classList.toggle("is-interactive", mayMove());
   find('[data-toggle="deep"]').setAttribute("aria-pressed", settings.deep && !isFace);
 
-  drawTaken(history.slice(0, ply));
+  drawTaken(history.slice(0, ply), shown);
+  drawPockets(shown);
   drawMoves(history, ply);
   drawActions(history.length);
   drawEnd();
@@ -415,30 +536,32 @@ function render() {
   tick();
   stayAwake();
   dealSuits();
+  tellBot();
 }
 
-const worth = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-function drawTaken(history) {
-  const lead = { white: 0, black: 0 };
+const worth = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+function drawTaken(history, position) {
+  if (variant === "crazyhouse") return;
   const taken = { white: [], black: [] };
-  for (const move of history) {
-    const side = move.color === "w" ? "white" : "black";
-    if (move.captured) {
-      taken[side].push(move.captured);
-      lead[side] += worth[move.captured];
-    }
-    if (move.promotion) lead[side] += worth[move.promotion] - 1;
-  }
+  for (const move of history) for (const piece of move.taken) taken[other(sideOf(piece.color))].push(piece.type);
+  const lead = { white: 0, black: 0 };
+  for (const piece of piecesOf(position).values()) if (piece.color !== "d") lead[sideOf(piece.color)] += worth[piece.type];
   for (const side of sides) {
-    const ahead = lead[side] - lead[other(side)];
-    find(`[data-taken="${side}"]`).replaceChildren(
-      ...taken[side].sort((a, b) => worth[a] - worth[b]).map((type) => {
-        const image = pieceImage(type);
-        image.classList.add(side === "white" ? "piece-b" : "piece-w");
-        return image;
-      }),
-      ahead > 0 ? `+${ahead}` : "",
-    );
+    const ahead = ["antichess", "horde"].includes(variant) ? 0 : lead[side] - lead[other(side)];
+    /* A horde does not fit next to a name. */
+    const many = taken[side].length > 16;
+    const pieces = taken[side].sort((a, b) => worth[a] - worth[b]).slice(many ? -8 : 0).map((type) => {
+      const image = pieceImage(type);
+      image.classList.add(side === "white" ? "piece-b" : "piece-w");
+      return image;
+    });
+    find(`[data-taken="${side}"]`).replaceChildren(many ? `${taken[side].length} ×` : "", ...pieces, ahead > 0 ? `+${ahead}` : "");
+    if (position.checks) {
+      const count = position.checks[side === "white" ? 0 : 1];
+      const node = find(`[data-checks="${side}"]`);
+      node.textContent = "⚡".repeat(count) + "·".repeat(3 - count);
+      node.setAttribute("aria-label", say("checks", { count }));
+    }
   }
 }
 
@@ -453,7 +576,7 @@ function drawMoves(history, ply) {
       if (index % 2 === 0) rows.push(document.createElement("li"));
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = move.san;
+      button.textContent = move.notation.replace(/(.)@/, variant === "duck" ? "$1 🦆" : "$1@");
       button.dataset.ply = index + 1;
       rows.at(-1).append(button);
     });
@@ -472,7 +595,14 @@ function drawActions(ply) {
   findAll("[data-before-start]").forEach((node) => { node.hidden = ply >= 2; });
   findAll("[data-after-start]").forEach((node) => { node.hidden = ply < 2; });
   const undo = find('[data-do="undo"]');
-  if (undo) undo.disabled = !ply || Boolean(sending);
+  if (undo) undo.disabled = !ply || Boolean(sending) || (bot && !state.moves[bot.seat === "white" ? 1 : 0]);
+  const hint = find("[data-hint]");
+  if (hint) hint.disabled = !mayMove();
+  const helped = find("[data-helped]");
+  if (helped) {
+    helped.hidden = !state.helped;
+    find("[data-unhelped]").hidden = state.helped;
+  }
   const drawButton = find('[data-ask="draw"]');
   if (drawButton) drawButton.disabled = Boolean(state.draw_offer);
   const offer = find("[data-offer]");
@@ -514,7 +644,9 @@ function drawEnd() {
       line.append(name, total, change);
       ratings.append(line);
     }
-  } else if (state.pending) ratings.textContent = texts.pending;
+  } else if (texts.practice) ratings.textContent = state.result === seat && !state.helped ? texts.crown : texts.practice;
+  else if (!state.rated) ratings.textContent = texts.casual;
+  else if (state.pending) ratings.textContent = texts.pending;
   const rematch = find("[data-rematch] span");
   if (rematch && state.rematch_id) {
     const winner = state.result === "draw" ? null : state.result;
@@ -522,6 +654,7 @@ function drawEnd() {
   }
   if (celebrated) return;
   celebrated = true;
+  if (state.result !== "draw") bot?.say(state.result === bot.seat ? "wins" : "loses");
   if (board.stage && !board.stage.calm) {
     /* First the king falls. The verdict can wait for that. */
     card.hidden = true;
@@ -614,6 +747,7 @@ root.addEventListener("click", (event) => {
     render();
   }
   if ("rematch" in dataset) startRematch();
+  if ("hint" in dataset) showHint(button);
 });
 
 function wantReal() {
@@ -671,7 +805,10 @@ find('[data-dialog="resign"]').addEventListener("close", (event) => {
   event.target.returnValue = "";
 });
 find('[data-dialog="draw"]').addEventListener("close", (event) => {
-  if (event.target.returnValue) send("draw");
+  if (event.target.returnValue) {
+    if (bot) askBotForDraw();
+    else send("draw");
+  }
   event.target.returnValue = "";
 });
 findAll('[name="table-mode"]').forEach((input) => {

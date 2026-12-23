@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import avatar with context %}
+{% from "play/_bots.html" import bot_cards with context %}
 {% block title %}{{ t("Play") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
 {% block content %}
@@ -17,16 +18,38 @@
     <fieldset class="play-modes">
       <legend>{{ t("How do you play?") }}</legend>
       <label class="play-mode">
-        <input type="radio" name="mode" value="online" {% if not one_phone %}checked{% endif %}>
+        <input type="radio" name="mode" value="online" {% if mode == 'online' %}checked{% endif %}>
         <span><b aria-hidden="true">📱📱</b><strong>{{ t("Two phones") }}</strong><small>{{ t("Counts the moment it ends.") }}</small></span>
       </label>
       <label class="play-mode">
-        <input type="radio" name="mode" value="shared" {% if one_phone %}checked{% endif %}>
+        <input type="radio" name="mode" value="shared" {% if mode == 'shared' %}checked{% endif %}>
         <span><b aria-hidden="true">📱</b><strong>{{ t("One phone") }}</strong><small>{{ t("Put it on the table between you.") }}</small></span>
+      </label>
+      <label class="play-mode">
+        <input type="radio" name="mode" value="computer" {% if mode == 'computer' %}checked{% endif %}>
+        <span><b aria-hidden="true">🤖</b><strong>{{ t("The computer") }}</strong><small>{{ t("Always has time. No ELO at stake.") }}</small></span>
       </label>
     </fieldset>
 
     <fieldset>
+      <legend>{{ t("What are you playing?") }}</legend>
+      <div class="play-picks">
+        {% for board_mode in board_modes %}
+        <label class="play-pick">
+          <input type="radio" name="variant" value="{{ board_mode.id }}" data-pitch="{{ t(board_mode.pitch) }}" {% if loop.first %}checked{% endif %}>
+          <span><i aria-hidden="true">{{ board_mode.icon }}</i>{{ t(board_mode.name) }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="play-pitch" data-pitch-text aria-live="polite">{{ t(board_modes[0].pitch) }}</p>
+    </fieldset>
+
+    <fieldset data-against="computer" {% if mode != 'computer' %}hidden disabled{% endif %}>
+      <legend>{{ t("Who is in the kitchen?") }}</legend>
+      {{ bot_cards(bots, crowns) }}
+    </fieldset>
+
+    <fieldset data-against="people" {% if mode == 'computer' %}hidden disabled{% endif %}>
       <legend>{{ t("Your victim") }}</legend>
       <div class="play-picks">
         <label class="play-pick" data-only-mode="online">
@@ -60,6 +83,18 @@
         {% for value, label in [('random', t("Surprise me")), ('white', t("White")), ('black', t("Black"))] %}
         <label class="play-pick">
           <input type="radio" name="color" value="{{ value }}" {% if value == 'random' %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset data-against="people" {% if mode == 'computer' %}hidden disabled{% endif %}>
+      <legend>{{ t("Does it count?") }}</legend>
+      <div class="play-picks">
+        {% for value, label in [('1', t("For the ELO")), ('0', t("Just for fun"))] %}
+        <label class="play-pick">
+          <input type="radio" name="rated" value="{{ value }}" {% if value == '1' %}checked{% endif %}>
           <span>{{ label }}</span>
         </label>
         {% endfor %}

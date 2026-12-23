@@ -206,6 +206,9 @@ export const LOOKS = {
   },
 };
 
+/* The duck wears the same yellow at every table. */
+export const DUCK = [["#ffd21f", 0.22, 0, 0.04], ["#ff7a1a", 0.3], ["#171216", 0.1], ["#ffffff", 0.2, 0, 0.6]];
+
 export function paintFor(side, type) {
   return side.all.map((paint, slot) => side.only?.[type]?.[slot] ?? paint);
 }
