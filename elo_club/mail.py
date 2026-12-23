@@ -72,24 +72,6 @@ def send_app_email(recipient: str, subject: str, body: str, reply_to: str | None
     return "logged"
 
 
-def send_group_removal_email(
-    member_name: str,
-    member_email: str,
-    group_name: str,
-    removed_by_name: str,
-    removed_by_email: str,
-) -> str:
-    subject = tr("Removed from {group_name}", group_name=group_name)
-    body = tr(
-        "Hello {member_name},\n\nYou have been removed from the club \"{group_name}\" in Lunchbreak ELO by {removed_by_name} ({removed_by_email}).\nIf you think this was a mistake, reply to this email or contact that person directly.\n",
-        member_name=member_name,
-        group_name=group_name,
-        removed_by_name=removed_by_name,
-        removed_by_email=removed_by_email,
-    )
-    return send_app_email(member_email, subject, body, reply_to=removed_by_email or None)
-
-
 def send_account_deletion_email(
     member_name: str,
     member_email: str,

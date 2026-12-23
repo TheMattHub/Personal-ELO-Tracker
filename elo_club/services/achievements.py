@@ -115,9 +115,9 @@ def _highest_levels(definitions) -> list[dict]:
 
 
 def get_pending_achievement_unlocks(db, user_id: int) -> list[dict]:
-    """New achievements to celebrate, best first, one per family."""
+    """New achievements to celebrate: best first, then newest, one per family."""
     rows = db.execute(
-        "SELECT achievement_key FROM user_achievements WHERE user_id = ? AND is_seen = 0 ORDER BY id",
+        "SELECT achievement_key FROM user_achievements WHERE user_id = ? AND is_seen = 0 ORDER BY id DESC",
         (user_id,),
     ).fetchall()
     known = [achievement_definitions_by_key[row["achievement_key"]] for row in rows if row["achievement_key"] in achievement_definitions_by_key]

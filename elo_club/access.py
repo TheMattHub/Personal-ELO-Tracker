@@ -51,15 +51,3 @@ def site_admin_required(view):
         return view(**kwargs)
 
     return wrapped_view
-
-
-def owner_group_or_none(group_id: int):
-    return get_db().execute(
-        """
-        SELECT g.*
-        FROM groups_workspace g
-        JOIN memberships m ON m.group_id = g.id
-        WHERE g.id = ? AND m.user_id = ? AND m.role = 'owner' AND m.is_active = 1
-        """,
-        (group_id, g.user["id"]),
-    ).fetchone()

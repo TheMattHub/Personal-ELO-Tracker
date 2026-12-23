@@ -13,7 +13,7 @@ from flask import (
     url_for,
 )
 
-from ..access import login_required, owner_group_or_none, site_admin_required
+from ..access import login_required, site_admin_required
 from ..db import (
     SnapshotError,
     export_data_snapshot,
@@ -24,7 +24,7 @@ from ..db import (
 )
 from ..definitions import ACHIEVEMENT_DEFINITIONS
 from ..invites import share_base_url
-from ..mail import send_account_deletion_email, send_group_removal_email
+from ..mail import send_account_deletion_email
 from ..presentation import tr
 from ..routing import Routes
 from ..security import create_reset_token, start_session
@@ -59,60 +59,6 @@ def system_data():
     request.max_content_length = MAX_SNAPSHOT_BYTES
     if request.method == "POST":
         action = request.form.get("action", "import_snapshot")
-        if action == "remove_member":
-            group_id = int(request.form["group_id"])
-            member_id = int(request.form["member_id"])
-            owned_group = owner_group_or_none(group_id)
-            if owned_group is None:
-                flash(tr("Only club owners can remove members."), "danger")
-                return redirect(url_for("system_data"))
-            if member_id == g.user["id"]:
-                flash(tr("You cannot remove yourself from this page."), "danger")
-                return redirect(url_for("system_data"))
-            target_member = db.execute(
-                """
-                SELECT u.id, u.name, u.email, m.role
-                FROM memberships m
-                JOIN users u ON u.id = m.user_id
-                WHERE m.group_id = ? AND m.user_id = ? AND m.is_active = 1
-                """,
-                (group_id, member_id),
-            ).fetchone()
-            if target_member is None:
-                flash(tr("Member not found in this club."), "danger")
-                return redirect(url_for("system_data"))
-            if target_member["role"] == "owner":
-                flash(tr("Owners cannot be removed from their club."), "danger")
-                return redirect(url_for("system_data"))
-            db.execute(
-                """
-                UPDATE memberships
-                SET is_active = 0, team_id = NULL
-                WHERE group_id = ? AND user_id = ?
-                """,
-                (group_id, member_id),
-            )
-            removed_from_db = False
-            if can_delete_user_fully(db, member_id):
-                delete_user_record(db, member_id)
-                removed_from_db = True
-            db.commit()
-            email_status = send_group_removal_email(
-                target_member["name"],
-                target_member["email"],
-                owned_group["name"],
-                g.user["name"],
-                g.user["email"],
-            )
-            if removed_from_db:
-                flash(tr("Member removed from the club and deleted from the database."), "success")
-            else:
-                flash(tr("Member removed from the club. Account kept in the database to preserve history."), "success")
-            if email_status == "sent":
-                flash(tr("Removal email sent."), "success")
-            elif email_status == "logged":
-                flash(tr("Removal email saved to the local outbox."), "info")
-            return redirect(url_for("system_data"))
         if action == "delete_orphan_account":
             user_id = int(request.form["user_id"])
             target_user = db.execute(
@@ -220,29 +166,6 @@ def system_data():
         "memberships": db.execute("SELECT COUNT(*) AS total FROM memberships WHERE is_active = 1").fetchone()["total"],
         "matches": db.execute("SELECT COUNT(*) AS total FROM matches WHERE deleted_at IS NULL").fetchone()["total"],
     }
-    owned_groups = db.execute(
-        """
-        SELECT g.id, g.name, g.slug
-        FROM groups_workspace g
-        JOIN memberships m ON m.group_id = g.id
-        WHERE m.user_id = ? AND m.role = 'owner' AND m.is_active = 1
-        ORDER BY lower(g.name)
-        """,
-        (g.user["id"],),
-    ).fetchall()
-    groups_with_members = []
-    for group_row in owned_groups:
-        members = db.execute(
-            """
-            SELECT u.id, u.name, u.email, m.role, m.created_at
-            FROM memberships m
-            JOIN users u ON u.id = m.user_id
-            WHERE m.group_id = ? AND m.is_active = 1
-            ORDER BY CASE WHEN m.role = 'owner' THEN 0 ELSE 1 END, lower(u.name)
-            """,
-            (group_row["id"],),
-        ).fetchall()
-        groups_with_members.append({"group": group_row, "members": members})
     orphan_rows = db.execute(
         """
         SELECT u.id, u.name, u.email, u.created_at
@@ -289,7 +212,6 @@ def system_data():
         lookup_email=lookup_email,
         lookup_user=lookup_user,
         lookup_memberships=lookup_memberships,
-        groups_with_members=groups_with_members,
         orphan_accounts=orphan_accounts,
         achievement_catalog=achievement_catalog,
     )

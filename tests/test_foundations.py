@@ -1,5 +1,6 @@
 """Access rules, data safety, invites, tournaments and translations."""
 
+import ast
 import io
 import json
 import re
@@ -9,6 +10,7 @@ from pathlib import Path
 
 from elo_club import create_app
 from elo_club.db import export_data_snapshot, get_db, import_data_snapshot
+from elo_club.definitions import ACHIEVEMENT_DEFINITIONS
 from elo_club.elo import recalculate_group_ratings
 from elo_club.locales import CATALOGUES
 from elo_club.services.tournaments import (
@@ -370,7 +372,93 @@ class TournamentTests(ClubTestCase):
         self.assertEqual((cup["status"], cup["winner_user_id"]), ("completed", final["white_user_id"]))
 
 
+class RetirementTests(ClubTestCase):
+    def setUp(self):
+        super().setUp()
+        self.owner, _ = self.register("Olga")
+        self.create_group(self.owner)
+        self.ben = self.join("Ben")
+        self.cleo = self.join("Cleo")
+
+    def act(self, client, action, name, slug="club"):
+        data = {"action": action, "member_id": self.user_id(name)}
+        return client.post(f"/groups/{slug}/members", data=data, follow_redirects=True)
+
+    def play(self, white, black):
+        data = {"game_type": "standard", "white_user_id": self.user_id(white), "black_user_id": self.user_id(black),
+                "result": "white", "played_at": "2026-01-02"}  # fmt: skip
+        self.owner.post("/groups/club/matches", data=data, follow_redirects=True)
+        return len(self.query("SELECT id FROM matches"))
+
+    def test_retired_players_keep_their_history_and_can_come_back(self):
+        self.assertEqual(self.play("Ben", "Cleo"), 1)
+        self.act(self.owner, "retire", "Ben")
+        self.assertEqual(self.play("Ben", "Cleo"), 1)
+        self.assertIn(b"Retired legends", self.owner.get("/groups/club/members").data)
+        self.assertIn(b"Ben", self.owner.get("/groups/club/matches").data)
+        self.act(self.owner, "unretire", "Ben")
+        self.assertEqual(self.play("Ben", "Cleo"), 2)
+
+    def test_retiring_someone_only_touches_that_club(self):
+        self.create_group(self.ben, "other")
+        self.act(self.owner, "retire", "Ben")
+        rows = self.query(
+            "SELECT m.is_retired, g.slug FROM memberships m JOIN groups_workspace g ON g.id = m.group_id WHERE m.user_id = ?",
+            (self.user_id("Ben"),),
+        )
+        self.assertEqual({row["slug"]: row["is_retired"] for row in rows}, {"club": 1, "other": 0})
+
+    def test_only_admins_retire_players_and_never_the_owner(self):
+        self.act(self.ben, "retire", "Cleo")
+        self.act(self.owner, "role", "Ben")
+        self.owner.post("/groups/club/members", data={"action": "role", "member_id": self.user_id("Ben"), "role": "admin"})
+        self.act(self.ben, "retire", "Olga")
+        self.assertFalse(self.query("SELECT id FROM memberships WHERE is_retired = 1"))
+        self.act(self.ben, "retire", "Cleo")
+        self.assertTrue(self.query("SELECT id FROM memberships WHERE is_retired = 1"))
+
+    def test_members_can_leave_but_the_owner_cannot(self):
+        self.assertIn(b"You left Club", self.act(self.ben, "leave", "Ben").data)
+        self.assertNotIn(b"Undefeated", self.ben.get("/groups/club/members").data)
+        self.act(self.owner, "leave", "Olga")
+        self.assertEqual(len(self.query("SELECT id FROM memberships WHERE is_active = 1")), 2)
+
+    def test_old_accounts_marked_as_former_become_retired_members(self):
+        with self.app.app_context():
+            db = get_db()
+            db.execute(
+                """UPDATE users SET is_former_employee = 1, selected_title = 'Former Employee',
+                   avatar_icon = 'former-employee-tombstone' WHERE name = 'Ben'"""
+            )
+            db.commit()
+            import_data_snapshot(db, json.loads(json.dumps(export_data_snapshot(db))), keep_admin_id=1)
+        user = self.query("SELECT * FROM users WHERE name = 'Ben'")[0]
+        self.assertEqual((user["is_former_employee"], user["selected_title"], user["avatar_icon"]), (0, None, "initials"))
+        self.assertEqual(len(self.query("SELECT id FROM memberships WHERE is_retired = 1")), 1)
+
+    def test_admins_can_rename_the_club(self):
+        data = {"name": "Knight Shift", "description": "", "company_domain": "", "starting_rating": "1200", "default_k_factor": "24"}
+        self.ben.post("/groups/club/settings", data={**data, "name": "Benland"})
+        self.owner.post("/groups/club/settings", data=data)
+        self.assertEqual(self.query("SELECT name FROM groups_workspace")[0]["name"], "Knight Shift")
+
+
 class ProjectTests(unittest.TestCase):
+    def test_every_text_is_translated(self):
+        used = set()
+        for path in (ROOT / "elo_club").rglob("*.html"):
+            for text in re.findall(r"""\bt\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')""", path.read_text(encoding="utf-8")):
+                used.add(ast.literal_eval(text))
+        for path in (ROOT / "elo_club").rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and isinstance(node.args[0], ast.Constant):
+                    used.add(node.args[0].value)
+        for item in ACHIEVEMENT_DEFINITIONS:
+            used.update({item["name"], item["rule"]})
+        for language, catalogue in CATALOGUES.items():
+            self.assertEqual(sorted(used - catalogue.keys()), [], language)
+            self.assertEqual(catalogue.keys(), CATALOGUES["it"].keys(), language)
+
     def test_translations_keep_their_placeholders(self):
         for language, messages in CATALOGUES.items():
             for key, text in messages.items():
