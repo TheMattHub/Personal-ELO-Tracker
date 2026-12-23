@@ -364,7 +364,7 @@ export class Stage {
       this.duck = { root, body, mesh, height: 0.9, color: "d", type: "duck" };
     }
     this.duck.square = square;
-    if (from !== square) this.duck.turn = this.view.turn + Math.PI + (((square.charCodeAt(0) * 5 + Number(square[1]) * 3) % 7) - 3) * 0.25;
+    if (from !== square) this.duck.askew = (((square.charCodeAt(0) * 5 + Number(square[1]) * 3) % 7) - 3) * 0.25;
     this.restDuck();
     return from === square ? null : { from };
   }
@@ -376,7 +376,7 @@ export class Stage {
     this.duck.body.position.set(0, 0, 0);
     this.duck.body.scale.set(1, 1, 1);
     this.duck.body.quaternion.identity();
-    this.duck.mesh.rotation.set(0, this.duck.turn, 0);
+    this.duck.heading = null;
   }
 
   remove(actor) {
@@ -538,10 +538,28 @@ export class Stage {
       context.fillStyle = "#fff";
       for (let i = 0; i < 16; i += 1) if ((i + Math.floor(i / 4)) % 2) context.fillRect((i % 4) * 32, Math.floor(i / 4) * 32, 32, 32);
     });
+    pictures.crown = draw((context) => {
+      context.strokeStyle = context.fillStyle = "#ffb300";
+      context.lineWidth = 9;
+      context.beginPath();
+      context.roundRect(8, 8, 112, 112, 12);
+      context.stroke();
+      context.globalAlpha = 0.4;
+      context.fill();
+      context.globalAlpha = 1;
+      context.beginPath();
+      for (const [x, y] of [[32, 88], [26, 44], [47, 62], [64, 34], [81, 62], [102, 44], [96, 88]]) context.lineTo(x, y);
+      context.closePath();
+      context.strokeStyle = "#4a2a0c";
+      context.lineJoin = "round";
+      context.stroke();
+      context.fillStyle = "#ffd451";
+      context.fill();
+    });
     this.pictures = pictures;
     const flat = new THREE.PlaneGeometry(1, 1);
     const kinds = {
-      hill: ["fill", "#ffb300", 0.55], finish: ["flag", "#fff6e0", 0.5],
+      hill: ["crown", "#ffffff", 0.9], finish: ["flag", "#fff6e0", 0.6],
       last: ["fill", "#ffc531", 0.42], selected: ["fill", "#ffc531", 0.8], over: ["frame", "#ffffff", 0.95],
       target: ["dot", "#ffd451", 0.95], capture: ["ring", "#ff4a3d", 0.95], check: ["glow", "#ff2a2a", 0.95], focus: ["frame", "#2b1a10", 1],
     };
@@ -776,6 +794,7 @@ export class Stage {
     const { distance, middle } = this.fit(base);
     const tilt = Math.min(1.5, Math.max(0.35, base + view.tilt - view.near * 0.28));
     const { turn } = view;
+    if (this.duck) this.duck.mesh.rotation.y = this.duck.heading ?? turn + Math.PI + this.duck.askew;
     const far = distance * view.zoom * (1 - 0.42 * view.near);
     const shake = view.shake;
     const centre = new this.THREE.Vector3(Math.sin(view.turn) * middle, 0, Math.cos(view.turn) * middle).lerp(view.focus, view.near * 0.75);

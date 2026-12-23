@@ -206,8 +206,10 @@ body:has(.play-game) .tabbar { display: none; }
 /* The duck, the hill and the finish line. */
 .piece-d { --piece-fill: #ffd21f; --piece-line: #5a3a08; --piece-detail: #5a3a08; }
 .piece-d .piece-bill, #piece-duck .piece-bill { fill: #ff7a1a; }
-.sq.is-hill { box-shadow: inset 0 0 0 100px rgba(255, 179, 0, 0.42); }
-.sq.is-finish { box-shadow: inset 0 0 0 4px #2b1a10, inset 0 0 0 100px rgba(255, 246, 224, 0.45); }
+.sq.is-hill { box-shadow: inset 0 0 0 4px #ffb300, inset 0 0 0 100px rgba(255, 179, 0, 0.3); }
+.sq.is-hill::before { content: "♛"; inset: 0; display: grid; place-items: center; font-size: clamp(1.4rem, 6vmin, 2.6rem); color: #8a5a00; opacity: 0.55; }
+.sq.is-finish { box-shadow: inset 0 0 0 3px #2b1a10; }
+.sq.is-finish:not(.is-last, .is-selected, .is-over, .is-target, .is-check) { background-image: repeating-conic-gradient(rgba(43, 26, 16, 0.5) 0 25%, rgba(255, 246, 224, 0.6) 0 50%); background-size: 50% 50%; }
 
 /* 3D: the scene (stage.js) fills the space, and the squares lie over it, unseen. */
 .play-real { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-md); opacity: 0; transition: opacity 0.4s; }

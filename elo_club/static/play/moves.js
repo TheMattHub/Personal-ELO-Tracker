@@ -611,13 +611,12 @@ export async function quack(stage, from) {
   } else {
     const start = spotOf(from);
     const along = way(start, to);
-    const target = duck.mesh.rotation.y;
     const turn = heading(along);
     let flaps = 0;
     stage.sounds.play("quack");
     await stage.animate("flap", 0.42 + along.length * 0.05, (t) => {
       put(duck, start, to, smooth(t), 0.75 * hill(t));
-      duck.mesh.rotation.y = t < 0.85 ? turn : target;
+      duck.heading = t < 0.85 ? turn : null;
       tilt(stage, duck, along, 0.3 * sin(t * PI * 2));
       duck.body.scale.set(1 + 0.12 * sin(t * 40), 1 - 0.08 * sin(t * 40), 1);
       if (t - flaps < 0.2) return;
