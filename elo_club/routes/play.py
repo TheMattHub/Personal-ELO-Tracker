@@ -5,16 +5,17 @@ from flask import abort, current_app, flash, g, redirect, render_template, reque
 
 from ..access import group_membership_or_404, login_required
 from ..db import get_db
-from ..definitions import BOARD_MODES, TIME_CONTROL_PRESETS
+from ..definitions import BOARD_MODES
 from ..invites import share_base_url
+from ..presentation import clock_name
 from ..routing import Routes
 from ..services.bots import BOTS, bot_for_page, crowns
 from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 from ..services.play import (
-    CLOCK_CHOICES,
     CLOCK_INCREMENT,
     CLOCK_MINUTES,
+    CLOCK_PICKS,
     COLORS,
     MODES_BY_ID,
     Outdated,
@@ -57,8 +58,8 @@ def group_play(slug: str):
             return int(value) if value.isdecimal() else None
 
         clock = request.form.get("clock", "")
-        if clock == "own":
-            clock = f"own|{request.form.get('minutes', '')}|{request.form.get('increment', '')}"
+        if clock != "none":
+            clock = f"{request.form.get('minutes', '')}+{request.form.get('increment', '')}"
         chosen = {
             "color": request.form.get("color", ""),
             "clock": clock,
@@ -97,13 +98,12 @@ def group_play(slug: str):
     mode = request.args.get("mode")
     if mode not in {"online", "shared", "computer", "team"}:
         mode = "online" if not nobody_else else "shared" if chosen_opponent else "computer"
-    presets = {preset["value"]: preset for preset in TIME_CONTROL_PRESETS}
     return render_template(
         "play/lobby.html",
         group=group,
         lists=lobby(db, group["id"], g.user["id"]),
         opponents=opponents,
-        clocks=[presets.get(value) for value in CLOCK_CHOICES],
+        clock_picks=[(minutes, increment, clock_name(minutes * 60, increment)) for minutes, increment in CLOCK_PICKS],
         clock_minutes=CLOCK_MINUTES,
         clock_increment=CLOCK_INCREMENT,
         chosen_opponent=chosen_opponent,

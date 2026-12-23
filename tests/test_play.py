@@ -102,7 +102,7 @@ class BoardTestCase(ClubTestCase):
         self.addCleanup(clock.stop)
 
     def start(self, client, opponent="Ben", **extra):
-        data = {"mode": "online", "opponent": self.user_id(opponent) if opponent else "", "color": "white", "clock": "300|0"}
+        data = {"mode": "online", "opponent": self.user_id(opponent) if opponent else "", "color": "white", "minutes": "5", "increment": "0"}
         response = client.post("/groups/club/play", data={**data, **extra})
         self.assertRegex(response.location, r"/play/\d+$")
         return response.location
@@ -169,7 +169,7 @@ class BoardTests(BoardTestCase):
         self.assertTrue(response.location.endswith("/play"))
 
     def test_a_clock_of_your_own(self):
-        path = self.started(clock="own", minutes="10", increment="2")
+        path = self.started(minutes="10", increment="2")
         state = self.play(path, ["e2e4", "e7e5"], self.alice, self.ben)
         self.assertEqual(state["clock"]["white"], 600_000)
         self.now += 5_000
@@ -181,8 +181,8 @@ class BoardTests(BoardTestCase):
         self.assertEqual((match["time_control_base_seconds"], match["time_control_increment_seconds"]), (600, 2))
 
     def test_impossible_clocks_are_refused(self):
-        for minutes, increment in (("0", "3"), ("181", "0"), ("5", "61"), ("5", "-1"), ("", ""), ("²", "0"), ("5|3", "0")):
-            data = {"mode": "online", "opponent": "", "clock": "own", "minutes": minutes, "increment": increment}
+        for minutes, increment in (("0", "3"), ("181", "0"), ("5", "61"), ("5", "-1"), ("", ""), ("²", "0"), ("5+3", "0"), ("5", "3+1")):
+            data = {"mode": "online", "opponent": "", "minutes": minutes, "increment": increment}
             self.assertTrue(self.alice.post("/groups/club/play", data=data).location.endswith("/play"), (minutes, increment))
         self.assertEqual(self.query("SELECT * FROM live_games"), [])
 
@@ -191,7 +191,7 @@ class BoardTests(BoardTestCase):
             self.assertEqual(clock_name(preset["base_seconds"], preset["increment_seconds"]), preset["label"])
 
     def test_clock_runs_after_both_moved_and_decides_the_game(self):
-        path = self.started(clock="180|2")
+        path = self.started(minutes="3", increment="2")
         self.now += 60_000
         self.play(path, ["e2e4", "e7e5"], self.alice, self.ben)
         self.now += 10_000
@@ -406,7 +406,7 @@ class ModeTests(BoardTestCase):
             self.assertIn(mode["name"] if mode["id"] != "standard" else "5+0", self.ben.get("/groups/club/play").get_data(as_text=True))
 
     def test_unknown_modes_are_refused(self):
-        data = {"mode": "online", "opponent": "", "color": "white", "clock": "300|0", "variant": "fourdimensional"}
+        data = {"mode": "online", "opponent": "", "color": "white", "minutes": "5", "increment": "0", "variant": "fourdimensional"}
         self.alice.post("/groups/club/play", data=data)
         self.assertEqual(self.query("SELECT id FROM live_games"), [])
 

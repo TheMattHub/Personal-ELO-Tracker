@@ -858,8 +858,6 @@ MESSAGES = {
     "3D board": "Scacchiera 3D",
     "Sound": "Suoni",
     "Moves": "Mosse",
-    "Choose a clock from the list.": "Scegli un orologio dalla lista.",
-    "Your own": "A modo tuo",
     "Minutes each": "Minuti a testa",
     "Seconds per move": "Secondi a mossa",
     "A clock runs from {low} to {high} minutes, with up to {increment} seconds per move.": "Un orologio va da {low} a {high} minuti, con al massimo {increment} secondi a mossa.",

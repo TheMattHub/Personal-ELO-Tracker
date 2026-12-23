@@ -11,7 +11,7 @@ import random
 import time
 from datetime import datetime
 
-from ..definitions import BOARD_MODES, TIME_CONTROL_PRESETS
+from ..definitions import BOARD_MODES
 from ..elo import calculate_elo_change
 from ..presentation import clock_name, tr
 from .bots import BOTS_BY_KEY
@@ -27,9 +27,9 @@ COLORS = ("white", "black")
 CHAIRS = ("white", "white_partner", "black", "black_partner")
 # The suits of Italian cards, for the pieces on the 3D board.
 SUITS = ("coppe", "spade", "denari", "bastoni")
-# Offered in the start form. "none" is a game without clocks.
-CLOCK_CHOICES = ("60|0", "180|2", "300|0", "300|3", "600|0", "900|10", "none")
-# What people may type themselves: minutes each, and seconds added per move.
+# Below the minutes and seconds in the start form, to fill them in with one tap.
+CLOCK_PICKS = ((3, 2), (5, 3), (10, 0))
+# Minutes each, and seconds added per move.
 CLOCK_MINUTES = (1, 180)
 CLOCK_INCREMENT = (0, 60)
 MODES_BY_ID = {mode["id"]: mode for mode in BOARD_MODES}
@@ -253,21 +253,13 @@ def waiting_for_user(db, user_id: int) -> list:
 
 
 def parse_clock(value: str) -> tuple[int | None, int]:
-    """Read "none", a preset such as "300|3", or "own|12|5" for 12 minutes and 5 seconds per move."""
-    if value == "none":
-        return None, 0
-    if value.startswith("own|"):
-        return _own_clock(*value.removeprefix("own|").rpartition("|")[::2])
-    preset = next((item for item in TIME_CONTROL_PRESETS if item["value"] == value), None)
-    if preset is None:
-        raise PlayError(tr("Choose a clock from the list."))
-    return preset["base_seconds"], preset["increment_seconds"]
-
-
-def _own_clock(minutes: str, increment: str) -> tuple[int, int]:
+    """Read "none", or "5+3" for 5 minutes each and 3 more seconds per move."""
     def within(text: str, limits: tuple[int, int]) -> bool:
         return text.isascii() and text.isdigit() and len(text) <= 3 and limits[0] <= int(text) <= limits[1]
 
+    if value == "none":
+        return None, 0
+    minutes, _, increment = value.partition("+")
     if not within(minutes, CLOCK_MINUTES) or not within(increment, CLOCK_INCREMENT):
         raise PlayError(tr(
             "A clock runs from {low} to {high} minutes, with up to {increment} seconds per move.",

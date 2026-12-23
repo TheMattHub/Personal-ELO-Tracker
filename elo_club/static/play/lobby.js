@@ -43,25 +43,59 @@ function matchCrew() {
   }
 }
 
-/* A clock of your own: the last one typed on this device is offered again. */
-const ownClock = form.querySelector("[data-own-clock]");
-const ownFields = [...ownClock.querySelectorAll("input")];
+/* The clock is a number of minutes and seconds. The sliders and the picks below only fill them in.
+   Like on Lichess, the sliders go in small steps first and in big ones later. */
+const STEPS = {
+  minutes: [...Array(20).keys()].map((n) => n + 1).concat(25, 30, 35, 40, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180),
+  increment: [...Array(21).keys()].concat(25, 30, 35, 40, 45, 60),
+};
+const clockSetup = form.querySelector("[data-clock-setup]");
+const { minutes, increment } = form.elements;
+const sliders = [...clockSetup.querySelectorAll("[data-slider]")];
+const noClock = form.querySelector('[name="clock"][value="none"]');
+let clockChosen = false;
+
 function matchClock() {
-  ownClock.hidden = form.elements.clock.value !== "own";
-  for (const field of ownFields) field.disabled = ownClock.hidden;
+  for (const slider of sliders) {
+    const steps = STEPS[slider.dataset.slider];
+    const value = Number(form.elements[slider.dataset.slider].value);
+    const beyond = steps.findIndex((step) => step >= value);
+    slider.value = beyond < 0 ? steps.length - 1 : beyond;
+    slider.setAttribute("aria-valuetext", value);
+  }
+  clockSetup.classList.toggle("is-off", noClock.checked);
+  if (noClock.checked) return;
+  for (const pick of form.querySelectorAll('[name="clock"]')) {
+    pick.checked = pick.value === `${Number(minutes.value)}+${Number(increment.value)}`;
+  }
 }
+clockSetup.addEventListener("input", ({ target }) => {
+  const name = target.dataset.slider;
+  if (name) form.elements[name].value = STEPS[name][target.value];
+  /* Whoever sets a clock wants one. */
+  noClock.checked = false;
+  clockChosen = true;
+  matchClock();
+});
+clockSetup.addEventListener("change", ({ target }) => {
+  if (target.type !== "number") return;
+  target.value = Math.min(target.max, Math.max(target.min, Math.round(target.value)));
+  matchClock();
+});
+for (const slider of sliders) slider.max = STEPS[slider.dataset.slider].length - 1;
+
+/* The last clock used on this device is offered again. */
 try {
   const last = JSON.parse(localStorage.getItem("own-clock")) || {};
-  for (const field of ownFields) if (last[field.name]) field.value = last[field.name];
+  for (const field of [minutes, increment]) if (last[field.name]) field.value = last[field.name];
 } catch { /* Private browsing. The usual numbers will do. */ }
 form.addEventListener("submit", () => {
-  if (ownClock.hidden) return;
+  if (noClock.checked) return;
   try {
-    localStorage.setItem("own-clock", JSON.stringify(Object.fromEntries(ownFields.map((one) => [one.name, one.value]))));
+    localStorage.setItem("own-clock", JSON.stringify({ minutes: minutes.value, increment: increment.value }));
   } catch { /* Nothing to remember it with. */ }
 });
 
-let clockChosen = false;
 /* "Anyone" needs two phones, guests without an account need one. */
 function matchMode() {
   const { value } = form.elements.mode;
@@ -71,7 +105,7 @@ function matchMode() {
   }
   matchPhones();
   /* Practice is without a clock, unless somebody asks for one. */
-  if (!clockChosen) form.elements.clock.value = value === "computer" ? "none" : "600|0";
+  if (!clockChosen) noClock.checked = value === "computer";
   matchClock();
   for (const pick of form.querySelectorAll("[data-only-mode]")) {
     const available = pick.dataset.onlyMode === value;
@@ -95,6 +129,7 @@ function matchVariant() {
 form.addEventListener("change", ({ target }) => {
   if (target.name === "clock") {
     clockChosen = true;
+    if (!noClock.checked) [minutes.value, increment.value] = target.value.split("+");
     matchClock();
   }
   if (target.name === "mode") matchMode();
