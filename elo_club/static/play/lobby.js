@@ -128,6 +128,18 @@ function matchVariant() {
   form.querySelector("[data-pitch-text]").textContent = chosen.dataset.pitch;
   if (!decided) form.elements.rated.value = chosen.value === "standard" ? "1" : "0";
 }
+/* Next to the start button: what is about to start, in the words of the choices above. */
+const summary = form.querySelector("[data-play-summary]");
+function chosenWord(name) {
+  const words = form.querySelector(`[name="${name}"]:checked:enabled`)?.nextElementSibling;
+  return words && (words.querySelector("strong") || words.lastChild).textContent.trim();
+}
+function summarise() {
+  const team = form.elements.mode.value === "team" && chosenWord("mode");
+  const clock = noClock.checked ? chosenWord("clock") : `${Number(minutes.value)}+${Number(increment.value)}`;
+  summary.textContent = [team || chosenWord("bot") || chosenWord("opponent"), chosenWord("variant"), clock].filter(Boolean).join(" · ");
+}
+form.addEventListener("input", summarise);
 form.addEventListener("change", ({ target }) => {
   if (target.name === "clock") {
     clockChosen = true;
@@ -139,9 +151,11 @@ form.addEventListener("change", ({ target }) => {
   if (target.name.startsWith("team_")) matchCrew();
   if (target.name === "variant") matchVariant();
   if (target.name === "rated") decided = true;
+  summarise();
 });
 matchVariant();
 matchMode();
+summarise();
 
 settle().then((settled) => settled.length && refresh());
 setInterval(refresh, 10000);

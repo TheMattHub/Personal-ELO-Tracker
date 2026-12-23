@@ -162,6 +162,7 @@
     border-top: 1.5px solid var(--line-strong);
     view-transition-name: tabbar;
   }
+  .tabbar.is-even { grid-template-columns: repeat(4, 1fr); }
   .tabbar a { display: grid; justify-items: center; align-content: center; gap: 0.1rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); touch-action: manipulation; }
   .tabbar a .icon { width: 1.45rem; height: 1.45rem; transition: transform 0.2s var(--spring); }
   .tabbar a:active .icon { transform: scale(0.85); }

@@ -7,7 +7,34 @@
 .play-start { display: grid; gap: 1.1rem; }
 .play-start fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .play-start legend { padding: 0; margin-bottom: 0.45rem; font-weight: 650; }
-.play-go { justify-content: center; min-height: 3rem; font-size: 1.05rem; }
+/* The way to start stays in sight, with what is about to start. */
+.play-ready {
+  position: sticky;
+  z-index: 5;
+  bottom: var(--tabbar-h, 0px);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  margin: 0 -1.3rem -1.2rem;
+  padding: 0.7rem 1.3rem 0.9rem;
+  background: var(--surface);
+  border-top: 1.5px solid var(--line-strong);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.play-ready p { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; font-weight: 650; color: var(--ink-2); }
+.play-go { flex: none; justify-content: center; min-height: 3rem; font-size: 1.05rem; }
+.play-start :is(input, select) { scroll-margin-bottom: 15rem; }
+/* On a phone it sits on the menu bar, also while the running games fill the screen. */
+@media (max-width: 860px) {
+  body:has(.play-ready) { --ready-h: 4.4rem; padding-bottom: calc(var(--tabbar-h) + var(--ready-h)); }
+  body:has(.play-ready) .flash-stack { bottom: calc(var(--tabbar-h) + var(--ready-h) + 1rem); }
+  .play-ready { position: fixed; z-index: 55; inset: auto 0 var(--tabbar-h); height: var(--ready-h); margin: 0; padding: 0.5rem 1.1rem 0.75rem; border-radius: 0; }
+}
+@media (max-width: 600px) {
+  body:has(.play-ready) { --ready-h: 6.1rem; }
+  .play-ready { flex-direction: column; align-items: stretch; }
+  .play-ready p { flex: none; text-align: center; }
+}
 
 .play-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .play-modes legend { grid-column: 1 / -1; }

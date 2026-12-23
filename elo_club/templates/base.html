@@ -46,7 +46,7 @@
             </div>
           </details>
           <nav class="section-nav" aria-label="{{ t('Club pages') }}">{{ section_links(club.slug, icon) }}</nav>
-          <a class="button button-small header-log" href="{{ url_for('group_matches', slug=club.slug) }}#log">{{ icon('plus') }}{{ t("Log a game") }}</a>
+          <a class="button button-small{% if request.endpoint == 'group_play' %} button-secondary{% endif %} header-log" href="{{ url_for('group_matches', slug=club.slug) }}#log">{{ icon('plus') }}{{ t("Log a game") }}</a>
         {% endif %}
 
         <div class="header-end">
@@ -121,7 +121,9 @@
     </footer>
 
     {% if club %}
-      <nav class="tabbar" aria-label="{{ t('Club pages') }}">{{ section_links(club.slug, icon, log_button=true) }}</nav>
+      {# Where you set up a game, a red plus for logging one looks like the way to start. #}
+      {% set log_button = request.endpoint != 'group_play' %}
+      <nav class="tabbar{% if not log_button %} is-even{% endif %}" aria-label="{{ t('Club pages') }}">{{ section_links(club.slug, icon, log_button=log_button) }}</nav>
     {% endif %}
 
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
