@@ -753,7 +753,6 @@ MESSAGES = {
     "{points} points behind {name}. Rude of them, really.": "{points} punti dietro {name}. Che maleducazione.",
     "Top of the table, {points} points clear. Everyone wants your chair.": "A capotavola con {points} punti di vantaggio. Tutti vogliono la tua sedia.",
     "First out of one. A flawless record.": "Primo posto su uno. Un primato impeccabile.",
-    "Challenge someone": "Sfida qualcuno",
     "Waiting for a yes": "In attesa di un sì",
     "Club life": "Vita del club",
     "Beat them and it is yours.": "Vinci contro chi ce l'ha ed è tua.",
@@ -783,4 +782,5 @@ MESSAGES = {
     "{count} weeks ago": "{count} settimane fa",
     "{count} months ago": "{count} mesi fa",
     "over a year ago": "più di un anno fa",
+    "Challenge {name}": "Sfida {name}",
 }

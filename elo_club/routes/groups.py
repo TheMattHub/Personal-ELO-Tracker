@@ -20,9 +20,9 @@ from ..invites import (
     join_error,
     lan_access_urls,
 )
-from ..presentation import result_label, tr
+from ..presentation import tr
 from ..routing import Routes
-from ..services.members import get_group_members, get_signup_notifications, get_user_groups
+from ..services.members import get_signup_notifications, get_user_groups
 from ..services.stats import (
     get_activity_nudges,
     get_belt_history,

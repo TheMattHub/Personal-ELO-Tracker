@@ -15,7 +15,7 @@
 <article class="card">
   {% if suggestions %}
     <div class="table-scroll">
-      <table data-sortable-table data-default-sort="win">
+      <table class="table-stack" data-sortable-table data-default-sort="win">
         <thead>
           <tr>
             <th>{{ t("Matchup") }}</th>
@@ -45,19 +45,19 @@
                   {{ avatar(item.opponent, 'avatar-sm') }}
                 </div>
               </td>
-              <td>
+              <td class="stack-main">
                 <strong>{{ item.opponent.name }}</strong>
                 <span class="person-sub">{{ item.player.name }} vs {{ item.opponent.name }}</span>
               </td>
               <td class="num"><span class="delta delta-up">+{{ item.win_points }}</span></td>
               <td class="num"><span class="delta delta-down">-{{ item.loss_points }}</span></td>
-              <td class="num">
+              <td class="num lb-optional">
                 {% if item.rating_gap > 0 %}+{% endif %}{{ item.rating_gap }}
                 <span class="person-sub">{% if item.rating_gap > 0 %}{{ t("opponent higher") }}{% elif item.rating_gap < 0 %}{{ t("you higher") }}{% else %}{{ t("even rating") }}{% endif %}</span>
               </td>
               <td class="lb-optional">{{ item.last_played or t("Never") }}</td>
               <td class="num lb-optional">{{ item.games }}</td>
-              <td>
+              <td class="stack-wide">
                 <form method="post" action="{{ url_for('group_challenges', slug=group.slug) }}">
                   <input type="hidden" name="action" value="create">
                   <input type="hidden" name="challenged_user_id" value="{{ item.opponent.id }}">

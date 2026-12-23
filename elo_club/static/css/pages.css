@@ -17,6 +17,10 @@
 .showcase-tiles .icon { width: 2rem; height: 2rem; margin-bottom: 0.6rem; }
 .showcase-tiles p { margin: 0; }
 
+/* A piece on top of the sign-in card */
+.auth-scene { width: 11rem; height: 11.5rem; margin: -1.6rem auto -1.1rem; position: relative; z-index: 1; }
+.auth-scene.no-3d { display: none; }
+
 /* Clubs */
 .signup-card { margin-bottom: var(--gap); }
 .club-card { --club: var(--tomato); --club-on: var(--on-tomato); padding-top: 0; overflow: hidden; }
@@ -103,6 +107,8 @@
 .h2h-player-right { justify-items: center; }
 .h2h-big { font-size: 2.1rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .h2h-mid { display: grid; justify-items: center; gap: 0.2rem; color: var(--muted); }
+
+.h2h-form { display: grid; gap: 0.8rem; grid-template-columns: 1fr 1fr auto; align-items: end; }
 
 .color-split { display: grid; gap: 0.28rem; }
 .color-split-track { display: flex; gap: 2px; height: 8px; border-radius: 5px; overflow: hidden; }
