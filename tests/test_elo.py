@@ -511,7 +511,7 @@ class EloAppTests(unittest.TestCase):
         self.assertIn(b"Endgame enjoyer", profile.data)
         self.assertIn(b"On the Board", profile.data)
         self.assertIn(b"First Blood", profile.data)
-        self.assertIn(b"achievement-reward-first_win.png", profile.data)
+        self.assertIn(b"achievement-reward-first_win.svg", profile.data)
         self.assertIn(b"Caro-Kann Defense", profile.data)
         self.assertIn(b"Always trades queens.", profile.data)
         self.assertNotIn(b"Other Club", profile.data)
@@ -844,7 +844,7 @@ class EloAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(account.status_code, 200)
-        self.assertIn(b"achievement-reward-peak_1400.png", account.data)
+        self.assertIn(b"achievement-reward-peak_1400.svg", account.data)
         self.assertIn(b"1400 Club", account.data)
 
         with self.app.app_context():
@@ -981,7 +981,7 @@ class EloAppTests(unittest.TestCase):
 
         account = self.client.get("/account")
         self.assertEqual(account.status_code, 200)
-        self.assertIn(b"Unlocked titles and rewards", account.data)
+        self.assertIn(b"Trophy shelf", account.data)
         self.assertIn(b"Hot Hand", account.data)
 
     def test_match_opening_and_belt_features_render(self):
@@ -2500,8 +2500,8 @@ class EloAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(coffee.status_code, 200)
-        self.assertIn(b"achievement-reward-coffee_debt_50.png", coffee.data)
-        self.assertIn(b"achievement-reward-coffee_top_creditor.png", coffee.data)
+        self.assertIn(b"achievement-reward-coffee_debt_50.svg", coffee.data)
+        self.assertIn(b"achievement-reward-coffee_top_creditor.svg", coffee.data)
 
         with self.app.app_context():
             db = get_db()

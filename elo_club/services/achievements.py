@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 from ..definitions import (
     ACHIEVEMENT_AVATAR_CHOICES,
     ACHIEVEMENT_BACKFILL_KEY,
+    ACHIEVEMENT_CATEGORIES,
     ACHIEVEMENT_DEFINITIONS,
+    TIER_NAMES,
     achievement_avatar_code,
     achievement_definitions_by_key,
 )
@@ -15,7 +17,17 @@ from ..presentation import (
     avatar_asset,
     match_side_player_ids,
     row_value,
+    tr,
 )
+
+# Numbers that only say yes or no, so "0 / 1" would not help anyone.
+YES_OR_NO_METRICS = {
+    "two_color_mastery",
+    "is_top_creditor",
+    "coffee_chain_links",
+    "survived_standard_loss_streak",
+    "comeback_after_loss_streak",
+}
 
 
 def get_unlocked_achievements_for_user(db, user_id: int, group_id: int | None = None):
@@ -76,66 +88,160 @@ def get_unlocked_reward_choices(db, user_id: int, group_id: int | None = None) -
     return titles, icons
 
 
-def get_pending_achievement_unlocks(db, user_id: int):
+def get_locked_avatar_choices(unlocked_codes: set[str]) -> list[dict[str, str]]:
+    """Avatars that are still to be won, each with the easiest way to get it."""
+    choices = []
+    for code, label in ACHIEVEMENT_AVATAR_CHOICES:
+        if code in unlocked_codes:
+            continue
+        ways = [item for item in ACHIEVEMENT_DEFINITIONS if item["reward_avatar_icon"] == code]
+        easiest = min(ways, key=lambda item: item["tier"])
+        choices.append({"label": label, "asset": avatar_asset(code), "rule": achievement_rule(easiest)})
+    return choices
+
+
+def achievement_rule(definition: dict) -> str:
+    return tr(definition["rule"], count=definition["threshold"])
+
+
+def _highest_levels(definitions) -> list[dict]:
+    """Keep only the best level of every family."""
+    best: dict[str, dict] = {}
+    for definition in definitions:
+        current = best.get(definition["family"])
+        if current is None or definition["level"] > current["level"]:
+            best[definition["family"]] = definition
+    return list(best.values())
+
+
+def get_pending_achievement_unlocks(db, user_id: int) -> list[dict]:
+    """New achievements to celebrate, best first, one per family."""
     rows = db.execute(
-        """
-        SELECT ua.*, g.name AS group_name
-        FROM user_achievements ua
-        LEFT JOIN groups_workspace g ON g.id = ua.group_id
-        WHERE ua.user_id = ? AND ua.is_seen = 0
-        ORDER BY ua.unlocked_at ASC, ua.id ASC
-        """,
+        "SELECT achievement_key FROM user_achievements WHERE user_id = ? AND is_seen = 0 ORDER BY id",
         (user_id,),
     ).fetchall()
-    pending = []
-    for row in rows:
-        definition = achievement_definitions_by_key.get(row["achievement_key"])
-        if definition is None:
-            continue
-        pending.append(
-            {
-                "id": row["id"],
-                "achievement_key": row["achievement_key"],
-                "name": definition["name"],
-                "description": definition["description"],
-                "reward_title": definition["reward_title"],
-                "reward_avatar_icon": definition["reward_avatar_icon"],
-                "group_name": row["group_name"],
-            }
-        )
-    return pending
+    known = [achievement_definitions_by_key[row["achievement_key"]] for row in rows if row["achievement_key"] in achievement_definitions_by_key]
+    return sorted(_highest_levels(known), key=lambda item: -item["tier"])
 
 
 def get_group_achievement_icons_by_user(db, group_id: int, allowed_keys: set[str] | None = None) -> dict[int, list[dict[str, str]]]:
+    """Medals per player, only the best of each family."""
     rows = db.execute(
-        """
-        SELECT user_id, achievement_key
-        FROM user_achievements
-        WHERE group_id = ?
-        ORDER BY unlocked_at ASC, id ASC
-        """,
+        "SELECT user_id, achievement_key FROM user_achievements WHERE group_id = ? ORDER BY unlocked_at, id",
         (group_id,),
     ).fetchall()
-    icons_by_user: dict[int, list[dict[str, str]]] = defaultdict(list)
-    seen_pairs: set[tuple[int, str]] = set()
+    earned: dict[int, list[dict]] = defaultdict(list)
     for row in rows:
-        achievement_key = row["achievement_key"]
-        if allowed_keys is not None and achievement_key not in allowed_keys:
-            continue
-        if (row["user_id"], achievement_key) in seen_pairs:
-            continue
-        seen_pairs.add((row["user_id"], achievement_key))
-        definition = achievement_definitions_by_key.get(achievement_key)
-        if definition is None:
-            continue
-        icons_by_user[row["user_id"]].append(
+        definition = achievement_definitions_by_key.get(row["achievement_key"])
+        if definition and (allowed_keys is None or definition["key"] in allowed_keys):
+            earned[row["user_id"]].append(definition)
+    return {
+        user_id: [
+            {"key": item["key"], "name": tr(item["name"]), "asset": achievement_reward_asset(item["key"])}
+            for item in _highest_levels(definitions)
+        ]
+        for user_id, definitions in earned.items()
+    }
+
+
+def get_trophy_shelf(db, user_id: int, group_id: int | None = None, *, show_locked: bool) -> dict:
+    """Everything the trophy shelf shows: one medal per family, by category.
+
+    With ``group_id`` it covers that group only, because a profile must not tell one
+    group what somebody did in another. Without it, it covers all of the player's groups.
+    ``show_locked`` adds what is still to be won, for the player's own eyes.
+    """
+    group_filter = "AND group_id = ?" if group_id is not None else ""
+    dates = {
+        row["achievement_key"]: row["unlocked_at"][:10]
+        for row in db.execute(
+            f"SELECT achievement_key, unlocked_at FROM user_achievements WHERE user_id = ? {group_filter}",
+            (user_id, group_id) if group_id is not None else (user_id,),
+        ).fetchall()
+    }
+    metrics: dict[str, int] = defaultdict(int)
+    if show_locked:
+        group_ids = [group_id] if group_id is not None else [
+            row["group_id"]
+            for row in db.execute("SELECT group_id FROM memberships WHERE user_id = ? AND is_active = 1", (user_id,)).fetchall()
+        ]
+        for each_group in group_ids:
+            for metric, value in build_user_achievement_stats(db, each_group).get(user_id, {}).items():
+                if metric not in {"user_id", "name"}:
+                    metrics[metric] = max(metrics[metric], value)
+    owners: dict[str, int] = {}
+    if group_id is not None:
+        owners = {
+            row["achievement_key"]: row["total"]
+            for row in db.execute(
+                """
+                SELECT ua.achievement_key, COUNT(*) AS total
+                FROM user_achievements ua
+                JOIN memberships m ON m.user_id = ua.user_id AND m.group_id = ua.group_id AND m.is_active = 1
+                WHERE ua.group_id = ?
+                GROUP BY ua.achievement_key
+                """,
+                (group_id,),
+            ).fetchall()
+        }
+
+    families: dict[str, list[dict]] = {}
+    for definition in ACHIEVEMENT_DEFINITIONS:
+        families.setdefault(definition["family"], []).append(definition)
+
+    categories = []
+    for code, name, blurb in ACHIEVEMENT_CATEGORIES:
+        medals = []
+        in_category = [levels for levels in families.values() if levels[0]["category"] == code]
+        for levels in in_category:
+            earned = [item for item in levels if item["key"] in dates]
+            if not earned and not show_locked:
+                continue
+            medals.append(_shelf_medal(levels, earned, dates, metrics if show_locked else None, owners))
+        medals.sort(key=lambda medal: not medal["is_earned"])
+        categories.append(
             {
-                "key": achievement_key,
-                "name": definition["name"],
-                "asset": achievement_reward_asset(achievement_key, definition["reward_avatar_icon"]),
+                "code": code,
+                "name": name,
+                "blurb": blurb,
+                "medals": medals,
+                "earned": sum(medal["is_earned"] for medal in medals),
+                "total": len(in_category),
             }
         )
-    return icons_by_user
+    earned_medals = [medal for category in categories for medal in category["medals"] if medal["is_earned"]]
+    return {
+        "categories": categories,
+        "earned": len(earned_medals),
+        "total": len(families),
+        "best": sorted(earned_medals, key=lambda medal: -medal["shown"]["tier"])[:3],
+    }
+
+
+def _shelf_medal(levels: list[dict], earned: list[dict], dates: dict, metrics: dict | None, owners: dict) -> dict:
+    shown = earned[-1] if earned else levels[0]
+    is_secret = not earned and shown["category"] == "oops"
+    upcoming = next((item for item in levels if item["level"] > (earned[-1]["level"] if earned else 0)), None)
+    progress = None
+    if metrics is not None and upcoming and not is_secret and upcoming["metric"] not in YES_OR_NO_METRICS:
+        value = min(int(metrics[upcoming["metric"]]), upcoming["threshold"])
+        progress = {"value": value, "goal": upcoming["threshold"], "percent": round(100 * value / upcoming["threshold"])}
+    return {
+        "shown": shown,
+        "asset": achievement_reward_asset(shown["key"]),
+        "tier_name": TIER_NAMES[shown["tier"]],
+        "is_earned": bool(earned),
+        "is_secret": is_secret,
+        "date": dates.get(shown["key"]),
+        "owners": owners.get(shown["key"], 0),
+        "upcoming": upcoming if metrics is not None and not is_secret else None,
+        "upcoming_rule": achievement_rule(upcoming) if upcoming else None,
+        "progress": progress,
+        "levels": [
+            {"name": item["name"], "rule": achievement_rule(item), "tier": item["tier"], "is_earned": item in earned}
+            for item in levels
+        ],
+    }
 
 
 def empty_achievement_stats(user_id: int, name: str = "") -> dict:
@@ -159,6 +265,8 @@ def empty_achievement_stats(user_id: int, name: str = "") -> dict:
         "comeback_after_loss_streak": 0,
         "max_standard_losses_vs_same_opponent": 0,
         "unique_openings": set(),
+        "opponents_beaten": set(),
+        "max_games_in_a_day": 0,
         "coffee_credited": 0,
         "coffee_owed": 0,
         "is_top_creditor": 0,
@@ -174,6 +282,7 @@ def empty_achievement_stats(user_id: int, name: str = "") -> dict:
         "_current_standard_loss_streak": 0,
         "_awaiting_loss_streak_survival": 0,
         "_losses_by_opponent": defaultdict(int),
+        "_games_by_day": defaultdict(int),
     }
 
 
@@ -222,6 +331,9 @@ def build_user_achievement_stats(db, group_id: int) -> dict[int, dict]:
         (group_id,),
     ).fetchall()
     for match in match_rows:
+        for user_id in match_side_player_ids(match, "white") + match_side_player_ids(match, "black"):
+            stats = stats_by_user.setdefault(user_id, empty_achievement_stats(user_id))
+            stats["_games_by_day"][match["played_at"][:10]] += 1
         if match["game_type"] == "standard":
             participants = [match["white_user_id"], match["black_user_id"]]
             for user_id in participants:
@@ -249,6 +361,7 @@ def build_user_achievement_stats(db, group_id: int) -> dict[int, dict]:
                 if winner_stats["_current_standard_loss_streak"] >= 2:
                     winner_stats["comeback_after_loss_streak"] = 1
                 winner_stats["standard_wins"] += 1
+                winner_stats["opponents_beaten"].add(loser_id)
                 winner_stats["_current_standard_streak"] += 1
                 winner_stats["_current_standard_loss_streak"] = 0
                 winner_stats["max_standard_win_streak"] = max(
@@ -412,6 +525,8 @@ def build_user_achievement_stats(db, group_id: int) -> dict[int, dict]:
     for stats in stats_by_user.values():
         stats["peak_standard_rating"] = stats["peak_standard_rating"] or starting_rating
         stats["unique_openings"] = len(stats["unique_openings"])
+        stats["opponents_beaten"] = len(stats["opponents_beaten"])
+        stats["max_games_in_a_day"] = max(stats.pop("_games_by_day").values(), default=0)
         stats["two_color_mastery"] = int(
             stats["white_standard_wins"] >= 3 and stats["black_standard_wins"] >= 3
         )

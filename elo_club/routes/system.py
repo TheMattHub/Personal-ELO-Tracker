@@ -28,6 +28,7 @@ from ..mail import send_account_deletion_email, send_group_removal_email
 from ..presentation import tr
 from ..routing import Routes
 from ..security import create_reset_token, start_session
+from ..services.achievements import backfill_achievements_once
 from ..services.members import (
     can_delete_user_fully,
     delete_user_record,
@@ -45,6 +46,8 @@ def replace_all_data(db, snapshot) -> None:
     except SnapshotError as error:
         flash(tr(str(error)), "danger")
         return
+    # An older export has not seen the newer achievements yet.
+    backfill_achievements_once(db)
     start_session(db.execute("SELECT * FROM users WHERE id = ?", (admin_id,)).fetchone())
     flash(tr("Data imported. The previous data was kept as a backup."), "success")
 

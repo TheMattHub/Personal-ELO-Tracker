@@ -1,0 +1,48 @@
+{# The trading card on profiles. ``static/profile.js`` tilts it and turns it around. #}
+{% macro player_card(person, shelf, stats=none, rank=none, member_count=none, club=none) -%}
+<div class="player-card{% if rank and rank <= 3 %} player-card-{{ placement_tier(rank) }}{% endif %}" data-player-card style="--player: {{ person.avatar_color or '#b5472f' }};">
+  <div class="player-card-inner">
+    <div class="player-card-face player-card-front">
+      <div class="player-card-top">
+        {% if stats %}
+          <span class="player-card-score"><b class="numeral">{{ stats.rating | round | int }}</b><small>ELO</small></span>
+        {% else %}
+          <span class="player-card-score"><b class="numeral">{{ shelf.earned }}</b><small>{{ t("medals") }}</small></span>
+        {% endif %}
+        {% if rank %}<span class="player-card-rank">#{{ rank }}<small>/{{ member_count }}</small></span>{% endif %}
+      </div>
+      <div class="player-card-stage cloth">
+        <span class="player-card-picture" data-card="picture">
+          {%- if person.avatar_icon and person.avatar_icon != 'initials' -%}
+            <img src="{{ avatar_asset(person.avatar_icon, person.id) }}" alt="" {% if person.avatar_icon == 'uploaded' %}class="is-photo"{% endif %}>
+          {%- else -%}
+            <span class="numeral">{{ avatar_initials(person.name) }}</span>
+          {%- endif -%}
+        </span>
+      </div>
+      <div class="player-card-plate">
+        <span class="player-card-title" data-card="title" {% if not person.selected_title %}hidden{% endif %}>{{ t(person.selected_title) if person.selected_title }}</span>
+        <h2 data-card="name">{{ person.name }}</h2>
+        <p data-card="tagline" data-empty="{{ t('Future legend. Allegedly.') }}">{{ person.tagline or t("Future legend. Allegedly.") }}</p>
+        {% if shelf.best %}
+          <span class="player-card-medals">
+            {% for medal in shelf.best %}<img src="{{ medal.asset }}" alt="{{ t(medal.shown.name) }}" title="{{ t(medal.shown.name) }}">{% endfor %}
+          </span>
+        {% endif %}
+      </div>
+      <span class="player-card-shine" aria-hidden="true"></span>
+    </div>
+    <div class="player-card-face player-card-back cloth" inert>
+      <h3>{{ t("The fine print") }}</h3>
+      <p data-card="bio" data-empty="{{ t('No official statement so far.') }}">{{ person.bio or t("No official statement so far.") }}</p>
+      <dl>
+        <div><dt>{{ t("Weapon of choice") }}</dt><dd data-card="favorite_opening" data-empty="{{ t('Improvised') }}">{{ person.favorite_opening or t("Improvised") }}</dd></div>
+        {% if stats %}<div><dt>{{ t("Record") }}</dt><dd>{{ stats.wins }}W · {{ stats.draws }}D · {{ stats.losses }}L</dd></div>{% endif %}
+        <div><dt>{{ t("Medals") }}</dt><dd>{{ shelf.earned }} / {{ shelf.total }}</dd></div>
+        {% if club %}<div><dt>{{ t("Playing since") }}</dt><dd>{{ person.joined_at[:10] }}</dd></div>{% endif %}
+      </dl>
+    </div>
+  </div>
+  <button class="player-card-flip" type="button" data-card-flip aria-pressed="false">{{ t("Turn the card over") }}</button>
+</div>
+{%- endmacro %}

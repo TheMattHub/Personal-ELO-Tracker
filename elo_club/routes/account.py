@@ -8,7 +8,14 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..access import login_required
 from ..db import get_db
-from ..definitions import BASE_AVATAR_CHOICES
+from ..definitions import (
+    AVATAR_COLORS,
+    BASE_AVATAR_CHOICES,
+    OPENING_IDEAS,
+    TAGLINE_IDEAS,
+    achievement_avatar_code,
+    achievement_definitions_by_key,
+)
 from ..presentation import tr
 from ..routing import Routes
 from ..security import (
@@ -18,7 +25,8 @@ from ..security import (
     start_session,
 )
 from ..services.achievements import (
-    get_unlocked_achievements_for_user,
+    get_locked_avatar_choices,
+    get_trophy_shelf,
     get_unlocked_reward_choices,
 )
 from ..services.avatars import read_uploaded_avatar
@@ -33,7 +41,7 @@ COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 @login_required
 def uploaded_avatar(user_id: int):
     row = get_db().execute(
-        "SELECT avatar_upload_data, avatar_upload_format FROM users WHERE id = ?",
+        "SELECT avatar_upload_data, avatar_upload_format, avatar_version FROM users WHERE id = ?",
         (user_id,),
     ).fetchone()
     if row is None or not row["avatar_upload_data"]:
@@ -42,7 +50,10 @@ def uploaded_avatar(user_id: int):
         base64.b64decode(row["avatar_upload_data"]),
         mimetype=row["avatar_upload_format"] or "image/jpeg",
     )
-    response.headers["Cache-Control"] = "private, max-age=60"
+    if request.args.get("v") and request.args["v"] == row["avatar_version"]:
+        response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+    else:
+        response.headers["Cache-Control"] = "private, no-cache"
     response.add_etag()
     return response.make_conditional(request)
 
@@ -62,7 +73,7 @@ def account():
         except ValueError as error:
             flash(tr(str(error)), "danger")
             return redirect(url_for("account"))
-        uploaded_avatar_data, uploaded_avatar_format = upload or (None, None)
+        uploaded_avatar_data, uploaded_avatar_format, uploaded_avatar_version = upload or (None, None, None)
         avatar_color = request.form["avatar_color"].strip()
         if not COLOR_PATTERN.fullmatch(avatar_color):
             avatar_color = "#b5472f"
@@ -71,6 +82,8 @@ def account():
         allowed_avatar_icons = {code for code, _ in BASE_AVATAR_CHOICES} | reward_icon_codes
         if uploaded_avatar_data:
             avatar_icon = "uploaded"
+        elif avatar_icon == "uploaded" and request.form.get("remove_photo"):
+            avatar_icon = "initials"
         elif avatar_icon == "uploaded" and not g.user["avatar_upload_data"]:
             avatar_icon = "initials"
         elif avatar_icon not in allowed_avatar_icons | {"uploaded"}:
@@ -82,7 +95,8 @@ def account():
             UPDATE users
             SET name = ?, bio = ?, favorite_opening = ?, avatar_color = ?, avatar_icon = ?, tagline = ?, selected_title = ?,
                 avatar_upload_data = COALESCE(?, avatar_upload_data),
-                avatar_upload_format = COALESCE(?, avatar_upload_format)
+                avatar_upload_format = COALESCE(?, avatar_upload_format),
+                avatar_version = COALESCE(?, avatar_version)
             WHERE id = ?
             """,
             (
@@ -95,22 +109,31 @@ def account():
                 selected_title,
                 uploaded_avatar_data,
                 uploaded_avatar_format,
+                uploaded_avatar_version,
                 g.user["id"],
             ),
         )
+        if request.form.get("remove_photo") and not upload:
+            db.execute(
+                "UPDATE users SET avatar_upload_data = NULL, avatar_upload_format = NULL, avatar_version = NULL WHERE id = ?",
+                (g.user["id"],),
+            )
         db.commit()
         flash(tr("Profile updated."), "success")
         return redirect(url_for("account"))
 
     profile = db.execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone()
-    unlocked_achievements = get_unlocked_achievements_for_user(db, g.user["id"])
     return render_template(
         "account.html",
         profile=profile,
         base_avatar_choices=BASE_AVATAR_CHOICES,
         reward_avatar_choices=unlocked_reward_icons,
         unlocked_titles=unlocked_titles,
-        unlocked_achievements=unlocked_achievements,
+        locked_avatar_choices=get_locked_avatar_choices(reward_icon_codes),
+        shelf=get_trophy_shelf(db, g.user["id"], show_locked=True),
+        avatar_colors=AVATAR_COLORS,
+        tagline_ideas=[tr(idea) for idea in TAGLINE_IDEAS],
+        opening_ideas=OPENING_IDEAS,
     )
 
 
@@ -122,6 +145,29 @@ def mark_achievement_notifications_read():
     db.execute("UPDATE user_achievements SET is_seen = 1 WHERE user_id = ? AND is_seen = 0", (g.user["id"],))
     db.commit()
     return redirect(next_url)
+
+
+@routes.post("/account/wear")
+@login_required
+def wear_achievement():
+    """Put an earned achievement on the player card, as the title or as the picture."""
+    db = get_db()
+    key = request.form["achievement_key"]
+    definition = achievement_definitions_by_key.get(key)
+    earned = definition and db.execute(
+        "SELECT 1 FROM user_achievements WHERE user_id = ? AND achievement_key = ?", (g.user["id"], key)
+    ).fetchone()
+    if not earned:
+        abort(404)
+    if request.form.get("as") == "picture":
+        db.execute("UPDATE users SET avatar_icon = ? WHERE id = ?", (achievement_avatar_code(key), g.user["id"]))
+        flash(tr("New picture. Very distinguished."), "success")
+    else:
+        db.execute("UPDATE users SET selected_title = ? WHERE id = ?", (definition["reward_title"], g.user["id"]))
+        flash(tr("From now on, you are “{title}”.", title=tr(definition["reward_title"])), "success")
+    db.execute("UPDATE user_achievements SET is_seen = 1 WHERE user_id = ? AND is_seen = 0", (g.user["id"],))
+    db.commit()
+    return redirect(safe_next_url(request.form.get("next_url", "").strip(), url_for("account")))
 
 
 @routes.post("/account/password")

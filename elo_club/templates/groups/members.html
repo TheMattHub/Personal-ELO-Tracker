@@ -38,7 +38,7 @@
                     <span class="chip chip-muted">{{ role_label(member.role) }}</span>
                     {% if member.is_former_employee %}<span class="chip chip-muted">{{ t("Former Employee") }}</span>{% endif %}
                     {% if member.is_placeholder %}<span class="chip chip-warning">{{ t("Unclaimed") }}</span>{% endif %}
-                    {% if member.selected_title %}<span class="chip chip-gold">{{ icon('crown') }}{{ member.selected_title }}</span>{% endif %}
+                    {% if member.selected_title %}<span class="chip chip-gold">{{ icon('crown') }}{{ t(member.selected_title) }}</span>{% endif %}
                   </span>
                 </div>
               </div>

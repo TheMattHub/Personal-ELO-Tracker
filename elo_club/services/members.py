@@ -101,3 +101,29 @@ def get_group_member_profile(db, group_id: int, user_id: int):
         """,
         (group_id, user_id),
     ).fetchone()
+
+
+def get_rivals(db, group_id: int, user_id: int) -> dict:
+    """Who this player beats most, loses to most and plays most, in 1v1 games."""
+    rows = db.execute(
+        """
+        SELECT u.id, u.name, u.avatar_color, u.avatar_icon,
+               COUNT(*) AS games,
+               SUM(CASE WHEN m.result != 'draw' AND (m.result = 'white') = (m.white_user_id = ?) THEN 1 ELSE 0 END) AS wins,
+               SUM(CASE WHEN m.result != 'draw' AND (m.result = 'white') != (m.white_user_id = ?) THEN 1 ELSE 0 END) AS losses
+        FROM matches m
+        JOIN users u ON u.id = CASE WHEN m.white_user_id = ? THEN m.black_user_id ELSE m.white_user_id END
+        WHERE m.group_id = ? AND m.game_type = 'standard' AND m.deleted_at IS NULL AND m.confirmation_status = 'confirmed'
+          AND (m.white_user_id = ? OR m.black_user_id = ?)
+        GROUP BY u.id
+        ORDER BY games DESC, lower(u.name)
+        """,
+        (user_id, user_id, user_id, group_id, user_id, user_id),
+    ).fetchall()
+    prey = max(rows, key=lambda row: (row["wins"] - row["losses"], row["wins"]), default=None)
+    nemesis = max(rows, key=lambda row: (row["losses"] - row["wins"], row["losses"]), default=None)
+    return {
+        "prey": prey if prey and prey["wins"] > prey["losses"] else None,
+        "nemesis": nemesis if nemesis and nemesis["losses"] > nemesis["wins"] else None,
+        "regular": rows[0] if rows else None,
+    }

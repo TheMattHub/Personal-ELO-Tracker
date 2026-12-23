@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 from elo_club import create_app  # noqa: E402
 from elo_club.db import get_db, import_data_snapshot  # noqa: E402
+from elo_club.services.achievements import backfill_achievements_once  # noqa: E402
 
 
 def main() -> None:
@@ -38,6 +39,7 @@ def main() -> None:
         with app.app_context():
             db = get_db()
             import_data_snapshot(db, snapshot)
+            backfill_achievements_once(db)
             db.execute("UPDATE users SET password_hash = ?", (generate_password_hash("demo1234"),))
             db.execute("UPDATE users SET is_site_admin = 1 WHERE id = 1")
             db.commit()

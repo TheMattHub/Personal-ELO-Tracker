@@ -7,11 +7,8 @@ from ..db import get_db
 from ..definitions import FORMER_EMPLOYEE_AVATAR_ICON, FORMER_EMPLOYEE_TITLE
 from ..presentation import tr
 from ..routing import Routes
-from ..services.achievements import (
-    get_unlocked_achievements_for_user,
-    get_unlocked_reward_choices,
-)
-from ..services.members import get_group_member_profile, get_group_members
+from ..services.achievements import get_trophy_shelf
+from ..services.members import get_group_member_profile, get_group_members, get_rivals
 from ..services.stats import (
     build_member_series,
     get_color_stats,
@@ -139,8 +136,6 @@ def group_member_profile(slug: str, user_id: int):
     leaderboard = get_group_leaderboard(db, group["id"])
     stats_by_user = {row["id"]: row for row in leaderboard}
     braccio_stats_by_user = {row["id"]: row for row in get_ladder_leaderboard(db, group["id"], "braccio_mente")}
-    unlocked_achievements = get_unlocked_achievements_for_user(db, user_id, group["id"])
-    unlocked_titles, unlocked_reward_icons = get_unlocked_reward_choices(db, user_id, group["id"])
     profile_series = build_member_series(db, group["id"], user_id)
     color_row = next((row for row in get_color_stats(db, group["id"]) if row["id"] == user_id), None)
     trend = next((row for row in get_player_trends(db, group["id"]) if row["user_id"] == user_id), None)
@@ -156,7 +151,6 @@ def group_member_profile(slug: str, user_id: int):
         trend=trend,
         rank=rank,
         member_count=len(leaderboard),
-        unlocked_achievements=unlocked_achievements,
-        unlocked_titles=unlocked_titles,
-        unlocked_reward_icons=unlocked_reward_icons,
+        shelf=get_trophy_shelf(db, user_id, group["id"], show_locked=user_id == g.user["id"]),
+        rivals=get_rivals(db, group["id"], user_id),
     )

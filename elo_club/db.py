@@ -10,6 +10,7 @@ from pathlib import Path
 
 from flask import current_app, g
 
+from .definitions import RENAMED_TITLES
 from .schema import ADDED_COLUMNS, INDEX_SQL, SCHEMA_SQL, TRACKED_TABLES
 from .storage import DBConnection
 
@@ -51,6 +52,7 @@ def init_db() -> None:
             db.execute(f"ALTER TABLE {table_name} ADD COLUMN {column} {definition}")
     db.executescript(INDEX_SQL)
     ensure_site_admin(db)
+    rename_old_titles(db)
     db.commit()
     db.after_commit = _after_commit
 
@@ -71,6 +73,12 @@ def ensure_site_admin(db: DBConnection) -> None:
     ).fetchone()
     if candidate:
         db.execute("UPDATE users SET is_site_admin = 1 WHERE id = ?", (candidate["id"],))
+
+
+def rename_old_titles(db: DBConnection) -> None:
+    worn = db.execute("SELECT DISTINCT selected_title FROM users WHERE selected_title IS NOT NULL").fetchall()
+    for title in {row["selected_title"] for row in worn} & RENAMED_TITLES.keys():
+        db.execute("UPDATE users SET selected_title = ? WHERE selected_title = ?", (RENAMED_TITLES[title], title))
 
 
 def stored_secret(db: DBConnection, key: str) -> str:
@@ -144,6 +152,7 @@ def import_data_snapshot(db: DBConnection, snapshot: dict, *, keep_admin_id: int
             )
     admin_id = _restore_admin(db, admin) if admin else None
     ensure_site_admin(db)
+    rename_old_titles(db)
     db.commit()
     return admin_id
 

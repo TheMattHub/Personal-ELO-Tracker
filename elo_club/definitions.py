@@ -20,7 +20,7 @@ TREAT_UNIT_VALUES = {
     "cake": 50,
 }
 
-ACHIEVEMENT_BACKFILL_KEY = "achievement_backfill_v2026_04_28"
+ACHIEVEMENT_BACKFILL_KEY = "achievement_backfill_v2026_12_23"
 
 FORMER_EMPLOYEE_AVATAR_ICON = "former-employee-tombstone"
 
@@ -48,6 +48,28 @@ BASE_AVATAR_CHOICES = [
     ("gambit", "Gambit"),
 ]
 
+# Readable behind white initials and behind every drawn avatar.
+AVATAR_COLORS = ["#b5472f", "#c77718", "#8a6d1f", "#1f6b4a", "#1d7a80", "#215d75", "#3c57a3", "#6f3a72", "#a8386b", "#4a4038"]
+
+TAGLINE_IDEAS = [
+    "Blunders with confidence.",
+    "Here for the snacks.",
+    "Never resigns. Should.",
+    "Castles into trouble.",
+    "One coffee away from genius.",
+    "Sacrifices queens by accident.",
+    "Your favorite easy win. Until today.",
+    "Knows three openings. Forgets two.",
+    "Pre-moves in real life.",
+    "Undefeated in the shower.",
+]
+
+OPENING_IDEAS = [
+    "Bongcloud Attack", "Caro-Kann Defense", "Catalan Opening", "Dutch Defense", "English Opening", "Evans Gambit",
+    "French Defense", "Italian Game", "King's Gambit", "King's Indian Defense", "London System", "Nimzo-Indian Defense",
+    "Pirc Defense", "Queen's Gambit", "Ruy Lopez", "Scandinavian Defense", "Scotch Game", "Sicilian Defense", "Vienna Game",
+]
+
 ACHIEVEMENT_AVATAR_CHOICES = [
     ("laurel", "Laurel"),
     ("comet", "Comet"),
@@ -59,62 +81,188 @@ ACHIEVEMENT_AVATAR_CHOICES = [
     ("hourglass", "Hourglass"),
 ]
 
-ACHIEVEMENT_DEFINITIONS = [
-    {"key": "first_win", "name": "First Blood", "description": "Win your first standard 1v1 game.", "reward_title": "On the Board", "reward_avatar_icon": None, "threshold": 1, "metric": "standard_wins"},
-    {"key": "loss_first", "name": "First Loss", "description": "Lose your first standard 1v1 game.", "reward_title": "First Loss", "reward_avatar_icon": None, "threshold": 1, "metric": "standard_losses"},
-    {"key": "loss_streak_3", "name": "Repeated Losses", "description": "Lose 3 standard matches in a row.", "reward_title": "Repeated Losses", "reward_avatar_icon": None, "threshold": 3, "metric": "max_standard_loss_streak"},
-    {"key": "loss_streak_survived", "name": "Surviving a Losing Streak", "description": "Play another standard match after a 3-match losing streak.", "reward_title": "Surviving a Losing Streak", "reward_avatar_icon": None, "threshold": 1, "metric": "survived_standard_loss_streak"},
-    {"key": "comeback_after_losses", "name": "Comeback After Losses", "description": "Win a standard match right after losing at least 2 in a row.", "reward_title": "Comeback After Losses", "reward_avatar_icon": None, "threshold": 1, "metric": "comeback_after_loss_streak"},
-    {"key": "upset_victim_100", "name": "Upset by a Lower-Rated Player", "description": "Lose a standard match to someone rated 100 ELO points or more below you.", "reward_title": "Upset by a Lower-Rated Player", "reward_avatar_icon": None, "threshold": 100, "metric": "worst_upset_loss_gap"},
-    {"key": "games_10", "name": "Regular", "description": "Play 10 confirmed matches in the club.", "reward_title": "Regular", "reward_avatar_icon": None, "threshold": 10, "metric": "total_games"},
-    {"key": "games_25", "name": "Table Fixture", "description": "Play 25 confirmed matches in the club.", "reward_title": "Table Fixture", "reward_avatar_icon": "orbit", "threshold": 25, "metric": "total_games"},
-    {"key": "games_50", "name": "Lunchroom Legend", "description": "Play 50 confirmed matches in the club.", "reward_title": "Lunchroom Legend", "reward_avatar_icon": "laurel", "threshold": 50, "metric": "total_games"},
-    {"key": "streak_3", "name": "Hot Hand", "description": "Reach a 3-game standard win streak.", "reward_title": "Hot Hand", "reward_avatar_icon": None, "threshold": 3, "metric": "max_standard_win_streak"},
-    {"key": "streak_5", "name": "Untouchable", "description": "Reach a 5-game standard win streak.", "reward_title": "Untouchable", "reward_avatar_icon": "comet", "threshold": 5, "metric": "max_standard_win_streak"},
-    {"key": "streak_8", "name": "Avalanche", "description": "Reach an 8-game standard win streak.", "reward_title": "Avalanche", "reward_avatar_icon": "phoenix", "threshold": 8, "metric": "max_standard_win_streak"},
-    {"key": "giant_100", "name": "Underdog Hunter", "description": "Win a standard match while trailing by 100 ELO points or more.", "reward_title": "Underdog Hunter", "reward_avatar_icon": None, "threshold": 100, "metric": "best_upset_gap"},
-    {"key": "giant_180", "name": "Dragon Slayer", "description": "Win a standard match while trailing by 180 ELO points or more.", "reward_title": "Dragon Slayer", "reward_avatar_icon": "dragon", "threshold": 180, "metric": "best_upset_gap"},
-    {"key": "giant_250", "name": "Kingbreaker", "description": "Win a standard match while trailing by 250 ELO points or more.", "reward_title": "Kingbreaker", "reward_avatar_icon": "fortress", "threshold": 250, "metric": "best_upset_gap"},
-    {"key": "draws_5", "name": "Peacekeeper", "description": "Record 5 standard draws.", "reward_title": "Peacekeeper", "reward_avatar_icon": None, "threshold": 5, "metric": "standard_draws"},
-    {"key": "two_colors_3", "name": "Two-Color Threat", "description": "Win at least 3 standard games as White and 3 as Black.", "reward_title": "Two-Color Threat", "reward_avatar_icon": "mask", "threshold": 1, "metric": "two_color_mastery"},
-    {"key": "openings_5", "name": "Bookworm", "description": "Win or lose with 5 distinct tagged openings.", "reward_title": "Bookworm", "reward_avatar_icon": None, "threshold": 5, "metric": "unique_openings"},
-    {"key": "openings_12", "name": "Opening Collector", "description": "Log 12 distinct tagged openings.", "reward_title": "Opening Collector", "reward_avatar_icon": "hourglass", "threshold": 12, "metric": "unique_openings"},
-    {"key": "coffee_5", "name": "Coffee Earner", "description": "Earn 5 credited coffees.", "reward_title": "Coffee Earner", "reward_avatar_icon": None, "threshold": 5, "metric": "coffee_credited"},
-    {"key": "coffee_15", "name": "Coffee Baron", "description": "Earn 15 credited coffees.", "reward_title": "Coffee Baron", "reward_avatar_icon": None, "threshold": 15, "metric": "coffee_credited"},
-    {"key": "coffee_debt_1", "name": "Owing Coffee", "description": "Owe your first coffee.", "reward_title": "Owing Coffee", "reward_avatar_icon": None, "threshold": 1, "metric": "coffee_owed"},
-    {"key": "coffee_debt_10", "name": "Owing a Pizza Worth of Coffee", "description": "Owe 10 coffees in total.", "reward_title": "Owing a Pizza Worth of Coffee", "reward_avatar_icon": None, "threshold": 10, "metric": "coffee_owed"},
-    {"key": "coffee_debt_50", "name": "Owing a Cake Worth of Coffee", "description": "Owe 50 coffees in total.", "reward_title": "Owing a Cake Worth of Coffee", "reward_avatar_icon": None, "threshold": 50, "metric": "coffee_owed"},
-    {"key": "coffee_credit_1", "name": "Earning Coffee Credit", "description": "Earn your first coffee credit.", "reward_title": "Earning Coffee Credit", "reward_avatar_icon": None, "threshold": 1, "metric": "coffee_credited"},
-    {"key": "coffee_credit_10", "name": "Earning Pizza-Tier Credit", "description": "Earn 10 coffee credits.", "reward_title": "Earning Pizza-Tier Credit", "reward_avatar_icon": None, "threshold": 10, "metric": "coffee_credited"},
-    {"key": "coffee_credit_50", "name": "Earning Cake-Tier Credit", "description": "Earn 50 coffee credits.", "reward_title": "Earning Cake-Tier Credit", "reward_avatar_icon": None, "threshold": 50, "metric": "coffee_credited"},
-    {"key": "coffee_top_creditor", "name": "Being the Top Creditor", "description": "Hold the largest open positive balance in the group.", "reward_title": "Being the Top Creditor", "reward_avatar_icon": None, "threshold": 1, "metric": "is_top_creditor"},
-    {"key": "coffee_chain_link", "name": "Debt-Chain Optimization", "description": "Be owed coffees while also owing someone else at the same time.", "reward_title": "Debt-Chain Optimization", "reward_avatar_icon": None, "threshold": 1, "metric": "coffee_chain_links"},
-    {"key": "rematch_punished_3", "name": "Frequent Rematch Punishment", "description": "Lose 3 standard matches to the same opponent.", "reward_title": "Frequent Rematch Punishment", "reward_avatar_icon": None, "threshold": 3, "metric": "max_standard_losses_vs_same_opponent"},
-    {"key": "team_wins_3", "name": "Mind Meld", "description": "Win 3 One Arm, One Brain matches.", "reward_title": "Mind Meld", "reward_avatar_icon": None, "threshold": 3, "metric": "team_wins"},
-    {"key": "team_wins_10", "name": "Telepath Supreme", "description": "Win 10 One Arm, One Brain matches.", "reward_title": "Telepath Supreme", "reward_avatar_icon": "orbit", "threshold": 10, "metric": "team_wins"},
-    {"key": "peak_1400", "name": "1400 Club", "description": "Reach a 1400 standard rating peak.", "reward_title": "1400 Club", "reward_avatar_icon": None, "threshold": 1400, "metric": "peak_standard_rating"},
-    {"key": "peak_1600", "name": "Master of Lunch", "description": "Reach a 1600 standard rating peak.", "reward_title": "Master of Lunch", "reward_avatar_icon": "laurel", "threshold": 1600, "metric": "peak_standard_rating"},
-    {"key": "season_podium", "name": "Podium Finisher", "description": "Finish in the top 3 of a closed season.", "reward_title": "Podium Finisher", "reward_avatar_icon": None, "threshold": 1, "metric": "season_podiums"},
-    {"key": "season_champion", "name": "Season Champion", "description": "Win a closed season.", "reward_title": "Season Champion", "reward_avatar_icon": "laurel", "threshold": 1, "metric": "seasons_won"},
-    {"key": "season_dynasty", "name": "Dynasty Builder", "description": "Win 3 closed seasons.", "reward_title": "Dynasty Builder", "reward_avatar_icon": "fortress", "threshold": 3, "metric": "seasons_won"},
-    {"key": "challenge_callout_1", "name": "Glove Dropper", "description": "Send your first chess challenge.", "reward_title": "Glove Dropper", "reward_avatar_icon": None, "threshold": 1, "metric": "challenges_sent"},
-    {"key": "suggestion_spark_1", "name": "Pairing Whisperer", "description": "Launch a challenge from a suggested opponent.", "reward_title": "Pairing Whisperer", "reward_avatar_icon": None, "threshold": 1, "metric": "suggestion_challenges_sent"},
-    {"key": "challenge_completed_3", "name": "Duel Finisher", "description": "Complete 3 challenge matches.", "reward_title": "Duel Finisher", "reward_avatar_icon": "bolt", "threshold": 3, "metric": "challenge_matches_completed"},
-    {"key": "challenge_wins_3", "name": "Gauntlet Keeper", "description": "Win 3 completed challenge matches.", "reward_title": "Gauntlet Keeper", "reward_avatar_icon": "crown", "threshold": 3, "metric": "challenge_match_wins"},
+ACHIEVEMENT_CATEGORIES = [
+    ("glory", "Glory", "Wins, streaks and people you have annoyed."),
+    ("club", "Club life", "Turning up is half the game."),
+    ("treats", "Coffee economics", "What chess is really about."),
+    ("oops", "Glorious failures", "You will know them when they happen."),
 ]
+
+BRONZE, SILVER, GOLD, DIAMOND = 1, 2, 3, 4
+TIER_NAMES = {BRONZE: "Bronze", SILVER: "Silver", GOLD: "Gold", DIAMOND: "Diamond"}
+
+# One medal per family, in shelf order. Each level is
+# (key, threshold, tier, name, rule) and may end with overrides: ``metric``, ``title``
+# (when the title to wear differs from the name) or ``icon`` (an avatar it also unlocks).
+# Keys are stored in the database: rename freely, but never change or reuse a key.
+# After a change here, run scripts/draw_icons.py and bump ACHIEVEMENT_BACKFILL_KEY.
+ACHIEVEMENT_FAMILIES = [
+    ("wins", "glory", "standard_wins", [
+        ("first_win", 1, BRONZE, "First Blood", "Win your first 1v1 game.", {"title": "On the Board"}),
+        ("wins_10", 10, SILVER, "Getting Ideas", "Win {count} 1v1 games."),
+        ("wins_30", 30, GOLD, "Local Menace", "Win {count} 1v1 games."),
+        ("wins_75", 75, DIAMOND, "Please Stop", "Win {count} 1v1 games."),
+    ]),
+    ("streak", "glory", "max_standard_win_streak", [
+        ("streak_3", 3, BRONZE, "Hot Hand", "Win {count} 1v1 games in a row."),
+        ("streak_5", 5, SILVER, "Untouchable", "Win {count} 1v1 games in a row.", {"icon": "comet"}),
+        ("streak_8", 8, GOLD, "Avalanche", "Win {count} 1v1 games in a row.", {"icon": "phoenix"}),
+    ]),
+    ("giant", "glory", "best_upset_gap", [
+        ("giant_100", 100, BRONZE, "Underdog Hunter", "Beat someone rated {count} or more above you."),
+        ("giant_180", 180, SILVER, "Dragon Slayer", "Beat someone rated {count} or more above you.", {"icon": "dragon"}),
+        ("giant_250", 250, GOLD, "Kingbreaker", "Beat someone rated {count} or more above you.", {"icon": "fortress"}),
+    ]),
+    ("peak", "glory", "peak_standard_rating", [
+        ("peak_1400", 1400, SILVER, "1400 Club", "Reach a rating of {count}."),
+        ("peak_1600", 1600, GOLD, "Master of Lunch", "Reach a rating of {count}.", {"icon": "laurel"}),
+        ("peak_1800", 1800, DIAMOND, "Suspiciously Good", "Reach a rating of {count}."),
+    ]),
+    ("locals", "glory", "opponents_beaten", [
+        ("beaten_3", 3, BRONZE, "Making Friends", "Beat {count} different people."),
+        ("beaten_6", 6, SILVER, "Hit List", "Beat {count} different people."),
+        ("beaten_10", 10, GOLD, "Nobody Is Safe", "Beat {count} different people."),
+    ]),
+    ("two_colors", "glory", "two_color_mastery", [
+        ("two_colors_3", 1, SILVER, "Two-Color Threat", "Win 3 games as White and 3 as Black.", {"icon": "mask"}),
+    ]),
+    ("season", "glory", "seasons_won", [
+        ("season_podium", 1, SILVER, "Podium Finisher", "Finish a season in the top 3.", {"metric": "season_podiums"}),
+        ("season_champion", 1, GOLD, "Season Champion", "Win a season.", {"icon": "laurel"}),
+        ("season_dynasty", 3, DIAMOND, "Dynasty Builder", "Win {count} seasons.", {"icon": "fortress"}),
+    ]),
+    ("games", "club", "total_games", [
+        ("games_10", 10, BRONZE, "Regular", "Play {count} games."),
+        ("games_25", 25, SILVER, "Table Fixture", "Play {count} games.", {"icon": "orbit"}),
+        ("games_50", 50, GOLD, "Lunchroom Legend", "Play {count} games.", {"icon": "laurel"}),
+        ("games_100", 100, DIAMOND, "Part of the Furniture", "Play {count} games."),
+    ]),
+    ("day", "club", "max_games_in_a_day", [
+        ("day_3", 3, BRONZE, "Extended Lunch", "Play {count} games in one day."),
+        ("day_5", 5, SILVER, "Lunch Is Over", "Play {count} games in one day."),
+        ("day_8", 8, GOLD, "What Job?", "Play {count} games in one day."),
+    ]),
+    ("draws", "club", "standard_draws", [
+        ("draws_5", 5, BRONZE, "Peacekeeper", "Draw {count} games."),
+        ("draws_15", 15, SILVER, "Professional Fence-Sitter", "Draw {count} games."),
+    ]),
+    ("openings", "club", "unique_openings", [
+        ("openings_5", 5, BRONZE, "Bookworm", "Play {count} different openings."),
+        ("openings_12", 12, GOLD, "Opening Collector", "Play {count} different openings.", {"icon": "hourglass"}),
+    ]),
+    ("team", "club", "team_wins", [
+        ("team_wins_3", 3, SILVER, "Mind Meld", "Win {count} One Arm, One Brain games."),
+        ("team_wins_10", 10, GOLD, "Telepath Supreme", "Win {count} One Arm, One Brain games.", {"icon": "orbit"}),
+    ]),
+    ("callout", "club", "challenges_sent", [
+        ("challenge_callout_1", 1, BRONZE, "Glove Dropper", "Challenge someone."),
+        ("challenge_callout_10", 10, SILVER, "Fighting Words", "Send {count} challenges."),
+    ]),
+    ("suggestion", "club", "suggestion_challenges_sent", [
+        ("suggestion_spark_1", 1, BRONZE, "Pairing Whisperer", "Challenge an opponent the app suggested."),
+    ]),
+    ("duel", "club", "challenge_matches_completed", [
+        ("challenge_completed_3", 3, SILVER, "Duel Finisher", "Play {count} challenge games.", {"icon": "bolt"}),
+        ("challenge_completed_10", 10, GOLD, "Pistols at Noon", "Play {count} challenge games."),
+    ]),
+    ("gauntlet", "club", "challenge_match_wins", [
+        ("challenge_wins_3", 3, SILVER, "Gauntlet Keeper", "Win {count} challenge games.", {"icon": "crown"}),
+        ("challenge_wins_10", 10, GOLD, "Think Before You Ask", "Win {count} challenge games."),
+    ]),
+    ("credit", "treats", "coffee_credited", [
+        ("coffee_credit_1", 1, BRONZE, "Victory Sip", "Win your first coffee."),
+        ("coffee_5", 5, BRONZE, "Caffeine Collector", "Win {count} coffees."),
+        ("coffee_credit_10", 10, SILVER, "Paid in Pizza", "Win {count} coffees. That is a whole pizza."),
+        ("coffee_15", 15, GOLD, "Coffee Baron", "Win {count} coffees."),
+        ("coffee_credit_50", 50, DIAMOND, "Let Them Owe Cake", "Win {count} coffees. That is a whole cake."),
+    ]),
+    ("creditor", "treats", "is_top_creditor", [
+        ("coffee_top_creditor", 1, GOLD, "The Bank", "Be owed more coffee than anyone else."),
+    ]),
+    ("debt", "treats", "coffee_owed", [
+        ("coffee_debt_1", 1, BRONZE, "Next One Is on Me", "Lose your first coffee."),
+        ("coffee_debt_10", 10, SILVER, "Pizza Mortgage", "Lose {count} coffees. That is a whole pizza."),
+        ("coffee_debt_50", 50, DIAMOND, "Cake Bankruptcy", "Lose {count} coffees. That is a whole cake."),
+    ]),
+    ("chain", "treats", "coffee_chain_links", [
+        ("coffee_chain_link", 1, SILVER, "Espresso Pyramid Scheme", "Owe coffee while someone else owes you."),
+    ]),
+    ("losses", "oops", "standard_losses", [
+        ("loss_first", 1, BRONZE, "Welcome to the Club", "Lose your first 1v1 game."),
+        ("losses_10", 10, SILVER, "Generous Host", "Lose {count} 1v1 games."),
+        ("losses_30", 30, GOLD, "Here for the Company", "Lose {count} 1v1 games."),
+    ]),
+    ("loss_streak", "oops", "max_standard_loss_streak", [
+        ("loss_streak_3", 3, BRONZE, "Trust the Process", "Lose {count} 1v1 games in a row."),
+        ("loss_streak_6", 6, GOLD, "The Process Is Lying", "Lose {count} 1v1 games in a row."),
+    ]),
+    ("survived", "oops", "survived_standard_loss_streak", [
+        ("loss_streak_survived", 1, SILVER, "Glutton for Checkmate", "Come back for more after losing 3 in a row."),
+    ]),
+    ("comeback", "oops", "comeback_after_loss_streak", [
+        ("comeback_after_losses", 1, GOLD, "Plot Twist", "Win right after losing at least 2 in a row."),
+    ]),
+    ("upset", "oops", "worst_upset_loss_gap", [
+        ("upset_victim_100", 100, BRONZE, "Banana Peel", "Lose to someone rated {count} or more below you."),
+        ("upset_victim_200", 200, GOLD, "We Do Not Speak of It", "Lose to someone rated {count} or more below you."),
+    ]),
+    ("rematch", "oops", "max_standard_losses_vs_same_opponent", [
+        ("rematch_punished_3", 3, BRONZE, "Favorite Snack", "Lose {count} times to the same person."),
+        ("rematch_punished_7", 7, SILVER, "Paying Rent", "Lose {count} times to the same person."),
+    ]),
+]
+
+
+def _achievement_definitions() -> list[dict]:
+    """The families as a flat list, one entry per level."""
+    definitions = []
+    for family, category, metric, levels in ACHIEVEMENT_FAMILIES:
+        for level, (key, threshold, tier, name, rule, *rest) in enumerate(levels, start=1):
+            extra = rest[0] if rest else {}
+            definitions.append(
+                {
+                    "key": key,
+                    "family": family,
+                    "category": category,
+                    "level": level,
+                    "levels": len(levels),
+                    "tier": tier,
+                    "name": name,
+                    "rule": rule,
+                    "description": rule.format(count=threshold),
+                    "reward_title": extra.get("title", name),
+                    "reward_avatar_icon": extra.get("icon"),
+                    "threshold": threshold,
+                    "metric": extra.get("metric", metric),
+                }
+            )
+    return definitions
+
+
+ACHIEVEMENT_DEFINITIONS = _achievement_definitions()
+
+# Titles are stored on the player as text, so a renamed one has to be carried over.
+RENAMED_TITLES = {
+    "Earning Coffee Credit": "Victory Sip",
+    "Coffee Earner": "Caffeine Collector",
+    "Earning Pizza-Tier Credit": "Paid in Pizza",
+    "Earning Cake-Tier Credit": "Let Them Owe Cake",
+    "Being the Top Creditor": "The Bank",
+    "Owing Coffee": "Next One Is on Me",
+    "Owing a Pizza Worth of Coffee": "Pizza Mortgage",
+    "Owing a Cake Worth of Coffee": "Cake Bankruptcy",
+    "Debt-Chain Optimization": "Espresso Pyramid Scheme",
+    "First Loss": "Welcome to the Club",
+    "Repeated Losses": "Trust the Process",
+    "Surviving a Losing Streak": "Glutton for Checkmate",
+    "Comeback After Losses": "Plot Twist",
+    "Upset by a Lower-Rated Player": "Banana Peel",
+    "Frequent Rematch Punishment": "Favorite Snack",
+}
 
 achievement_definitions_by_key = {item["key"]: item for item in ACHIEVEMENT_DEFINITIONS}
 
-coffee_achievement_keys = {
-    "coffee_debt_1",
-    "coffee_debt_10",
-    "coffee_debt_50",
-    "coffee_credit_1",
-    "coffee_credit_10",
-    "coffee_credit_50",
-    "coffee_top_creditor",
-    "coffee_chain_link",
-}
+coffee_achievement_keys = {item["key"] for item in ACHIEVEMENT_DEFINITIONS if item["category"] == "treats"}
 
 reward_avatar_icon_codes = {item["reward_avatar_icon"] for item in ACHIEVEMENT_DEFINITIONS if item["reward_avatar_icon"]}
 

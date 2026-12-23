@@ -5,6 +5,7 @@ from datetime import datetime
 from flask import current_app, g, url_for
 
 from .assets import static_version
+from .db import get_db
 from .definitions import (
     FORMER_EMPLOYEE_AVATAR_ICON,
     TIME_CONTROL_PRESETS,
@@ -29,11 +30,19 @@ def language_flag(code: str) -> str:
     return url_for("static", filename=f"icons/flag-{code}.svg")
 
 
+def uploaded_avatar_version(user_id: int) -> str:
+    """Part of the picture's address, so a new picture shows at once and an old one stays cached."""
+    if "avatar_versions" not in g:
+        rows = get_db().execute("SELECT id, avatar_version FROM users WHERE avatar_version IS NOT NULL").fetchall()
+        g.avatar_versions = {row["id"]: row["avatar_version"] for row in rows}
+    return g.avatar_versions.get(user_id, "1")
+
+
 def avatar_asset(icon_name: str | None, user_id: int | None = None) -> str | None:
     if not icon_name or icon_name == "initials":
         return None
     if icon_name == "uploaded" and user_id:
-        return url_for("uploaded_avatar", user_id=user_id)
+        return url_for("uploaded_avatar", user_id=user_id, v=uploaded_avatar_version(user_id))
     if icon_name == FORMER_EMPLOYEE_AVATAR_ICON:
         return url_for("static", filename="icons/avatar-former-employee-tombstone.png")
     achievement_key = achievement_avatar_key(icon_name)

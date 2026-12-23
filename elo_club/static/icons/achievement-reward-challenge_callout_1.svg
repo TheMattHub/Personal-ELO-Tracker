@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Glove Dropper achievement">
-  <circle cx="80" cy="80" r="72" fill="#fff8ee"/>
-  <circle cx="80" cy="80" r="61" fill="#b44f33"/>
-  <path d="M49 97c-7-18 4-39 23-45 7-2 16-1 21 5 5 5 5 14-1 19l-8 7 19 16-12 14-18-16-7 8c-6 7-14 4-17-8Z" fill="#fff1d0"/>
-  <path d="M101 42l15 9-10 15-15-9 10-15Z" fill="#215d75"/>
-  <path d="M49 107h49l8 20H43l6-20Z" fill="#221d1a" opacity=".82"/>
-  <path d="M59 116h36" stroke="#ffd98b" stroke-width="7" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="60" r="56" fill="#d08a52" stroke="#2b1b12" stroke-width="3"/><path d="M100 20A56 56 0 0 1 20 100A62 62 0 0 0 100 20Z" fill="#a4622f" opacity=".7"/><circle cx="60" cy="60" r="45" fill="#4b5d9b" stroke="#2b1b12" stroke-width="3"/><path d="M91 29A44 44 0 0 1 29 91A52 52 0 0 0 91 29Z" fill="#394778"/><path d="M24 46A40 40 0 0 1 46 24" fill="none" stroke="#fff" stroke-width="4" opacity=".35"/><g transform="translate(60 60) scale(.71) translate(-50 -50)"><g transform="translate(50 52) rotate(-12) scale(1) translate(-50 -50)"><path d="M30 66Q12 54 14 34Q18 8 48 8Q84 8 82 40Q82 54 72 66Z" fill="#d9573a" stroke="#2b1b12" stroke-width="3.4" /><path d="M62 12Q80 18 79 40Q79 52 70 64H60Q76 40 62 12Z" fill="#a93b24" stroke="none"/><path d="M18 44Q26 34 38 42Q50 50 38 56Q28 60 22 54" fill="#d9573a" stroke="#2b1b12" stroke-width="3.4" /><rect x="28" y="66" width="46" height="22" rx="5" fill="#fff3dc" stroke="#2b1b12" stroke-width="3.4"/><path d="M36 77H66" fill="none" stroke="#d9573a" stroke-width="4" /></g></g></svg>
