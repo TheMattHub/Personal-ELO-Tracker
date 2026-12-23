@@ -57,6 +57,6 @@ cookie="$(session)"
 check "import kept" 200 "$(status -H "Cookie: $cookie" "$base/system/data")"
 check "matches imported" 1 "$(curl --silent -H "Cookie: $cookie" "$base/system/data" | grep -c -m1 'Lunch Break Chess Club')"
 check "new group" 302 "$(status -H "Cookie: $cookie" -H "Sec-Fetch-Site: same-origin" \
-  --data "name=Smoke&slug=smoke&starting_rating=1200&default_k_factor=24" "$base/groups/create")"
+  --data "name=Smoke&slug=smoke&description=&company_domain=&starting_rating=1200&default_k_factor=24" "$base/groups/create")"
 check "live game" "pushed" "$(node "$root/tests/cloudflare/live.mjs" "$base/groups/smoke/play" "$cookie")"
 echo "Cloudflare smoke test passed"

@@ -219,7 +219,17 @@ body:has(.play-game.is-playing) .tabbar { display: none; }
   background: rgba(20, 10, 4, 0.38);
   filter: blur(3px);
 }
-.is-deep .piece > span { transform: translateY(-14%) rotateX(-42deg) scale(1.12); filter: drop-shadow(0 2px 0 var(--piece-line)); }
+/* Browsers draw tilted parts once, at their layout size, and stretch the picture. Pieces are
+   laid out three times too large and shrunk again, which keeps their edges sharp. */
+.is-deep .piece > span {
+  position: absolute;
+  left: -82%;
+  top: -82%;
+  width: 264%;
+  height: 264%;
+  translate: 0 -31.4%;
+  transform: rotateX(-42deg) scale(0.3733);
+}
 
 /* One phone between two people: Black's half faces Black. */
 .is-face [data-bars-top] .play-bar, .is-face .piece-b > span { rotate: 180deg; }
