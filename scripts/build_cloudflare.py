@@ -6,16 +6,16 @@ Static files go to the front Worker, which serves them without starting Python.
 
 from __future__ import annotations
 
+import runpy
 import shutil
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-from elo_club.assets import STATIC_ROOT, file_version  # noqa: E402
-
 PACKAGE = ROOT / "elo_club"
+STATIC_ROOT = PACKAGE / "static"
+# Loaded by path: importing the package would need Flask, which a build machine may not have.
+file_version = runpy.run_path(str(PACKAGE / "assets.py"))["file_version"]
+
 APP_TARGET = ROOT / "cloudflare" / "app" / "src" / "elo_club"
 FRONT_TARGET = ROOT / "cloudflare" / "front" / "public"
 
