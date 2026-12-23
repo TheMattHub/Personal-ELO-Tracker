@@ -1,0 +1,13 @@
+<button type="button" data-theme-toggle>
+  {{ icon('moon', 'icon-moon') }}{{ icon('sun', 'icon-sun') }}
+  <span class="when-light">{{ t("Lights off") }}</span><span class="when-dark">{{ t("Lights on") }}</span>
+</button>
+<div class="language-row" role="group" aria-label="{{ t('Language') }}">
+  {% for code, label in language_options.items() %}
+    <form method="post" action="{{ url_for('set_language') }}">
+      <input type="hidden" name="next_url" value="{{ request.full_path if request.query_string else request.path }}">
+      <input type="hidden" name="language" value="{{ code }}">
+      <button class="{% if code == current_language %}is-active{% endif %}" type="submit" title="{{ label }}" aria-label="{{ label }}" {% if code == current_language %}aria-pressed="true"{% endif %}><img src="{{ language_flag(code) }}" alt=""></button>
+    </form>
+  {% endfor %}
+</div>

@@ -22,6 +22,7 @@ from .definitions import BASE_AVATAR_CHOICES
 from .i18n import SUPPORTED_LANGUAGES
 from .presentation import (
     achievement_reward_asset,
+    ago_label,
     avatar_asset,
     challenge_status_label,
     game_type_label,
@@ -39,6 +40,7 @@ from .presentation import (
 )
 from .security import add_security_headers, load_session_user, reject_cross_site_writes
 from .services.achievements import get_pending_achievement_unlocks
+from .services.members import get_user_groups
 
 
 def register_hooks(app) -> None:
@@ -85,6 +87,9 @@ def register_hooks(app) -> None:
             }
             return badge_map.get(title, {"icon": ui_icon("badge-star"), "tone": "indigo"})
 
+        def my_groups() -> list:
+            return get_user_groups(get_db(), g.user["id"])
+
         def placement_tier(position: int) -> str:
             if position == 1:
                 return "gold"
@@ -96,6 +101,7 @@ def register_hooks(app) -> None:
 
         return {
             "now": datetime.now(timezone.utc),
+            "ago": ago_label,
             "avatar_initials": avatar_initials,
             "avatar_asset": avatar_asset,
             "achievement_reward_asset": achievement_reward_asset,
@@ -107,6 +113,8 @@ def register_hooks(app) -> None:
             "current_theme": getattr(g, "theme", "light"),
             "language_options": SUPPORTED_LANGUAGES,
             "achievement_badge": achievement_badge,
+            "endpoints": current_app.view_functions,
+            "my_groups": my_groups,
             "placement_tier": placement_tier,
             "game_type_label": game_type_label,
             "match_side_label": match_side_label,

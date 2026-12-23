@@ -1,0 +1,34 @@
+{% from "_icons.html" import icon %}
+{% if pending_achievement_unlocks %}
+  <div class="achievement-modal-shell" id="achievement-unlock-modal">
+    <div class="achievement-modal-backdrop"></div>
+    <div class="achievement-modal">
+      <p class="eyebrow">{{ t("Achievement unlocked") }}</p>
+      <h2>{{ t("New rewards for your profile") }}</h2>
+      <div class="achievement-popup-list">
+        {% for achievement in pending_achievement_unlocks %}
+          <article class="achievement-popup-card">
+            <span class="achievement-icon" style="background: {{ g.user.avatar_color or '#b5472f' }};">
+              <img src="{{ achievement_reward_asset(achievement.achievement_key, achievement.reward_avatar_icon) }}" alt="">
+            </span>
+            <div>
+              <strong>{{ t(achievement.name) }}</strong>
+              <p>{{ t(achievement.description) }}</p>
+              <p class="achievement-card-meta">{{ t("Reward title") }}: {{ t(achievement.reward_title) }}{% if achievement.group_name %} · {{ achievement.group_name }}{% endif %}</p>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="button-row">
+        <form method="post" action="{{ url_for('mark_achievement_notifications_read') }}">
+          <input type="hidden" name="next_url" value="{{ url_for('account') }}">
+          <button class="button button-secondary" type="submit">{{ t("Open profile rewards") }}</button>
+        </form>
+        <form method="post" action="{{ url_for('mark_achievement_notifications_read') }}">
+          <input type="hidden" name="next_url" value="{{ request.full_path if request.query_string else request.path }}">
+          <button class="button" type="submit">{{ t("Awesome") }}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endif %}

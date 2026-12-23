@@ -93,7 +93,7 @@ class EloAppTests(unittest.TestCase):
     def test_homepage_and_registration_flow(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Run your company chess ladder", response.data)
+        self.assertIn(b"Friends. Chess. Grudges.", response.data)
 
         register = self.client.post(
             "/register",
@@ -716,7 +716,7 @@ class EloAppTests(unittest.TestCase):
         self.assertEqual(switched.status_code, 200)
         self.assertIn("Lingua".encode("utf-8"), switched.data)
         self.assertIn("Accedi".encode("utf-8"), switched.data)
-        self.assertIn("Classifica privata di gruppo".encode("utf-8"), switched.data)
+        self.assertIn("Amici. Scacchi. Rancori.".encode("utf-8"), switched.data)
 
     def test_account_customization_and_group_fun_pages(self):
         self.client.post(
@@ -758,7 +758,7 @@ class EloAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(create_group.status_code, 200)
-        self.assertIn(b"Suggested matchups", create_group.data)
+        self.assertIn(b"Who is next?", create_group.data)
 
         suggestions = self.client.get("/groups/lunch-club/suggestions")
         winners = self.client.get("/groups/lunch-club/winners")
@@ -1579,7 +1579,6 @@ class EloAppTests(unittest.TestCase):
         self.assertEqual(dashboard.status_code, 200)
         self.assertEqual(stats.status_code, 200)
         self.assertIn(b"One Arm, One Brain ladder", dashboard.data)
-        self.assertIn(b"One Arm, One Brain Matches", dashboard.data)
         self.assertIn(b"avatar-profile-link", dashboard.data)
         self.assertIn(b'href="/groups/club/members/1"', dashboard.data)
         self.assertIn(b'href="/groups/club/members/2"', dashboard.data)
@@ -1663,10 +1662,14 @@ class EloAppTests(unittest.TestCase):
             recalculate_group_ratings(db, 1)
         dashboard = self.client.get("/groups/club")
         self.assertEqual(dashboard.status_code, 200)
-        self.assertIn(b"1 Standard Matches", dashboard.data)
-        self.assertIn(b"1 One Arm, One Brain Matches", dashboard.data)
-        self.assertIn(b"Matches logged", dashboard.data)
-        self.assertIn(b'<span class="stat-tile-value">2</span>', dashboard.data)
+        standard, braccio = dashboard.get_data(as_text=True).split('data-panel="braccio"')
+        # Player 1 won once on each ladder; the pending win counts for neither
+        self.assertIn("1W · 0D · 0L", standard)
+        self.assertIn("1W · 0D · 0L", braccio)
+        self.assertNotIn("2W", standard + braccio)
+        self.assertIn("1 pending", standard)
+        # Bob lost, but he played, so he ranks above Cara and Diego, who still have the starting rating
+        self.assertEqual(re.findall(r"<strong>(\w+)</strong>\s*<(?:small|span class=\"form)", standard), ["Alice", "Bob", "Cara", "Diego"])
 
     def test_invite_link_leads_from_signup_straight_into_the_group(self):
         self.client.post(

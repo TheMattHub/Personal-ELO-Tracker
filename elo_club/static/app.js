@@ -15,21 +15,11 @@
     });
   });
 
-  /* Mobile header menu */
-  const header = document.querySelector(".app-header");
-  const menuToggle = document.querySelector("[data-menu-toggle]");
-  if (header && menuToggle) {
-    menuToggle.addEventListener("click", () => {
-      const open = header.classList.toggle("is-mobile-open");
-      menuToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    window.matchMedia("(min-width: 701px)").addEventListener("change", (event) => {
-      if (event.matches) {
-        header.classList.remove("is-mobile-open");
-        menuToggle.setAttribute("aria-expanded", "false");
-      }
-    });
-  }
+  /* Bring the current page into view in a scrolling row of tabs */
+  document.querySelectorAll("[data-scroll-active]").forEach((row) => {
+    const current = row.querySelector("[aria-current]");
+    if (current) row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2;
+  });
 
   /* Close open <details> menus on outside click */
   document.addEventListener("click", (event) => {
@@ -61,6 +51,14 @@
         });
         window.dispatchEvent(new Event("resize"));
       });
+    });
+  });
+
+  /* A long leaderboard starts short */
+  document.querySelectorAll("[data-ladder-more]").forEach((button) => {
+    button.addEventListener("click", () => {
+      button.previousElementSibling.classList.add("is-open");
+      button.remove();
     });
   });
 

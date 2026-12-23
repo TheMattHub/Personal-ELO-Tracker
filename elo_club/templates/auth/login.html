@@ -3,6 +3,7 @@
 {% block title %}{{ t("Sign in") }} · Lunchbreak ELO{% endblock %}
 {% block content %}
 <section class="auth-shell">
+  <div class="scene3d auth-scene"><canvas data-scene3d="piece" aria-hidden="true" data-pieces='[{"piece": "knight", "color": "#1f6b4a", "trim": "#f0b323"}]'></canvas></div>
   <form class="card form-card" method="post">
     <div>
       <p class="eyebrow">{{ t("Welcome back") }}</p>
@@ -26,3 +27,4 @@
   </form>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='scene3d.js') }}" defer></script>{% endblock %}

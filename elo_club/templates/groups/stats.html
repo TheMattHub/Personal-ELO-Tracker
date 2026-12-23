@@ -69,9 +69,9 @@
             <th style="width: 2.4rem;">#</th>
             <th>{{ t("Player") }}</th>
             <th class="num">{{ t("Rating") }}</th>
-            <th class="num">{{ t("Wins") }}</th>
-            <th class="num">{{ t("Draws") }}</th>
-            <th class="num">{{ t("Losses") }}</th>
+            <th class="num lb-optional">{{ t("Wins") }}</th>
+            <th class="num lb-optional">{{ t("Draws") }}</th>
+            <th class="num lb-optional">{{ t("Losses") }}</th>
             <th class="num">{{ t("Games") }}</th>
             <th class="num lb-optional">{{ t("One Arm, One Brain") }} {{ t("Rating") }}</th>
             <th class="num lb-optional">{{ t("Games") }}</th>
@@ -95,9 +95,9 @@
                 </div>
               </td>
               <td class="num"><span class="lb-rating">{{ row.rating|round|int }}</span></td>
-              <td class="num">{{ row.wins }}</td>
-              <td class="num">{{ row.draws }}</td>
-              <td class="num">{{ row.losses }}</td>
+              <td class="num lb-optional">{{ row.wins }}</td>
+              <td class="num lb-optional">{{ row.draws }}</td>
+              <td class="num lb-optional">{{ row.losses }}</td>
               <td class="num">{{ row.games }}</td>
               <td class="num lb-optional">{{ (braccio_row.rating if braccio_row else 0)|round|int }}</td>
               <td class="num lb-optional">{{ braccio_row.games if braccio_row else 0 }}</td>

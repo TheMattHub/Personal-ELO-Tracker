@@ -1,0 +1,63 @@
+{# The club's pages, in sections. Import "with context".
+   Section: key, icon, label, pages. Page: endpoint, icon, label, other endpoints it stands for.
+   The first page of a section is where its tab leads. A page shows up once its endpoint exists. #}
+{% set SECTIONS = [
+  ('home', 'home', t('Home'), [
+    ('group_dashboard', 'home', t('Home'), []),
+  ]),
+  ('play', 'pawn', t('Play'), [
+    ('group_play', 'board', t('Play now'), ['play_game']),
+    ('group_matches', 'swords', t('Games'), ['edit_match']),
+    ('group_challenges', 'target', t('Challenges'), []),
+    ('group_suggestions', 'spark', t('Matchups'), []),
+    ('group_tournaments', 'trophy', t('Tournaments'), []),
+    ('group_confirmations', 'check-badge', t('Confirmations'), []),
+    ('group_pgn', 'scroll', t('PGN'), []),
+  ]),
+  ('club', 'users', t('Club'), [
+    ('group_members', 'users', t('Players'), ['group_member_profile']),
+    ('group_stats', 'chart', t('Stats'), []),
+    ('group_head_to_head', 'versus', t('Head to head'), []),
+    ('group_winners', 'laurel', t('Hall of Fame'), []),
+    ('group_teams', 'flag', t('Teams'), []),
+    ('group_seasons', 'calendar', t('Seasons'), []),
+  ]),
+  ('coffee', 'coffee', t('Coffee'), [
+    ('group_coffee', 'coffee', t('Coffee'), []),
+  ]),
+] %}
+
+{% macro is_here(page) -%}
+  {%- if request.endpoint == page[0] or request.endpoint in page[3] -%}1{%- endif -%}
+{%- endmacro %}
+
+{# Section links: the header on a wide screen, the bottom bar on a phone. #}
+{% macro section_links(slug, icon, log_button=false) -%}
+  {% for key, section_icon, label, pages in SECTIONS %}
+    {% if log_button and loop.index == 3 %}
+      <a class="tabbar-log" href="{{ url_for('group_matches', slug=slug) }}#log" aria-label="{{ t('Log a game') }}">{{ icon('plus') }}</a>
+    {% endif %}
+    {% set live = pages | selectattr(0, 'in', endpoints) | list %}
+    {% set ns = namespace(active=false) %}
+    {% for page in live %}{% if is_here(page) %}{% set ns.active = true %}{% endif %}{% endfor %}
+    <a href="{{ url_for(live[0][0], slug=slug) }}" {% if ns.active %}class="is-active" aria-current="{{ 'page' if request.endpoint == live[0][0] else 'true' }}"{% endif %}>{{ icon(section_icon) }}<span>{{ label }}</span></a>
+  {% endfor %}
+{%- endmacro %}
+
+{# The pages next to the current one, for sections that have more than one. #}
+{% macro sibling_links(slug, icon) -%}
+  {% for key, section_icon, label, pages in SECTIONS if pages | length > 1 %}
+    {% set live = pages | selectattr(0, 'in', endpoints) | list %}
+    {% set ns = namespace(active=false) %}
+    {% for page in live %}{% if is_here(page) %}{% set ns.active = true %}{% endif %}{% endfor %}
+    {% if ns.active %}
+      <div class="subnav">
+        <nav class="wrap subnav-row" aria-label="{{ label }}" data-scroll-active>
+          {% for page in live %}
+            <a href="{{ url_for(page[0], slug=slug) }}" {% if is_here(page) %}class="is-active" aria-current="page"{% endif %}>{{ page[2] }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+    {% endif %}
+  {% endfor %}
+{%- endmacro %}

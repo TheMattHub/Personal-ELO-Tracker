@@ -27,6 +27,7 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
 - `elo_club/access.py`, `security.py`, `invites.py`: who may do what.
 - `elo_club/locales/{it,fr,es}.py`: translations, keyed by the English text.
 - `elo_club/static/css/`: loaded in the order listed in `base.html`. Later files win.
+- `docs/design.md`: the look. Names for colours, buttons and cards, and how the menu works.
 - `cloudflare/`, `scripts/build_cloudflare.py`: hosting. See `docs/hosting.md`.
 
 ## Rules that are easy to break

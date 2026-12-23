@@ -151,8 +151,8 @@
       if (base !== null && changes) {
         const change = changes[key.split("-")[0]];
         const chip = document.createElement("b");
-        chip.className = change > 0.05 ? "is-up" : change < -0.05 ? "is-down" : "";
-        chip.textContent = `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`;
+        chip.className = change >= 0.5 ? "is-up" : change <= -0.5 ? "is-down" : "";
+        chip.textContent = `${change >= 0 ? "+" : "−"}${Math.round(Math.abs(change))}`;
         meta.append(" ", chip);
       }
     }
