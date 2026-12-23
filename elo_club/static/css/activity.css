@@ -172,17 +172,8 @@
 .balance-negative .balance-number { color: var(--danger); }
 .balance-even .balance-number { color: var(--muted); }
 .coffee-achievement-strip { display: flex; gap: 0.25rem; margin-top: 0.3rem; flex-wrap: wrap; }
-.coffee-achievement-chip {
-  width: 1.55rem;
-  height: 1.55rem;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.coffee-achievement-chip img { width: 78%; height: 78%; object-fit: contain; }
+.coffee-achievement-chip { width: 1.7rem; height: 1.7rem; }
+.coffee-achievement-chip img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 .debt-pair { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); padding: 0.75rem 0.85rem; }
 .debt-pair.is-mine { border-color: var(--accent-line); }
