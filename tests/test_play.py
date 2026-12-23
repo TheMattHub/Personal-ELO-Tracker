@@ -1,6 +1,11 @@
 """The in-app board: rules, live games, clocks and what a result does."""
 
+import gzip
+import html
+import json
+import re
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from test_foundations import ClubTestCase
@@ -267,6 +272,30 @@ class BoardTests(ClubTestCase):
             play._update(db, stale, draw_offer="white")
             with self.assertRaises(play.Outdated):
                 play._update(db, stale, status="cancelled")
+
+    def test_every_look_of_the_3d_board_has_its_files(self):
+        static = Path(self.app.static_folder) / "play"
+        page = self.alice.get(self.started()).get_data(as_text=True)
+        offered = re.findall(r'data-look="(\w+)"|data-picture="(\w+)"', page)
+        looks: dict[str, list[str]] = {}
+        for look, flavour in offered:
+            if look:
+                looks[look] = []
+            else:
+                looks[list(looks)[-1]].append(flavour)
+        self.assertEqual([len(flavours) for flavours in looks.values()], [3, 3, 3, 3])
+        source = (static / "looks.js").read_text(encoding="utf-8")
+        known = re.findall(r"^  (\w+): \{\n    set|^      (\w+): \{\n", source, re.M)
+        self.assertEqual([a or b for a, b in known], [name for look in looks for name in (look, *looks[look])])
+        for look, flavours in looks.items():
+            data = gzip.decompress((static / "sets" / f"{look}.bin").read_bytes())
+            header = json.loads(data[4 : 4 + int.from_bytes(data[:4], "little")])
+            self.assertEqual(set(header), set("pnbrqk"))
+            for flavour in flavours:
+                self.assertTrue((static / "sets" / f"{look}-{flavour}.webp").exists())
+        for address in json.loads(html.unescape(re.search(r"data-parts='([^']+)'", page)[1])).values():
+            for file in address.values() if isinstance(address, dict) else [address]:
+                self.assertEqual(self.alice.get(file).status_code, 200)
 
     def test_games_survive_an_export(self):
         path = self.started()

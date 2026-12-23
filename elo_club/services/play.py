@@ -12,12 +12,10 @@ import time
 from datetime import datetime
 
 from ..definitions import TIME_CONTROL_PRESETS
-from ..elo import calculate_elo_change, recalculate_group_ratings
+from ..elo import calculate_elo_change
 from ..presentation import build_time_control_label, tr
-from .achievements import evaluate_group_achievements
 from .chess_rules import IllegalMove, ending, replay
-from .coffee import sync_match_coffee_debts
-from .matches import complete_challenge_for_match, save_match_record
+from .matches import apply_saved_match, complete_challenge_for_match, save_match_record
 from .members import get_match_eligible_group_members
 from .openings import find_opening
 from .stats import get_active_season
@@ -452,10 +450,7 @@ def _finish(db, group, game, result: str, reason: str, **changes) -> None:
     )
     db.execute("UPDATE live_games SET match_id = ? WHERE id = ?", (match_id, game["id"]))
     complete_challenge_for_match(db, group["id"], match_id, payload)
-    sync_match_coffee_debts(db, group["id"], match_id)
-    db.commit()
-    recalculate_group_ratings(db, group["id"])
-    evaluate_group_achievements(db, group["id"], source_match_id=match_id)
+    apply_saved_match(db, group["id"], match_id)
 
 
 def _signatures(db, game, result: str) -> tuple[int, int | None]:

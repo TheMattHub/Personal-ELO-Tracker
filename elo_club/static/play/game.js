@@ -4,7 +4,8 @@
 import { Chess } from "./chess-1.4.0.js";
 
 const root = document.querySelector("[data-play-game]");
-const { Board, pieceImage } = await import(root.dataset.boardSrc);
+const parts = JSON.parse(root.dataset.parts);
+const [{ Board, pieceImage }, { Sounds }] = await Promise.all([import(root.dataset.boardSrc), import(root.dataset.soundsSrc)]);
 const find = (selector) => root.querySelector(selector);
 const findAll = (selector) => [...root.querySelectorAll(selector)];
 
@@ -30,7 +31,9 @@ const mayMove = () => state.status === "playing" && !sending && viewing === null
 
 /* --- Preferences and sound ------------------------------------------------ */
 
-const settings = { flip: false, deep: false, sound: true, table: "face" };
+/* 3D from the start where it works, except for people who are saving data. */
+const canBeReal = "DecompressionStream" in window && "WebGL2RenderingContext" in window;
+const settings = { flip: false, deep: !navigator.connection?.saveData, sound: true, table: "face", look: "club", flavour: "walnut" };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem("play")), { flip: false });
 } catch { /* Private windows may refuse. The defaults are fine. */ }
@@ -40,28 +43,12 @@ function remember() {
   } catch { /* See above. */ }
 }
 
-let audio = null;
-document.addEventListener("pointerdown", () => {
-  audio ??= new (window.AudioContext || window.webkitAudioContext)();
-  audio.resume();
-});
-/* A knock on wood: short, filtered noise. */
-function knock(pitch, delay = 0, loudness = 0.5) {
-  if (!settings.sound || !audio || audio.state !== "running") return;
-  const length = audio.sampleRate * 0.07;
-  const buffer = audio.createBuffer(1, length, audio.sampleRate);
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < length; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 6;
-  const source = new AudioBufferSourceNode(audio, { buffer });
-  const filter = new BiquadFilterNode(audio, { type: "bandpass", frequency: pitch, Q: 3 });
-  const gain = new GainNode(audio, { gain: loudness * 4 });
-  source.connect(filter).connect(gain).connect(audio.destination);
-  source.start(audio.currentTime + delay);
-}
+const sounds = new Sounds(() => settings.sound);
+document.addEventListener("pointerdown", () => sounds.unlock());
+/* For the flat board. On the 3D one, the pieces make their own noise. */
 function moveSound(notation) {
-  knock(notation.includes("x") ? 420 : 760);
-  if (notation.includes("x")) knock(900, 0.05);
-  if (/[+#]/.test(notation)) knock(1500, 0.11, 0.7);
+  sounds.play(notation.includes("x") ? "hit" : "step");
+  if (/[+#]/.test(notation)) sounds.play("check", { delay: 0.12 });
 }
 
 /* --- Board ----------------------------------------------------------------- */
@@ -81,6 +68,62 @@ const board = new Board(find("[data-board]"), {
     return `${square}, ${texts[piece.color === "w" ? "white" : "black"]} ${texts.pieces[piece.type]}`;
   },
 });
+
+/* The 3D board. Its parts are fetched when it is first wanted, while the flat one is in use. */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let stage = null;
+let raising = null;
+let losses = 0;
+async function raiseStage() {
+  const frame = find("[data-stage]");
+  frame.classList.add("is-dressing");
+  let fresh = null;
+  try {
+    const { sets, ...files } = parts;
+    const loaded = await Promise.all(Object.entries(files).map(async ([name, address]) => [name, await import(address)]));
+    const { three: THREE, stage: { Stage }, ...modules } = Object.fromEntries(loaded);
+    if (!modules.looks.LOOKS[settings.look]?.flavours[settings.flavour]) Object.assign(settings, { look: "club", flavour: "walnut" });
+    const canvas = document.createElement("canvas");
+    find("[data-real]").replaceChildren(canvas);
+    fresh = new Stage({ THREE, ...modules, sounds, addresses: { sets } }, canvas, { calm: calm.matches });
+    fresh.buzz = (pattern) => { if (settings.sound) navigator.vibrate?.(pattern); };
+    fresh.onLost = () => { if (stage === fresh) lowerStage(); };
+    await fresh.dress(settings.look, settings.flavour);
+    stage = fresh;
+  } catch (error) {
+    console.warn("The 3D board is not available.", error);
+    fresh?.destroy();
+    find("[data-real]").replaceChildren();
+    find('[data-toggle="deep"]').hidden = find("[data-looks]").hidden = true;
+    settings.deep = false; // Not remembered: next time it may work.
+  }
+  frame.classList.remove("is-dressing");
+  raising = null;
+  render();
+}
+function lowerStage() {
+  board.attach(null);
+  stage?.destroy();
+  stage = null;
+  find("[data-real]").replaceChildren();
+  /* Phones take the graphics away from pages in the background. Build it again, but not for ever. */
+  losses += 1;
+  if (losses > 3) settings.deep = false;
+  render();
+}
+calm.addEventListener("change", () => { if (stage) stage.calm = calm.matches; });
+
+/* Flat or 3D, as the settings and the way of sitting want it. */
+function chooseBoard(isFace) {
+  const wanted = settings.deep && canBeReal && !isFace;
+  if (wanted && !stage) raising ??= raiseStage();
+  const real = wanted && Boolean(stage);
+  find("[data-stage]").classList.toggle("is-3d", real);
+  if (real && board.stage !== stage) {
+    stage.resize();
+    board.attach(stage);
+  } else if (!real && board.stage) board.attach(null);
+}
 
 const uciMove = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 
@@ -252,7 +295,7 @@ function tick() {
   if (state.status !== "playing" || !running) return;
   if (left[running] < 10000 && !warned && (seat === running || seat === "both")) {
     warned = true;
-    [0, 0.15, 0.3].forEach((delay) => knock(1100, delay));
+    sounds.play("warn");
   }
   if (left[running] === 0 && !sending && performance.now() - flagAsked > 1000) {
     flagAsked = performance.now();
@@ -293,6 +336,14 @@ function flippedNow() {
   return flipped !== settings.flip;
 }
 
+let ended = state.status === "finished";
+/* Animations keep up with fast games. */
+function hurry() {
+  if (!state.clock || state.status !== "playing") return 1;
+  const left = Math.min(...Object.values(clocks()));
+  return left < 20000 ? 0.5 : left < 60000 ? 0.75 : 1;
+}
+
 function render() {
   catchUp();
   const history = played;
@@ -302,8 +353,11 @@ function render() {
   const position = new Map();
   for (const row of shown.board()) for (const piece of row) if (piece) position.set(piece.square, piece);
 
+  const isFace = seat === "both" && settings.table === "face" && state.status === "playing";
+  chooseBoard(isFace);
+  const forward = shownPly >= 0 && ply === shownPly + 1;
   const flipped = flippedNow();
-  board.flip(flipped);
+  board.flip(flipped, forward && settings.table === "pass" ? 0.9 : 0);
   const top = find(`[data-bar="${flipped ? "white" : "black"}"]`);
   const bottom = find(`[data-bar="${flipped ? "black" : "white"}"]`);
   if (top.parentNode !== find("[data-bars-top]")) {
@@ -312,20 +366,27 @@ function render() {
   }
   const king = [...position.values()].find((piece) => piece.type === "k" && piece.color === shown.turn());
   const loser = state.result && state.result !== "draw" && viewing === null ? other(state.result)[0] : null;
+  /* The board knows a mate before the server has answered. Everybody else ends games by hand. */
+  const over = viewing === null && (state.status === "finished" || chess.isGameOver());
+  const winner = chess.isCheckmate() ? other(turn())[0] : state.result && state.result !== "draw" ? state.result[0] : null;
   board.show(position, {
+    key: `${ply} ${move?.lan} ${over}`,
     lastMove: move ? [move.from, move.to] : [],
+    move: forward ? move : null,
     check: shown.inCheck() ? king.square : null,
     fallen: loser && [...position.values()].find((piece) => piece.type === "k" && piece.color === loser).square,
+    start: ply === 0 && state.status === "playing",
+    ending: over && !ended ? { winner } : null,
+    hurry: hurry(),
   });
-  if (shownPly >= 0 && ply > shownPly && move) moveSound(move.san);
+  ended ||= over;
+  if (!board.stage && shownPly >= 0 && ply > shownPly && move) moveSound(move.san);
   shownPly = ply;
 
-  const isFace = seat === "both" && settings.table === "face" && state.status === "playing";
   root.classList.toggle("is-face", isFace);
   root.classList.toggle("is-playing", state.status === "playing");
   root.classList.toggle("is-interactive", mayMove());
-  find("[data-board]").classList.toggle("is-deep", settings.deep && !isFace);
-  find('[data-toggle="deep"]').hidden = isFace;
+  find('[data-toggle="deep"]').setAttribute("aria-pressed", settings.deep && !isFace);
 
   drawTaken(history.slice(0, ply));
   drawMoves(history, ply);
@@ -405,11 +466,12 @@ function drawActions(ply) {
   if (state.status === "cancelled") find(".play-waiting")?.remove();
 }
 
+let curtain = null; // The timer that keeps the result back while the last move plays.
 let celebrated = state.status === "finished";
 function drawEnd() {
   const card = find("[data-end]");
   const over = state.status === "finished";
-  card.hidden = !over;
+  card.hidden = !over || curtain !== null;
   root.classList.toggle("is-over", over);
   if (!over) return;
   find("[data-end-title]").textContent =
@@ -439,18 +501,26 @@ function drawEnd() {
     const winner = state.result === "draw" ? null : state.result;
     if (!askedRematch) rematch.textContent = say("rematch_wanted", { name: names[seat === "both" ? other(winner ?? "white") : other(seat)] });
   }
-  if (!celebrated) {
-    celebrated = true;
-    const won = state.result === seat || (seat !== "white" && seat !== "black" && state.result !== "draw");
-    if (won) confetti();
-    knock(300, 0.1, 1);
-    knock(220, 0.3, 1);
-    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (celebrated) return;
+  celebrated = true;
+  if (board.stage && !board.stage.calm) {
+    /* First the king falls. The verdict can wait for that. */
+    card.hidden = true;
+    curtain = setTimeout(() => {
+      curtain = null;
+      card.hidden = false;
+      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, state.result === "draw" ? 2200 : 4000);
+    return;
   }
+  const won = state.result === seat || (seat !== "white" && seat !== "black" && state.result !== "draw");
+  if (won) confetti();
+  sounds.play("win");
+  card.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function confetti() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (calm.matches) return;
   const box = document.createElement("div");
   box.className = "play-confetti";
   box.setAttribute("aria-hidden", "true");
@@ -502,14 +572,56 @@ root.addEventListener("click", (event) => {
   if (dataset.step) step[dataset.step]();
   if (dataset.ply) look(Number(dataset.ply));
   if (dataset.ask) find(`[data-dialog="${dataset.ask}"]`).showModal();
+  if ("looks" in dataset) {
+    wantReal();
+    showLooks();
+    find('[data-dialog="looks"]').showModal();
+  }
+  if (dataset.flavour) dressUp(button.closest("[data-look]").dataset.look, dataset.flavour);
   if (dataset.toggle) {
-    settings[dataset.toggle] = !settings[dataset.toggle];
+    /* Face to face needs the flat board, so asking for 3D there means passing the phone. */
+    if (dataset.toggle === "deep" && button.getAttribute("aria-pressed") === "false") wantReal();
+    else settings[dataset.toggle] = !settings[dataset.toggle];
     remember();
     showToggles();
     render();
   }
   if ("rematch" in dataset) startRematch();
 });
+
+function wantReal() {
+  settings.deep = true;
+  if (root.classList.contains("is-face")) {
+    settings.table = "pass";
+    find('[name="table-mode"][value="pass"]').checked = true;
+  }
+  remember();
+  render();
+}
+function showLooks() {
+  for (const card of findAll("[data-look]")) {
+    const current = card.dataset.look === settings.look;
+    card.classList.toggle("is-current", current);
+    card.querySelectorAll(".play-flavours button").forEach((button) => button.setAttribute("aria-pressed", current && button.dataset.flavour === settings.flavour));
+    if (!current) continue;
+    card.querySelectorAll("[data-picture]").forEach((picture) => { picture.hidden = picture.dataset.picture !== settings.flavour; });
+    card.firstElementChild.dataset.flavour = settings.flavour;
+  }
+}
+async function dressUp(look, flavour) {
+  Object.assign(settings, { look, flavour });
+  remember();
+  showLooks();
+  if (raising) await raising;
+  const frame = find("[data-stage]");
+  frame.classList.add("is-dressing");
+  try {
+    await stage?.dress(settings.look, settings.flavour);
+  } catch {
+    setStatus(texts.offline);
+  }
+  frame.classList.remove("is-dressing");
+}
 
 async function startRematch() {
   askedRematch = true;
@@ -540,7 +652,7 @@ findAll('[name="table-mode"]').forEach((input) => {
   });
 });
 function showToggles() {
-  findAll("[data-toggle]").forEach((button) => button.setAttribute("aria-pressed", settings[button.dataset.toggle]));
+  for (const name of ["flip", "sound"]) find(`[data-toggle="${name}"]`).setAttribute("aria-pressed", settings[name]);
 }
 document.addEventListener("keydown", (event) => {
   if (event.target.closest?.("input, dialog")) return;
@@ -554,6 +666,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 showToggles();
+if (!canBeReal) find('[data-toggle="deep"]').hidden = find("[data-looks]").hidden = true;
 render();
 setInterval(tick, 100);
 if (root.dataset.live && !isSettled()) connect();

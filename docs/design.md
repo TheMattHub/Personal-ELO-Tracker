@@ -56,6 +56,9 @@ working in.
 
 ## 3D
 
+The chessboard has its own 3D scene and library, described in `assets/pieces/README.md`.
+Everywhere else:
+
 `static/scene3d.js` draws chess pieces with plain WebGL, without a library. Add
 `<div class="scene3d"><canvas data-scene3d="piece" aria-hidden="true" data-pieces='[{"piece": "knight", "color": "#1f6b4a"}]'></canvas></div>`,
 give the wrapper a size, and load the file in `{% block scripts %}`. The comment at the top of
