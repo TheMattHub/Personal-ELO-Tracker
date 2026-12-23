@@ -14,6 +14,7 @@ from datetime import datetime
 from ..definitions import BOARD_MODES, TIME_CONTROL_PRESETS
 from ..elo import calculate_elo_change
 from ..presentation import build_time_control_label, tr
+from .bots import BOTS_BY_KEY
 from .chess_rules import IllegalMove, Position, ending
 from .chess_variants import VARIANTS, replay, shuffled_start
 from .matches import apply_saved_match, complete_challenge_for_match, save_match_record
@@ -73,7 +74,24 @@ def color_to_move(game) -> str:
 
 
 def get_game(db, group_id: int, game_id: int):
-    return db.execute(f"{GAME_SQL} WHERE lg.id = ? AND lg.group_id = ?", (game_id, group_id)).fetchone()
+    game = db.execute(f"{GAME_SQL} WHERE lg.id = ? AND lg.group_id = ?", (game_id, group_id)).fetchone()
+    return _seat_bot(game) if game else None
+
+
+def bot_color(game) -> str | None:
+    """Where the computer sits, or None when two people play."""
+    if not game["bot"]:
+        return None
+    return "black" if game["white_user_id"] else "white"
+
+
+def _seat_bot(game):
+    """Give the computer's empty seat a name and a face, so that it is shown like a person."""
+    bot, color = BOTS_BY_KEY.get(game["bot"]), bot_color(game)
+    if bot:
+        game[f"{color}_name"], game[f"{color}_avatar_color"] = bot.name, bot.color
+        game[f"{color}_avatar_icon"] = f"bot-{bot.key}"
+    return game
 
 
 def seat_of(game, user_id: int) -> str | None:
@@ -84,9 +102,13 @@ def seat_of(game, user_id: int) -> str | None:
 
 
 def running_color(game) -> str | None:
-    """Whose clock is ticking. Clocks start once both players have made a move."""
+    """Whose clock is ticking. Clocks start once both players have made a move.
+
+    The computer has none: it thinks on the player's phone, so closing the page would beat it.
+    """
     started = game["status"] == "playing" and game["base_seconds"] and len(game["moves"].split()) >= 2
-    return color_to_move(game) if started else None
+    color = color_to_move(game)
+    return color if started and color != bot_color(game) else None
 
 
 def clock_ms(game, color: str, now: int) -> int:
@@ -122,6 +144,7 @@ def game_state(db, game) -> dict:
         "suits": {color: game[f"{color}_suit"] for color in COLORS},
         "rating": None,
         "pending": False,
+        "helped": bool(game["helped"]),
     }
     if game["base_seconds"]:
         state["clock"] = {color: clock_ms(game, color, now) for color in COLORS} | {"running": running_color(game)}
@@ -148,9 +171,15 @@ def lobby(db, group_id: int, user_id: int) -> dict:
         ORDER BY lg.id DESC LIMIT 60""",
         (group_id,),
     ).fetchall()
+    # Practice against the computer only interests whoever practised.
     recent = db.execute(
-        f"{GAME_SQL} WHERE lg.group_id = ? AND lg.status = 'finished' ORDER BY lg.id DESC LIMIT 8", (group_id,)
+        f"""{GAME_SQL}
+        WHERE lg.group_id = ? AND lg.status = 'finished' AND (lg.bot IS NULL OR lg.created_by = ?)
+        ORDER BY lg.id DESC LIMIT 8""",
+        (group_id, user_id),
     ).fetchall()
+    for game in [*games, *recent]:
+        _seat_bot(game)
     now = now_ms()
     lists = {"invitations": [], "mine": [], "watch": [], "recent": recent, "expired": []}
     for game in games:
@@ -167,12 +196,12 @@ def lobby(db, group_id: int, user_id: int) -> dict:
 
 
 def waiting_for_user(db, user_id: int) -> list:
-    """Invitations sent to someone and games where it is their turn, in every group."""
+    """Invitations sent to someone and games where a person waits for their move, in every group."""
     games = db.execute(
         f"""{GAME_SQL}
         JOIN memberships m ON m.group_id = lg.group_id AND m.user_id = ? AND m.is_active = 1
         WHERE (lg.status = 'waiting' AND lg.invited_user_id = ? AND {INVITATION_IS_FRESH})
-           OR (lg.status = 'playing' AND lg.mode = 'online' AND ? IN (lg.white_user_id, lg.black_user_id))
+           OR (lg.status = 'playing' AND lg.mode = 'online' AND lg.bot IS NULL AND ? IN (lg.white_user_id, lg.black_user_id))
         ORDER BY lg.status DESC, lg.id DESC LIMIT 20""",
         (user_id, user_id, user_id),
     ).fetchall()
@@ -201,14 +230,18 @@ def rating_stakes(rating: float, opponent_rating: float, k_factor: int) -> dict[
     return {name: round(calculate_elo_change(rating, opponent_rating, score, k_factor), 1) for name, score in scores.items()}
 
 
+def _check_variant(variant: str) -> None:
+    if variant not in VARIANTS:
+        raise PlayError(tr("Choose a mode from the list."))
+
+
 def create_game(db, group, user_id: int, *, mode: str, opponent_id: int | None, color: str, clock: str,
                 variant: str = "standard", rated: bool = True) -> int:
     """Start a game on this phone, or invite someone to play from theirs."""
     base_seconds, increment_seconds = parse_clock(clock)
     if mode not in {"online", "shared"}:
         raise PlayError(tr("Choose one phone or two."))
-    if variant not in VARIANTS:
-        raise PlayError(tr("Choose a mode from the list."))
+    _check_variant(variant)
     if opponent_id is None and mode == "shared":
         raise PlayError(tr("Choose who sits across the board."))
     if opponent_id is not None:
@@ -222,10 +255,31 @@ def create_game(db, group, user_id: int, *, mode: str, opponent_id: int | None, 
     return _insert_game(db, group["id"], user_id, mode, opponent_id, color, base_seconds, increment_seconds, variant, rated)
 
 
+def create_bot_game(db, group, user_id: int, *, bot: str, color: str, clock: str, variant: str = "standard") -> int:
+    """Start a game against the computer. It never counts for the ELO."""
+    base_seconds, increment_seconds = parse_clock(clock)
+    if bot not in BOTS_BY_KEY:
+        raise PlayError(tr("Choose who sits across the board."))
+    if color not in COLORS:
+        color = random.choice(COLORS)
+    _check_variant(variant)
+    return _insert_game(db, group["id"], user_id, "online", None, color, base_seconds, increment_seconds, variant, rated=False, bot=bot)
+
+
 def _insert_game(
-    db, group_id, user_id, mode, opponent_id, color, base_seconds, increment_seconds, variant="standard", rated=True
+    db, group_id, user_id, mode, opponent_id, color, base_seconds, increment_seconds,
+    variant="standard", rated=True, bot=None,
 ) -> int:
-    if mode == "online":
+    if bot:
+        # Games that never got going would only fill the list.
+        db.execute(
+            """
+            UPDATE live_games SET status = 'cancelled', version = version + 1
+            WHERE group_id = ? AND created_by = ? AND status = 'playing' AND bot IS NOT NULL AND instr(moves, ' ') = 0
+            """,
+            (group_id, user_id),
+        )
+    elif mode == "online":
         # A new invitation to the same person replaces the old one.
         db.execute(
             """
@@ -240,12 +294,12 @@ def _insert_game(
         """
         INSERT INTO live_games (group_id, mode, status, created_by, invited_user_id, white_user_id, black_user_id,
                                 base_seconds, increment_seconds, white_ms, black_ms, turn_started_ms,
-                                variant, start_fen, rated)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                variant, start_fen, rated, bot)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (group_id, mode, "playing" if mode == "shared" else "waiting", user_id, opponent_id, seats["white"],
+        (group_id, mode, "playing" if mode == "shared" or bot else "waiting", user_id, opponent_id, seats["white"],
          seats["black"], base_seconds, increment_seconds, milliseconds, milliseconds, now_ms(), variant,
-         shuffled_start() if variant == "chess960" else None, int(rated)),
+         shuffled_start() if variant == "chess960" else None, int(rated), bot),
     )
 
 
@@ -268,6 +322,7 @@ def act(db, group, game, user_id: int, action: str, form) -> int | None:
     actions = {
         "accept": _accept, "decline": _decline, "cancel": _cancel, "move": _move, "undo": _undo,
         "resign": _resign, "draw": _draw, "no-draw": _refuse_draw, "flag": _flag, "rematch": _rematch, "suit": _suit,
+        "hint": _hint,
     }
     return actions[action](db, group, game, user_id, form)
 
@@ -316,7 +371,8 @@ def _move(db, group, game, user_id, form) -> None:
     if form.get("ply") != str(len(moves)):
         raise Outdated
     color = color_to_move(game)
-    _require(seat in (color, "both"), "Patience. It is not your turn.")
+    # The computer thinks on the player's own phone, which sends its moves too.
+    _require(seat in (color, "both") or color == bot_color(game), "Patience. It is not your turn.")
     now = now_ms()
     if out_of_time(game, now):
         return _end_on_time(db, group, game)
@@ -346,11 +402,22 @@ def _move(db, group, game, user_id, form) -> None:
 def _undo(db, group, game, user_id, form) -> None:
     seat = _playing_seat(game, user_id)
     moves = game["moves"].split()
-    _require(seat == "both" and moves and not out_of_time(game, now_ms()))
+    bot = bot_color(game)
+    # Against the computer, its answer goes too, so that it is the player's turn again.
+    count = 2 if bot and color_to_move(game) != bot else 1
+    _require((seat == "both" or bot) and len(moves) >= count and not out_of_time(game, now_ms()))
     _update(
-        db, game, moves=" ".join(moves[:-1]), notation=" ".join(game["notation"].split()[:-1]),
-        turn_started_ms=now_ms(), **_stopped_clocks(game),
+        db, game, moves=" ".join(moves[:-count]), notation=" ".join(game["notation"].split()[:-count]),
+        turn_started_ms=now_ms(), helped=game["helped"] + 1, **_stopped_clocks(game),
     )
+
+
+def _hint(db, group, game, user_id, form) -> None:
+    """The phone finds the hint itself. The server only remembers that there was one."""
+    _playing_seat(game, user_id)
+    _require(game["bot"])
+    if not game["helped"]:
+        _update(db, game, helped=1)
 
 
 def _stopped_clocks(game) -> dict:
@@ -371,7 +438,8 @@ def _draw(db, group, game, user_id, form) -> None:
     seat = _playing_seat(game, user_id)
     if out_of_time(game, now_ms()):
         return _end_on_time(db, group, game)
-    if seat == "both" or game["draw_offer"] == other_color(seat):
+    # The computer has already said yes: its phone only asks when it would.
+    if seat == "both" or game["bot"] or game["draw_offer"] == other_color(seat):
         return _finish(db, group, game, "draw", "agreement", **_stopped_clocks(game))
     if game["draw_offer"] is None:
         _update(db, game, draw_offer=seat)
@@ -417,11 +485,12 @@ def _rematch(db, group, game, user_id, form) -> int:
         return existing["id"]
     was_white = game["white_user_id"] == user_id
     opponent_id = game["black_user_id"] if was_white else game["white_user_id"]
-    eligible = {member["id"] for member in get_match_eligible_group_members(db, group["id"])}
-    _require(opponent_id in eligible, "Choose another member of this club.")
+    if not game["bot"]:
+        eligible = {member["id"] for member in get_match_eligible_group_members(db, group["id"])}
+        _require(opponent_id in eligible, "Choose another member of this club.")
     rematch_id = _insert_game(
         db, group["id"], user_id, game["mode"], opponent_id, "black" if was_white else "white",
-        game["base_seconds"], game["increment_seconds"], game["variant"], bool(game["rated"]),
+        game["base_seconds"], game["increment_seconds"], game["variant"], bool(game["rated"]), game["bot"],
     )
     # Everyone keeps their suit, on the other side of the board.
     db.execute(

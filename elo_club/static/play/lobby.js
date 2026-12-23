@@ -26,9 +26,15 @@ async function refresh() {
   } catch { /* Offline. The next round tries again. */ }
 }
 
+let clockChosen = false;
 /* "Anyone" needs two phones, guests without an account need one. */
 function matchMode() {
   const { value } = form.elements.mode;
+  for (const part of form.querySelectorAll("[data-against]")) {
+    part.disabled = part.hidden = (part.dataset.against === "computer") !== (value === "computer");
+  }
+  /* Practice is without a clock, unless somebody asks for one. */
+  if (!clockChosen) form.elements.clock.value = value === "computer" ? "none" : "600|0";
   for (const pick of form.querySelectorAll("[data-only-mode]")) {
     const available = pick.dataset.onlyMode === value;
     pick.hidden = !available;
@@ -49,6 +55,7 @@ function matchVariant() {
   if (!decided) form.elements.rated.value = chosen.value === "standard" ? "1" : "0";
 }
 form.addEventListener("change", ({ target }) => {
+  if (target.name === "clock") clockChosen = true;
   if (target.name === "mode") matchMode();
   if (target.name === "variant") matchVariant();
   if (target.name === "rated") decided = true;

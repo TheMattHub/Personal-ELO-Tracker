@@ -8,7 +8,7 @@
   </p>
   {% if request.endpoint == 'group_dashboard' %}
     <ul>
-      <li><a href="{{ url_for('group_play', slug=club.slug) }}">{{ icon('knight') }}{{ t("Play on the 3D board") }}</a></li>
+      <li><a href="{{ url_for('group_play', slug=club.slug) }}">{{ icon('knight') }}{{ t("Beat the kitchen on the 3D board") }}</a></li>
       <li><a href="{{ url_for('group_matches', slug=club.slug) }}#log">{{ icon('plus') }}{{ t("Log a game") }}</a></li>
       <li><a href="{{ url_for('account') }}">{{ icon('user') }}{{ t("Choose your face") }}</a></li>
       <li><a href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Bring a friend") }}</a></li>

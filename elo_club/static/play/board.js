@@ -156,10 +156,11 @@ export class Board {
     this.mark(null, targets);
   }
 
-  select(square) {
+  /* `targets` narrows down where the piece may go, to show a hint. */
+  select(square, targets = square ? this.targets(square) || [] : []) {
     this.asking = null;
     this.selected = square;
-    this.mark(square, square ? this.targets(square) || [] : []);
+    this.mark(square, targets);
   }
 
   mark(square, targets) {

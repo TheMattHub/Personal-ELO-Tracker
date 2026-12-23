@@ -1,0 +1,30 @@
+{# The computer opponents, see services/bots.py. #}
+{% from "_macros.html" import avatar with context %}
+
+{% macro chillies(heat) -%}
+  <span class="play-heat" role="img" aria-label="{{ t('Heat {heat} of 6', heat=heat) }}">{{ '🌶️' * heat }}</span>
+{%- endmacro %}
+
+{% macro bot_cards(bots, crowns) %}
+<div class="play-bots">
+  {% for bot in bots %}
+  {% set winners = crowns[bot.key] %}
+  {% set mine = winners | selectattr('id', 'equalto', g.user.id) | list %}
+  <label class="play-bot">
+    <input type="radio" name="bot" value="{{ bot.key }}" {% if loop.first %}checked{% endif %}>
+    <span>
+      {{ avatar({'id': none, 'name': bot.name, 'avatar_color': bot.color, 'avatar_icon': 'bot-' ~ bot.key}) }}
+      <strong>{{ bot.name }}{% if mine %} <span role="img" aria-label="{{ t('You have beaten it') }}">👑</span>{% endif %}</strong>
+      {{ chillies(bot.heat) }}
+      <small>{{ t(bot.tagline) }}</small>
+      {% if winners %}
+      <span class="play-winners" title="{{ t('Beaten by {names}', names=winners | map(attribute='name') | join(', ')) }}">
+        {% for winner in winners[:4] %}{{ avatar(winner) }}{% endfor %}
+        {% if winners | length > 4 %}<small>+{{ winners | length - 4 }}</small>{% endif %}
+      </span>
+      {% endif %}
+    </span>
+  </label>
+  {% endfor %}
+</div>
+{% endmacro %}

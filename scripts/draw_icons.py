@@ -362,6 +362,69 @@ AVATARS = {
 # --- Achievement emblems, one per family. ``n`` is the level, from 1. -------
 
 
+# --- The computer opponents, see elo_club/services/bots.py ---------------------
+
+
+def toaster():
+    return (
+        path("M30 34V14Q30 8 36 8H64Q70 8 70 14V34Z", "#f3c98b") + flat("M35 34V16Q35 13 38 13H62Q65 13 65 16V34Z", "#d99a52")
+        + path("M10 80V46Q10 30 26 30H74Q90 30 90 46V80Q90 86 84 86H16Q10 86 10 80Z", RED) + flat("M78 33Q87 36 87 47V80Q87 83 84 83H72Q82 60 78 33Z", "#b54029")
+        + line("M24 30H76", width=6) + rect(18, 86, 12, 7, 3, INK) + rect(70, 86, 12, 7, 3, INK)
+        + path("M90 48H97V56H90", GOLD, width=3) + face("grin", 46, 58, 1.7, "#fff3dc")
+    )
+
+
+def microwave():
+    return (
+        rect(6, 24, 88, 60, 9, STEEL) + flat("M84 27H88Q91 27 91 31V78Q91 81 87 81H72Q86 60 84 27Z", "#a9b7bf")
+        + rect(14, 32, 54, 44, 6, "#ffe08a") + face("shock", 41, 55, 1.65)
+        + rect(74, 33, 14, 9, 2, "#213a2b", width=2.4) + line("M77 37.500H81M83.500 37.500H85", GREEN, 2.2)
+        + circle(81, 52, 4.500, RED, width=2.6) + circle(81, 66, 4.500, GOLD, width=2.6)
+        + rect(16, 84, 12, 7, 3, INK) + rect(72, 84, 12, 7, 3, INK)
+    )
+
+
+def blender():
+    return (
+        rect(38, 4, 24, 9, 4, DARK) + path("M24 13H76L69 64H31Z", "#e4f4ee") + path("M27 32Q38 24 50 32T73 30L69 64H31Z", GREEN)
+        + flat("M66 32L72 31L68 62H58Q66 48 66 32Z", "#43874a") + circle(37, 22, 3, RED, width=2.2) + circle(61, 21, 2.600, PINK, width=2.2)
+        + path("M74 20H88V48H71", width=5) + path("M28 64H72L80 92H20Z", PLUM) + flat("M64 66H70L77 89H66Z", "#6a4590")
+        + circle(50, 79, 6, GOLD, width=2.8) + line("M50 79V74.500", width=2.6) + face("angry", 48, 47, 1.45)
+    )
+
+
+def fridge():
+    return (
+        rect(22, 4, 56, 86, 9, BLUE) + flat("M68 7H71Q75 7 75 12V82Q75 87 70 87H60Q70 50 68 7Z", "#48a0c8") + line("M22 34H78")
+        + line("M30 14V25M30 44V62", width=5) + rect(28, 90, 11, 6, 2, INK) + rect(61, 90, 11, 6, 2, INK)
+        + face("smug", 51, 58, 1.55) + rect(46, 13, 15, 13, 1, CREAM, width=2.4) + line("M50 18H57M50 21.500H55", width=1.8)
+        + sparkle(14, 26, 8, "#fff") + sparkle(88, 60, 9, "#fff") + sparkle(12, 70, 6, "#fff")
+    )
+
+
+def moka():
+    return (
+        path("M58 9Q54 5 58 1M70 12Q66 7 70 3", stroke="#fff", width=4) + circle(48, 11, 5, INK) + path("M30 24Q48 10 66 24Z", STEEL)
+        + path("M27 24H69L63 54H33Z", STEEL) + path("M28 26L14 20L31 42", STEEL) + flat("M58 27H65L60 52H52Q58 42 58 27Z", "#a9b7bf")
+        + path("M68 28H86V56", width=7) + rect(31, 52, 34, 7, 2, DARK) + path("M33 59H63L74 90H22Z", STEEL) + flat("M57 61H61L70 88H58Z", "#a9b7bf")
+        + face("cool", 47, 39, 1.25) + circle(48, 75, 4, GOLD, width=2.6)
+    )
+
+
+def nonna():
+    return (
+        circle(50, 16, 13, "#e8e4e0") + path("M12 96Q14 74 50 74T88 96Z", PLUM) + path("M38 72H62L56 88H44Z", CREAM)
+        + ellipse(50, 48, 32, 33, "#e8e4e0") + ellipse(50, 53, 25, 25, STEEL) + flat("M66 34Q78 52 62 74Q74 70 75 53T66 34Z", "#a9b7bf")
+        + line("M28 38Q38 26 50 30T72 38", "#bdb6b0", 3) + circle(40, 51, 8.500, "#ffe08a", width=3) + circle(60, 51, 8.500, "#ffe08a", width=3)
+        + line("M48.500 51H51.500") + circle(41, 51, 2.800, INK, width=0) + circle(61, 51, 2.800, INK, width=0)
+        + line("M41 66Q50 73 59 66", width=3) + line("M33 40L42 38.500M67 40L58 38.500", width=3)
+        + circle(24, 62, 3.500, GOLD, width=2.2) + circle(76, 62, 3.500, GOLD, width=2.2)
+    )
+
+
+BOTS = {"toaster": toaster, "microwave": microwave, "blender": blender, "fridge": fridge, "moka": moka, "nonna": nonna}
+
+
 def cloud(x, y, s, fill=STEEL):
     return place(path("M24 66Q8 66 8 52T24 40Q28 22 48 24T72 38Q92 36 92 52T76 66Z", fill), x, y, s)
 
@@ -576,6 +639,7 @@ def drawings() -> dict[str, str]:
     """Every file name with its SVG."""
     definitions = runpy.run_path(str(ROOT / "elo_club" / "definitions.py"))["ACHIEVEMENT_DEFINITIONS"]
     files = {f"avatar-{name}.svg": svg(draw(), "-2 -2 104 104") for name, draw in AVATARS.items()}
+    files |= {f"avatar-bot-{name}.svg": svg(draw(), "-2 -2 104 104") for name, draw in BOTS.items()}
     for name, draw in {"coffee": cup, "pizza": pizza, "cake": cake}.items():
         files[f"treat-{name}.svg"] = svg(draw(), "-2 -2 104 104")
     for item in definitions:

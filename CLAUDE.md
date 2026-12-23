@@ -28,6 +28,10 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
 - `elo_club/services/play.py`, `chess_rules.py`, `static/play/`: the in-app board. The
   server checks every move and clock; the browser uses chess.js only to show legal moves.
   Hosted, `cloudflare/front/src/live-game.js` pushes changes. Elsewhere the page polls.
+- The computer opponents: `elo_club/services/bots.py` (who they are, how strong), `static/play/bot.js`
+  (when they move and talk), `static/play/brain.js` (the chess engine, in a Web Worker on the player's
+  phone). Their games have `live_games.bot`, never become a match and never touch the ELO. After a change
+  to their strength, run `node scripts/bot_ladder.mjs`.
 - The 3D board, all in `static/play/`: `stage.js` (scene, camera, touch), `moves.js` (animations
   per piece and per set), `looks.js` (colours of each look), `bits.js` (particles), `sounds.js`.
   They get each other and their URLs from `game.js`: a plain `import` between them would miss the

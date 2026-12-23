@@ -273,6 +273,10 @@ CREATE TABLE IF NOT EXISTS live_games (
     variant TEXT NOT NULL DEFAULT 'standard',
     start_fen TEXT,
     rated INTEGER NOT NULL DEFAULT 1,
+    -- Who the computer plays as, see services/bots.py. Its seat has no user. "helped" counts
+    -- hints and take-backs: with help there is no crown.
+    bot TEXT,
+    helped INTEGER NOT NULL DEFAULT 0,
     version INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (group_id) REFERENCES groups_workspace (id),
@@ -418,4 +422,6 @@ ADDED_COLUMNS = [
     ("live_games", "variant", "TEXT NOT NULL DEFAULT 'standard'"),
     ("live_games", "start_fen", "TEXT"),
     ("live_games", "rated", "INTEGER NOT NULL DEFAULT 1"),
+    ("live_games", "bot", "TEXT"),
+    ("live_games", "helped", "INTEGER NOT NULL DEFAULT 0"),
 ]
