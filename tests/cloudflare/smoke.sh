@@ -25,8 +25,8 @@ finish() {
 }
 trap finish EXIT
 
-for _ in $(seq 60); do
-  curl --silent --fail --max-time 30 "$base/healthz" > /dev/null && break
+for _ in $(seq 20); do
+  curl --silent --fail --max-time 20 "$base/healthz" > /dev/null && break
   kill -0 "$server"
   sleep 1
 done

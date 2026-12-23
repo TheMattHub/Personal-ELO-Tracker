@@ -113,7 +113,10 @@ class Club(DurableObject):
     def __init__(self, ctx, env):
         super().__init__(ctx, env)
         self.app = None
-        self.storage = DurableObjectStorage(ctx.storage.sql)
+        # The Workers SDK wraps storage and converts every value both ways, which turns
+        # NULL and column lists into something else. Use the JavaScript object itself.
+        self.js_storage = getattr(ctx.storage, "_binding", ctx.storage)
+        self.storage = DurableObjectStorage(self.js_storage.sql)
 
     def build_app(self):
         install_scrypt()
@@ -145,7 +148,7 @@ class Club(DurableObject):
                 raise RollBack
 
         try:
-            self.ctx.storage.transactionSync(handle)
+            self.js_storage.transactionSync(handle)
         except Exception:
             # The transaction is rolled back. If there is a page to show, show it.
             if result is None:
