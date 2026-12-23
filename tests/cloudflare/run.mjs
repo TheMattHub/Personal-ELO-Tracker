@@ -128,7 +128,7 @@ assert.equal(count("matches"), 16);
 console.log(`rows written for one match: ${rowsWritten}`);
 
 /* A game on the board, from the first move to the result. */
-page = await call("POST", `/groups/${slug}/play`, { mode: "shared", opponent: 1, color: "white", clock: "300|0" });
+page = await call("POST", `/groups/${slug}/play`, { mode: "shared", opponent: 1, color: "white", minutes: 5, increment: 0 });
 assert.match(page.location, /\/play\/\d+$/);
 const board = new URL(page.location, "https://elo.test").pathname;
 assert.equal((await call("GET", board)).status, 200);

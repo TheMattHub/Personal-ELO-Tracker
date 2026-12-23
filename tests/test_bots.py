@@ -59,7 +59,7 @@ class BotGameTests(BoardTestCase):
         self.assertEqual(self.do(self.alice, path, "move", move="e2e4", ply=0).status_code, 200)
 
     def test_the_computer_never_loses_on_time(self):
-        path = self.practise(clock="300|0")
+        path = self.practise(clock="", minutes="5", increment="0")
         self.play(path, ["e2e4", "e7e5", "g1f3"], self.alice, self.alice)
         self.now += 10**9
         self.assertEqual(self.do(self.alice, path, "flag").json["status"], "playing")

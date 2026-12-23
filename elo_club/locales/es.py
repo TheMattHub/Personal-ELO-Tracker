@@ -845,8 +845,6 @@ MESSAGES = {
     "3D board": "Tablero 3D",
     "Sound": "Sonido",
     "Moves": "Jugadas",
-    "Choose a clock from the list.": "Elige un reloj de la lista.",
-    "Your own": "A tu manera",
     "Minutes each": "Minutos por jugador",
     "Seconds per move": "Segundos por jugada",
     "A clock runs from {low} to {high} minutes, with up to {increment} seconds per move.": "Un reloj va de {low} a {high} minutos, con {increment} segundos por jugada como máximo.",

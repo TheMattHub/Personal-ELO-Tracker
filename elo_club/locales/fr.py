@@ -845,8 +845,6 @@ MESSAGES = {
     "3D board": "Échiquier 3D",
     "Sound": "Sons",
     "Moves": "Coups",
-    "Choose a clock from the list.": "Choisissez une pendule dans la liste.",
-    "Your own": "À votre façon",
     "Minutes each": "Minutes chacun",
     "Seconds per move": "Secondes par coup",
     "A clock runs from {low} to {high} minutes, with up to {increment} seconds per move.": "Une pendule va de {low} à {high} minutes, avec {increment} secondes par coup au maximum.",
