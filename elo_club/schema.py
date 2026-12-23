@@ -270,6 +270,9 @@ CREATE TABLE IF NOT EXISTS live_games (
     rematch_id INTEGER,
     white_suit TEXT,
     black_suit TEXT,
+    variant TEXT NOT NULL DEFAULT 'standard',
+    start_fen TEXT,
+    rated INTEGER NOT NULL DEFAULT 1,
     version INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (group_id) REFERENCES groups_workspace (id),
@@ -412,4 +415,7 @@ ADDED_COLUMNS = [
     ("challenges", "source", "TEXT NOT NULL DEFAULT 'manual'"),
     ("live_games", "white_suit", "TEXT"),
     ("live_games", "black_suit", "TEXT"),
+    ("live_games", "variant", "TEXT NOT NULL DEFAULT 'standard'"),
+    ("live_games", "start_fen", "TEXT"),
+    ("live_games", "rated", "INTEGER NOT NULL DEFAULT 1"),
 ]

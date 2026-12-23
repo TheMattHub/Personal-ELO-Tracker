@@ -10,7 +10,7 @@ from pathlib import Path
 
 from elo_club import create_app
 from elo_club.db import export_data_snapshot, get_db, import_data_snapshot
-from elo_club.definitions import ACHIEVEMENT_DEFINITIONS
+from elo_club.definitions import ACHIEVEMENT_DEFINITIONS, BOARD_MODES
 from elo_club.elo import recalculate_group_ratings
 from elo_club.locales import CATALOGUES
 from elo_club.services.tournaments import (
@@ -458,6 +458,8 @@ class ProjectTests(unittest.TestCase):
                     used.add(node.args[0].value)
         for item in ACHIEVEMENT_DEFINITIONS:
             used.update({item["name"], item["rule"]})
+        for mode in BOARD_MODES:
+            used.update({mode["name"], mode["pitch"], *mode["rules"]})
         for language, catalogue in CATALOGUES.items():
             self.assertEqual(sorted(used - catalogue.keys()), [], language)
             self.assertEqual(catalogue.keys(), CATALOGUES["it"].keys(), language)
