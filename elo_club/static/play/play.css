@@ -289,7 +289,21 @@ body:has(.play-game) .tabbar { display: none; }
 .play-flavours button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
 .play-flavours i { width: 1.65rem; height: 1.65rem; border-radius: 50%; border: 2px solid var(--line-strong); background: linear-gradient(135deg, var(--one) 50%, var(--two) 50%); }
 .play-flavours [aria-pressed="true"] i { border-color: var(--surface); box-shadow: 0 0 0 3px var(--accent); }
-@media (max-width: 600px) { .play-look-list { grid-template-columns: 1fr 1fr; } }
+/* The cards come last and take a row of their own: they also ask for a suit. */
+.play-look[data-look="carte"] { grid-column: 1 / -1; display: grid; grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; }
+.play-look[data-look="carte"] .play-suits { grid-area: 1 / 2 / 3 / 3; padding: 0.6rem; }
+.play-suits p { margin: 0 0 0.3rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.play-suits [data-suits] + p { margin-top: 0.6rem; }
+.play-suits [data-suits] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.play-suits button { display: grid; justify-items: center; gap: 0.15rem; padding: 0.35rem 0.1rem; border: 3px solid transparent; border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.play-suits button[aria-pressed="true"] { border-color: var(--accent); }
+.play-suits img { width: 100%; max-width: 4.5rem; aspect-ratio: 1; border-radius: 50%; }
+@media (max-width: 600px) {
+  .play-look-list { grid-template-columns: 1fr 1fr; }
+  .play-look[data-look="carte"] { grid-template-columns: minmax(0, 1fr); }
+  .play-look[data-look="carte"] .play-suits { grid-area: auto; }
+  .play-look[data-look="carte"] [data-picture] { aspect-ratio: 2 / 1; }
+}
 
 .play-confetti { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: none; }
 .play-confetti i { position: absolute; top: -3rem; font-style: normal; color: var(--accent); animation: play-fall 3.2s ease-in forwards; }

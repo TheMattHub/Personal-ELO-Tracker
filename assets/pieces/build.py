@@ -12,6 +12,7 @@ import math
 import sys
 from pathlib import Path
 
+import cards
 import numpy as np
 from shapes import (
     ball,
@@ -497,7 +498,12 @@ def build(name: str) -> None:
     header, body = {}, b""
     for piece in PIECES:
         reset()
-        mesh = export(globals()[f"{name}_{NAMES[piece]}"]())
+        if name in cards.SUITS:
+            tools = (horse_head, mane) if piece == "n" else ()
+            parts = getattr(cards, NAMES[piece])(name, *tools)
+        else:
+            parts = globals()[f"{name}_{NAMES[piece]}"]()
+        mesh = export(parts)
         info, data = pack(mesh)
         header[piece] = {"offset": len(body), **info}
         body += data
@@ -511,5 +517,5 @@ def build(name: str) -> None:
 
 
 if __name__ == "__main__":
-    for chosen in sys.argv[1:] or ("club", "lunch", "pals", "arcade"):
+    for chosen in sys.argv[1:] or ("club", "lunch", "pals", "arcade", *cards.SUITS):
         build(chosen)

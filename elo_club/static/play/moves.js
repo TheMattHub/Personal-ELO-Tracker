@@ -13,7 +13,7 @@ const hill = (t) => 4 * t * (1 - t);
 const mix = (a, b, t) => a + (b - a) * t;
 
 /* How much a set gives way: jelly a lot, wood hardly. */
-const GIVE = { wood: 0.05, food: 0.13, jelly: 0.34, cubes: 0.1 };
+const GIVE = { wood: 0.05, food: 0.13, jelly: 0.34, cubes: 0.1, cards: 0.08 };
 const FILES = "abcdefgh";
 const spotOf = (square) => ({ x: FILES.indexOf(square[0]) - 3.5, y: 0, z: 4.5 - Number(square[1]) });
 const copy = ({ x, y, z }) => ({ x, y, z });
@@ -114,7 +114,7 @@ function quake(stage, at, except, force = 1) {
   }
 }
 
-const dust = (stage) => ({ wood: "#f3e2c4", food: "#ffffff", jelly: "#ffffff", cubes: stage.flavour.spark }[stage.kind]);
+const dust = (stage) => ({ wood: "#f3e2c4", food: "#ffffff", jelly: "#ffffff", cubes: stage.flavour.spark, cards: "#f6e6c4" }[stage.kind]);
 
 /* --- Walking ----------------------------------------------------------------------------- */
 
@@ -250,8 +250,8 @@ const TRAVEL = {
 /* Pieces break into what they are made of: bits start where the piece was, in its colours. */
 function shatter(stage, victim, push = { x: 0, z: 0 }, force = 1) {
   const { THREE, bits, kind } = stage;
-  const count = { wood: 26, food: 34, jelly: 26, cubes: 90 }[kind];
-  const size = { wood: 1, food: 1, jelly: 1.15, cubes: 0.85 }[kind];
+  const count = { wood: 26, food: 34, jelly: 26, cubes: 90, cards: 30 }[kind];
+  const size = { wood: 1, food: 1, jelly: 1.15, cubes: 0.85, cards: 1.1 }[kind];
   const { position, color } = victim.mesh.geometry.attributes;
   victim.mesh.updateWorldMatrix(true, false);
   const point = new THREE.Vector3();
@@ -262,16 +262,27 @@ function shatter(stage, victim, push = { x: 0, z: 0 }, force = 1) {
     tone.setRGB(color.getX(vertex), color.getY(vertex), color.getZ(vertex));
     const away = way(victim.root.position, point);
     const out = (0.5 + random() * 1.3) * force;
-    bits.chip(point, { x: away.x * out + push.x * 2.2 * random(), y: (0.8 + random() * 2.6) * force, z: away.z * out + push.z * 2.2 * random() }, tone.getHex(), size, kind === "cubes" ? 1.5 : 1.2);
+    bits.chip(point, { x: away.x * out + push.x * 2.2 * random(), y: (0.8 + random() * 2.6) * force, z: away.z * out + push.z * 2.2 * random() }, kind === "cards" ? "#ffffff" : tone.getHex(), size, { cubes: 1.5, cards: 2 }[kind] ?? 1.2);
   }
   const at = copy(victim.root.position);
   if (kind === "wood") bits.puff(at, 9, { color: "#f0dcb6" });
   if (kind === "food") splat(stage, victim, at);
   if (kind === "jelly") soul(stage, victim, at);
   if (kind === "cubes") ripple(stage, at, stage.flavour.spark);
+  if (kind === "cards") trump(stage, at);
   victim.root.visible = false;
   stage.sounds.play("break");
   stage.buzz(35);
+}
+
+/* The suit that took the trick shows itself. */
+const TRUMPS = { coppe: "#d8322b", spade: "#e8f4ff", denari: "#ffc93c", bastoni: "#7fd04a" };
+function trump(stage, at) {
+  const { taker } = stage;
+  const suit = taker && stage.costumes[taker.color].suit;
+  if (!suit) return;
+  stage.sounds.play(suit, { delay: 0.05 });
+  stage.bits.twinkle({ ...at, y: 0.3 }, 22, { spread: 0.2, speed: 2.6, rise: 1.8, life: 0.8, size: 1.3, color: TRUMPS[suit] });
 }
 
 /* A flat shape on the board that fades. */
@@ -574,6 +585,7 @@ export async function perform(stage, { mover, victim, rook, rookFrom, move, chec
   const to = spotOf(move.to);
   const from = copy(mover.dropped ?? mover.root.position);
   if (victim) stage.extra(victim.root, false);
+  stage.taker = mover;
   if (move.promotion) mover.becomes = type;
   if (mover.dropped) {
     /* Put there by hand: nothing left to do but let go. */
@@ -603,6 +615,8 @@ export async function perform(stage, { mover, victim, rook, rookFrom, move, chec
   }
   if (rook && !rook.root.position.equals(spotOf(rook.square))) await castle(stage, rook, spotOf(rookFrom), spotOf(rook.square));
   if (move.promotion) await promote(stage, mover, type);
+  /* The queen is the ace, and people like to announce that. */
+  if (stage.kind === "cards" && !ending && ((victim && mover.type === "q") || move.promotion === "q")) shout(stage, mover, "Asso!");
   home(stage, mover);
   if (check && !ending) alarm(stage, stage.actors.get(check));
   if (ending) {
@@ -678,7 +692,7 @@ async function promote(stage, actor, type) {
   });
   /* The old piece bursts, the new one was inside all along. */
   actor.becomes = null;
-  bits.burst({ x: at.x, y: 1, z: at.z }, { wood: 30, food: 36, jelly: 24, cubes: 60 }[stage.kind], 1.1);
+  bits.burst({ x: at.x, y: 1, z: at.z }, { wood: 30, food: 36, jelly: 24, cubes: 60, cards: 40 }[stage.kind], 1.1);
   bits.twinkle({ x: at.x, y: 1, z: at.z }, 34, { spread: 0.1, speed: 3.2, rise: 0.6, life: 0.8, size: 1.4 });
   stage.wear(actor, type);
   ripple(stage, at, flavour.spark, 3.4);
@@ -759,6 +773,50 @@ function alarm(stage, king) {
   });
 }
 
+/* A speech bubble with a word everybody at an Italian card table knows. */
+function shout(stage, actor, word) {
+  const { THREE } = stage;
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = 176;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff8e6";
+  context.strokeStyle = "#b3262b";
+  context.lineWidth = 9;
+  context.beginPath();
+  context.roundRect(8, 8, 368, 118, 56);
+  context.stroke();
+  context.fill();
+  context.beginPath();
+  context.moveTo(164, 120);
+  context.lineTo(192, 168);
+  context.lineTo(222, 120);
+  context.fill();
+  context.fillStyle = "#b3262b";
+  context.font = "76px Caprasimo, Georgia, serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(word, 192, 70);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const bubble = new THREE.Mesh(stage.markShape, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, toneMapped: false }));
+  bubble.shared = true;
+  bubble.renderOrder = 22;
+  bubble.scale.setScalar(0.01);
+  stage.extra(bubble);
+  stage.animate("shout", 1.7, (t) => {
+    const size = max(0.01, t < 0.12 ? spring(t / 0.12) : t > 0.9 ? 1 - (t - 0.9) / 0.1 : 1);
+    /* Words near the edge of the board move inwards, or they would be cut off. */
+    const at = actor.root.position;
+    bubble.position.set(max(-2.9, min(2.9, at.x)), at.y + actor.height + 0.45, max(-3.35, at.z));
+    bubble.quaternion.copy(stage.camera.quaternion);
+    bubble.scale.set(2.1 * size, 0.96 * size, 1);
+    if (t < 1) return;
+    texture.dispose();
+    stage.dropExtra(bubble);
+  });
+}
+
 /* ending: { winner: "w" | "b" | null }. The camera goes to see the king off. */
 export async function finish(stage, { winner }) {
   const kings = [...stage.actors.values()].filter((actor) => actor.type === "k");
@@ -788,6 +846,7 @@ export async function finish(stage, { winner }) {
   stage.sounds.play("win");
   await stage.wait(0.45);
   stage.animate("lean", 1.1, (t) => { stage.view.near = 1 - smooth(t); });
+  if (stage.kind === "cards") shout(stage, kings.find((actor) => actor.color === winner), "Scopa!");
   cheer(stage, winner);
   for (let round_ = 0; round_ < 5; round_ += 1) {
     for (let i = 0; i < 14; i += 1) {
@@ -798,6 +857,13 @@ export async function finish(stage, { winner }) {
 }
 
 const FALLS = {
+  /* A house of cards. */
+  async cards(stage, king) {
+    await stage.animate("sway", 0.7, (t) => tilt(stage, king, { x: 1, z: 0 }, 0.16 * sin(t * PI * 5) * t));
+    await topple(stage, king);
+    stage.sounds.play("break");
+    stage.bits.burst({ ...copy(king.root.position), y: 0.5 }, 44, 1.1, { colors: ["#ffffff"], size: 1.2, up: 1.5, life: 2.4 });
+  },
   async wood(stage, king) {
     await stage.animate("sway", 0.7, (t) => tilt(stage, king, { x: 1, z: 0 }, 0.13 * sin(t * PI * 4) * t));
     await topple(stage, king);

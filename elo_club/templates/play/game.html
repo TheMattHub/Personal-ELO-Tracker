@@ -10,15 +10,18 @@
   ('lunch', t("Lunch"), [('trattoria', t("Trattoria")), ('breakfast', t("Breakfast")), ('midnight', t("Midnight snack"))]),
   ('pals', t("Jelly pals"), [('berries', t("Berries")), ('garden', t("Garden")), ('ghosts', t("Ghosts and pumpkins"))]),
   ('arcade', t("Arcade"), [('neon', t("Neon")), ('pocket', t("Pocket console")), ('lava', t("Lava and ice"))]),
+  ('carte', t("Italian cards"), [('osteria', t("Osteria")), ('piazza', t("Piazza")), ('notte', t("Late night"))]),
 ] %}
+{% set suits = [('coppe', t("Cups")), ('spade', t("Swords")), ('denari', t("Coins")), ('bastoni', t("Batons"))] %}
 {% set swatches = {
   'walnut': ['#e8bd7c', '#5a3220'], 'marble': ['#f4f1ec', '#23252b'], 'trophy': ['#f0b94c', '#59677a'],
   'trattoria': ['#fff4df', '#c8372d'], 'breakfast': ['#ffe27a', '#5b6fd0'], 'midnight': ['#8ef0d2', '#ff5f9e'],
   'berries': ['#ffb3c8', '#5a6cf0'], 'garden': ['#d8f47a', '#8a4fd0'], 'ghosts': ['#e6fff6', '#ff8a2a'],
   'neon': ['#35e0ff', '#ff3fa8'], 'pocket': ['#d3e08a', '#35502c'], 'lava': ['#a8e8ff', '#ff6a1f'],
+  'osteria': ['#f8ebcb', '#b5342f'], 'piazza': ['#fdf4dc', '#2f78b8'], 'notte': ['#d9ccb0', '#2c2440'],
 } %}
 {% set play_file = namespace(sets={}, modules={}) %}
-{% for look, _, _ in looks %}{% set _ = play_file.sets.update({look: url_for('static', filename='play/sets/' ~ look ~ '.bin')}) %}{% endfor %}
+{% for set in ['club', 'lunch', 'pals', 'arcade', 'coppe', 'spade', 'denari', 'bastoni'] %}{% set _ = play_file.sets.update({set: url_for('static', filename='play/sets/' ~ set ~ '.bin')}) %}{% endfor %}
 {% for name, file in {'three': 'three-0.188.0', 'models': 'models', 'looks': 'looks', 'moves': 'moves', 'bits': 'bits', 'stage': 'stage'}.items() %}{% set _ = play_file.modules.update({name: url_for('static', filename='play/' ~ file ~ '.js')}) %}{% endfor %}
 {% set parts = dict(play_file.modules, sets=play_file.sets) %}
 
@@ -210,6 +213,16 @@
         <div class="play-flavours">
           {% for flavour, flavour_name in flavours %}<button type="button" data-flavour="{{ flavour }}" aria-pressed="false" aria-label="{{ name }}: {{ flavour_name }}" title="{{ flavour_name }}"><i style="--one:{{ swatches[flavour][0] }};--two:{{ swatches[flavour][1] }}"></i></button>{% endfor %}
         </div>
+        {% if look == 'carte' and seat %}
+        <div class="play-suits">
+          {% for color in ['white', 'black'] if seat in (color, 'both') %}
+          <p>{% if seat == 'both' %}{{ game[color ~ '_name'] }}{% else %}{{ t("Your suit") }}{% endif %}</p>
+          <div data-suits data-color="{{ color }}">
+            {% for suit, suit_name in suits %}<button type="button" data-suit="{{ suit }}" aria-pressed="false"><img src="{{ url_for('static', filename='play/sets/suit-' ~ suit ~ '.webp') }}" width="96" height="96" alt="" loading="lazy">{{ suit_name }}</button>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
       </div>
       {% endfor %}
     </div>

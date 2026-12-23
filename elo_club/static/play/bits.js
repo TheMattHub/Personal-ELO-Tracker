@@ -6,8 +6,12 @@ const SHAPES = {
   food: (THREE) => new THREE.SphereGeometry(0.05, 7, 5),
   jelly: (THREE) => new THREE.SphereGeometry(0.07, 10, 8),
   cubes: (THREE) => new THREE.BoxGeometry(0.09, 0.09, 0.09),
+  cards: (THREE) => new THREE.BoxGeometry(0.15, 0.006, 0.23),
 };
-const BOUNCE = { wood: 0.35, food: 0.25, jelly: 0.62, cubes: 0.45 };
+/* Cards sail, everything else drops. */
+const GRAVITY = { cards: 4.2 };
+const DRAG = { cards: 1.7 };
+const BOUNCE = { wood: 0.35, food: 0.25, jelly: 0.62, cubes: 0.45, cards: 0.1 };
 
 class Swarm {
   constructor(THREE, geometry, material, limit) {
@@ -83,6 +87,28 @@ function star(THREE) {
   return new THREE.CanvasTexture(canvas);
 }
 
+/* A card seen from a distance: cream, a frame and something colourful in the middle. */
+function card(THREE) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 96;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff8e6";
+  context.fillRect(0, 0, 64, 96);
+  context.strokeStyle = "#2f7fd0";
+  context.lineWidth = 3;
+  context.strokeRect(6, 6, 52, 84);
+  for (const [y, color] of [[28, "#d8322b"], [68, "#d8322b"], [48, "#f5b93a"]]) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(32, y, 13, 0, 7);
+    context.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export class Bits {
   constructor(THREE, scene) {
     this.THREE = THREE;
@@ -99,15 +125,16 @@ export class Bits {
     if (this.chips) {
       this.scene.remove(this.chips.mesh);
       this.chips.mesh.geometry.dispose();
+      this.chips.mesh.material.map?.dispose();
       this.chips.mesh.material.dispose();
       this.chips.mesh.dispose();
     }
     const { THREE } = this;
-    const rough = { wood: 0.6, food: 0.6, jelly: 0.12, cubes: 0.4 }[kind];
+    const rough = { wood: 0.6, food: 0.6, jelly: 0.12, cubes: 0.4, cards: 0.7 }[kind];
     this.kind = kind;
     this.colors = flavour.bits;
     this.spark = flavour.spark;
-    this.chips = new Swarm(THREE, SHAPES[kind](THREE), new THREE.MeshStandardMaterial({ roughness: rough }), 260);
+    this.chips = new Swarm(THREE, SHAPES[kind](THREE), new THREE.MeshStandardMaterial({ roughness: rough, map: kind === "cards" ? card(THREE) : null }), 260);
     this.chips.mesh.castShadow = true;
     this.scene.add(this.chips.mesh);
   }
@@ -164,9 +191,9 @@ export class Bits {
     for (const swarm of [this.chips, this.sparks, this.puffs]) {
       swarm.live = swarm.live.filter((bit) => (bit.age += dt) < bit.life);
       const chips = swarm === this.chips;
-      const drag = Math.exp(-dt * (chips ? 0.6 : 3));
+      const drag = Math.exp(-dt * (chips ? DRAG[this.kind] ?? 0.6 : 3));
       for (const bit of swarm.live) {
-        if (chips) bit.vy -= 11 * dt;
+        if (chips) bit.vy -= (GRAVITY[this.kind] ?? 11) * dt;
         else if (swarm === this.sparks) bit.vy -= 0.4 * dt;
         bit.x += bit.vx * dt;
         bit.y += bit.vy * dt;

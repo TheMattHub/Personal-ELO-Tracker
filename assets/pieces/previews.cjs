@@ -1,4 +1,4 @@
-// Photographs every look for the picker: static/play/sets/<set>-<flavour>.webp.
+// Photographs every look for the picker: static/play/sets/<look>-<flavour>.webp, and the ace of each suit.
 // Usage: node previews.cjs [look:flavour ...]  (needs Playwright with Chromium)
 const fs = require("fs");
 const http = require("http");
@@ -15,14 +15,17 @@ import * as looks from "/looks.js";
 import * as moves from "/moves.js";
 import * as bits from "/bits.js";
 import { Stage } from "/stage.js";
-const sets = Object.fromEntries(Object.keys(looks.LOOKS).map((name) => [name, "/sets/" + looks.LOOKS[name].set + ".bin"]));
+const sets = Object.fromEntries(["club", "lunch", "pals", "arcade", ...Object.keys(looks.LOOKS.carte.suits)].map((name) => [name, "/sets/" + name + ".bin"]));
+const pairs = { osteria: ["denari", "bastoni"], piazza: ["coppe", "spade"], notte: ["bastoni", "coppe"] };
 const canvas = document.querySelector("canvas");
 const stage = new Stage({ THREE, models, looks, moves, bits, addresses: { sets }, sounds: { play() {} } }, canvas, { calm: true });
 stage.manual = true;
 stage.flip(false);
-window.all = Object.entries(looks.LOOKS).flatMap(([name, look]) => Object.keys(look.flavours).map((flavour) => name + ":" + flavour));
+window.all = Object.entries(looks.LOOKS).flatMap(([name, look]) => Object.keys(look.flavours).map((flavour) => name + ":" + flavour)).concat(Object.keys(looks.LOOKS.carte.suits).map((suit) => "suit:" + suit));
 window.photograph = async (look, flavour) => {
-  await stage.dress(look, flavour);
+  if (look === "suit") return photographAce(flavour);
+  const [white, black] = pairs[flavour] ?? pairs.osteria;
+  await stage.dress(look, flavour, { white, black });
   const cast = { d5: "wk", e5: "wq", c4: "wn", d4: "wp", f4: "wb", e4: "wp", c6: "br", d6: "bp", e6: "bn", f6: "bq" };
   const only = new Map(Object.entries(cast).map(([square, [color, type]]) => [square, { color, type }]));
   stage.show(only);
@@ -39,6 +42,31 @@ window.photograph = async (look, flavour) => {
   stage.fit = fit;
   return picture;
 };
+async function photographAce(suit) {
+  await stage.dress("carte", "osteria", { white: suit, black: suit });
+  stage.show(new Map([["d4", { color: "w", type: "q" }]]));
+  stage.actors.get("d4").mesh.rotation.y = Math.PI + 0.3;
+  const box = canvas.parentNode.style;
+  box.width = box.height = "160px";
+  stage.resize();
+  stage.boardGroup.visible = false;
+  stage.scene.background.set("#f6dfae");
+  const { aimCamera } = stage;
+  stage.aimCamera = () => {
+    aimCamera.call(stage);
+    stage.camera.position.set(-0.5, 2, 6);
+    stage.camera.lookAt(-0.5, 0.74, 0.5);
+    stage.camera.zoom = 1.25;
+    stage.camera.updateProjectionMatrix();
+  };
+  stage.advance(0);
+  const picture = canvas.toDataURL("image/webp", 0.8);
+  stage.aimCamera = aimCamera;
+  stage.camera.zoom = 1;
+  box.width = "480px";
+  box.height = "360px";
+  return picture;
+}
 </script>`;
 
 (async () => {

@@ -1,4 +1,5 @@
-/* How the 3D board can look: four sets of pieces, three flavours each.
+/* How the 3D board can look: sets of pieces, three flavours each. With the Italian cards,
+   each side also has a suit, which decides its pieces.
 
    A paint is [colour, roughness, metalness, glow, pattern], one for each slot of the set. The
    slots are listed in assets/pieces/build.py. `only` changes slots of single pieces.
@@ -26,6 +27,36 @@ const kitchen = ({ plate, band, coffee = "#4a2412", egg, stripe, gingerbread, ic
     k: { 0: [hair, 0.6], 1: [mill, 0.3, 0, 0, 1] },
   },
 });
+
+/* Whoever plays white stands on ivory and dresses lightly, black stands on ebony. So a game of
+   coppe against coppe stays readable. */
+const SKIN = ["#f0b98f", 0.55];
+const cardSide = (black, { suit, second, cloth, trim, leaf = "#4f9a3c", rough = 0.3, metal = 0, grain = 0, hair }) => ({
+  all: [
+    [black ? "#2c2024" : "#fbf0d6", 0.3], [suit, rough, metal, 0, grain], [second, 0.35, metal && 0.6, 0, grain], SKIN,
+    [cloth, 0.6], [trim, 0.4], [hair ?? (black ? "#1d1412" : "#6b3d20"), 0.6], GOLD, [leaf, 0.5],
+  ],
+  only: { n: { 6: [black ? "#120c0d" : "#7a4a28", 0.6] } },
+});
+const SUITS = {
+  coppe: {
+    white: cardSide(false, { suit: "#f5b93a", second: "#d8322b", cloth: "#fff1d2", trim: "#d8322b", rough: 0.24, metal: 0.55 }),
+    black: cardSide(true, { suit: "#b3262b", second: "#f0b63f", cloth: "#5e1a2c", trim: "#e39a2c", rough: 0.24, metal: 0.25 }),
+  },
+  spade: {
+    white: cardSide(false, { suit: "#e8f0f8", second: "#2f7fd0", cloth: "#cfe4f8", trim: "#2f7fd0", rough: 0.22, metal: 0.45 }),
+    black: cardSide(true, { suit: "#8fb0d8", second: "#d8322b", cloth: "#1f3566", trim: "#c8322b", rough: 0.22, metal: 0.45 }),
+  },
+  denari: {
+    white: cardSide(false, { suit: "#ffd24a", second: "#2f8f5b", cloth: "#fff0b8", trim: "#d8432b", rough: 0.24, metal: 0.6 }),
+    black: cardSide(true, { suit: "#f0843a", second: "#2fb08a", cloth: "#6b3410", trim: "#d8322b", rough: 0.3, metal: 0.3 }),
+  },
+  bastoni: {
+    surface: { pattern: "wood" },
+    white: cardSide(false, { suit: "#d9a05a", second: "#f3d9a4", cloth: "#dff0c4", trim: "#4f9a3c", leaf: "#6fbf45", rough: 0.55, grain: 1 }),
+    black: cardSide(true, { suit: "#6a3f24", second: "#b98550", cloth: "#1f4a30", trim: "#c8a02e", leaf: "#2f8f3f", rough: 0.55, grain: 1 }),
+  },
+};
 
 export const LOOKS = {
   club: {
@@ -146,6 +177,30 @@ export const LOOKS = {
         board: { light: ["#c4d3de", 0.4], dark: ["#6a5a5f", 0.5], edge: ["#2a1f24", 0.5], trim: "#ff6a1f" },
         table: { color: "#2a0f0c", spot: "#a83212", rough: 0.9 },
         sun: "#fff0e0", bits: ["#9fdcf7", "#ff6a1f", "#ffffff", "#ffb02e"], spark: "#ffd8a0",
+      },
+    },
+  },
+  carte: {
+    kind: "cards",
+    suits: SUITS,
+    flavours: {
+      osteria: {
+        surface: { pattern: "cards", vein: "#f6d9a0" },
+        board: { light: ["#f8ebcb", 0.6], dark: ["#b5342f", 0.55, 1], edge: ["#5a3420", 0.5], trim: "#e0a83c" },
+        table: { color: "#1f5a3a", spot: "#3f8a58", rough: 0.95 },
+        sun: "#fff0d8", bits: ["#fff8e6", "#d8322b", "#f5b93a", "#2f7fd0"], spark: "#ffc93c",
+      },
+      piazza: {
+        surface: { pattern: "cards", vein: "#cfe8ff" },
+        board: { light: ["#fdf4dc", 0.55], dark: ["#2f78b8", 0.5, 1], edge: ["#f1d9a8", 0.6], trim: "#d8432b" },
+        table: { color: "#d98a52", spot: "#f6c88a", rough: 0.95 },
+        sun: "#fff6e2", bits: ["#fff8e6", "#2f78b8", "#ffd24a", "#d8432b"], spark: "#ff7a2a",
+      },
+      notte: {
+        surface: { pattern: "cards", vein: "#e0a83c" },
+        board: { light: ["#d9ccb0", 0.4], dark: ["#2c2440", 0.4, 1], edge: ["#1a1420", 0.35], trim: "#e0a83c" },
+        table: { color: "#1a0f1c", spot: "#5a2440", rough: 0.9 },
+        sun: "#ffe9cc", bits: ["#fff8e6", "#e0a83c", "#b3262b", "#5d7fb0"], spark: "#ffd98a",
       },
     },
   },

@@ -6,6 +6,7 @@ const VOICES = {
   food: { step: [["ring", 1650, 0.16], ["knock", 1400, 0.2]], thud: [["ring", 720, 0.25], ["thump", 110, 0.6]], hit: [["ring", 2300, 0.25], ["knock", 700, 0.7]], broken: [["squish", 500, 0.7], ["ring", 2900, 0.2, 0.04], ["ring", 3500, 0.13, 0.1], ["ring", 2500, 0.1, 0.17]] },
   jelly: { step: [["bloop", 340, 0.35]], thud: [["bloop", 150, 0.7], ["squish", 260, 0.3]], hit: [["bloop", 520, 0.5], ["squish", 500, 0.5]], broken: [["bloop", 760, 0.5], ["squish", 900, 0.5], ["bloop", 1050, 0.25, 0.07], ["bloop", 1350, 0.18, 0.13]] },
   cubes: { step: [["beep", 440, 0.12]], thud: [["beep", 110, 0.22], ["crush", 300, 0.3]], hit: [["beep", 220, 0.2], ["crush", 900, 0.5]], broken: [["crush", 1300, 0.7], ["fall", 700, 0.16]] },
+  cards: { step: [["knock", 1500, 0.4], ["squish", 2400, 0.2]], thud: [["knock", 230, 1.3], ["thump", 95, 0.5]], hit: [["knock", 2100, 0.9], ["knock", 520, 0.8, 0.02]], broken: [0, 0.03, 0.06, 0.09, 0.12, 0.16, 0.2, 0.25].map((after, i) => ["knock", 2600 - i * 130, 0.45, after]) },
 };
 const TUNES = {
   promote: { notes: [523, 659, 784, 1047, 1319, 1568], gap: 0.085, late: 0.05 },
@@ -39,6 +40,10 @@ export class Sounds {
     }
     const recipe = {
       break: voice.broken,
+      coppe: [["ring", 880, 0.3], ["ring", 1100, 0.2, 0.09], ["bloop", 300, 0.3, 0.16]],
+      spade: [["ring", 2700, 0.26], ["ring", 3400, 0.2, 0.05], ["ring", 2300, 0.16, 0.13]],
+      denari: [0, 0.06, 0.11, 0.17, 0.25, 0.36].map((after, i) => ["ring", [3100, 3700, 3300, 4100, 3500, 3900][i], 0.18, after]),
+      bastoni: [["knock", 260, 1.3], ["knock", 340, 0.9, 0.1], ["knock", 220, 0.7, 0.2]],
       knock: [["knock", 760, 0.5]],
       warn: [["knock", 1100, 0.5], ["knock", 1100, 0.5, 0.15], ["knock", 1100, 0.5, 0.3]],
       pick: [[...voice.step[0]].map((value, i) => (i === 1 ? value * 1.5 : i === 2 ? value * 0.5 : value))],
@@ -105,7 +110,7 @@ export class Sounds {
     [1, 2.76, 5.4].forEach((part, i) => this.wave("sine", tone * part, tone * part, (volume * 0.6) / (i + 1) ** 1.5, after, 0.34 / (i + 1)));
   }
   note(tone, volume, after = 0, length = 0.3) {
-    const type = { wood: "triangle", food: "triangle", jelly: "sine", cubes: "square" }[this.kind];
+    const type = { wood: "triangle", food: "triangle", jelly: "sine", cubes: "square", cards: "triangle" }[this.kind];
     this.wave(type, tone, tone, volume * (type === "square" ? 0.3 : 0.7), after, length);
     if (this.kind === "food") this.wave("sine", tone * 3, tone * 3, volume * 0.15, after, length * 0.6);
   }

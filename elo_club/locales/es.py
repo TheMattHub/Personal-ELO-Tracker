@@ -1025,4 +1025,13 @@ MESSAGES = {
     "Lava and ice": "Lava y hielo",
     "Change the look": "Cambiar el aspecto",
     "What's on the table?": "¿Qué hay en la mesa?",
+    "Italian cards": "Cartas italianas",
+    "Osteria": "Osteria",
+    "Piazza": "Piazza",
+    "Late night": "Madrugada",
+    "Cups": "Copas",
+    "Swords": "Espadas",
+    "Coins": "Oros",
+    "Your suit": "Tu palo",
+    "Batons": "Bastos",
 }

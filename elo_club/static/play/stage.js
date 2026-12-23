@@ -75,6 +75,7 @@ export class Stage {
     this.bits = new bits.Bits(THREE, this.scene);
     this.raycaster = new THREE.Raycaster();
     this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.suits = { white: "denari", black: "bastoni" };
     this.actors = new Map(); // square -> actor
     this.extras = new Set(); // things that only exist during an animation
     this.tasks = new Set();
@@ -125,39 +126,45 @@ export class Stage {
     return texture;
   }
 
-  async dress(lookName, flavourName) {
+  async dress(lookName, flavourName, suits = this.suits) {
     const look = this.looks.LOOKS[lookName];
     const flavour = look.flavours[flavourName];
     const turn = (this.dressing = (this.dressing ?? 0) + 1);
     this.sets ??= {};
-    this.sets[look.set] ??= this.models.loadSet(this.addresses.sets[look.set]);
-    let set;
-    try {
-      set = await this.sets[look.set];
-    } catch (error) {
-      delete this.sets[look.set];
-      throw error;
+    /* With cards, each side brings its own set. Otherwise both share one. */
+    const names = look.suits ? [suits.white, suits.black] : [look.set, look.set];
+    for (const name of names) {
+      this.sets[name] ??= this.models.loadSet(this.addresses.sets[name]).catch((error) => {
+        delete this.sets[name];
+        throw error;
+      });
     }
+    const loaded = await Promise.all(names.map((name) => this.sets[name]));
     if (turn !== this.dressing || this.gone) return;
     const { THREE } = this;
+    const isNew = flavour !== this.flavour;
+    this.suits = suits;
     const old = [this.costumes, this.boardGroup];
     this.kind = look.kind;
     this.flavour = flavour;
     this.sounds.kind = look.kind;
     this.costumes = {};
-    ["white", "black"].forEach((side) => {
-      const surface = flavour[`${side}Surface`] ?? flavour.surface;
+    ["white", "black"].forEach((side, index) => {
+      const suit = look.suits ? names[index] : null;
+      const wear = suit ? look.suits[suit] : flavour;
+      const surface = wear[`${side}Surface`] ?? wear.surface ?? {};
       this.costumes[side[0]] = {
         surface,
+        suit,
         material: this.models.material(THREE, surface),
         shapes: Object.fromEntries([..."pnbrqk"].map((type) => {
-          const geometry = this.models.dress(THREE, set[type], this.looks.paintFor(flavour[side], type));
+          const geometry = this.models.dress(THREE, loaded[index][type], this.looks.paintFor(wear[side], type));
           geometry.computeBoundingBox();
           return [type, geometry];
         })),
       };
     });
-    this.alive = look.kind === "food" || look.kind === "jelly";
+    this.alive = ["food", "jelly", "cards"].includes(look.kind);
     this.buildBoard();
     this.bits.dress(look.kind, flavour);
     /* One invisible clipped piece keeps that shader ready for the first bishop's cut. */
@@ -180,7 +187,7 @@ export class Stage {
         node.material?.map?.dispose();
         node.material?.dispose();
       });
-      this.party();
+      if (isNew) this.party();
     }
     this.wake();
   }

@@ -5,8 +5,8 @@ The app never runs anything in this folder. It holds what the files in
 
 | File | Makes |
 | --- | --- |
-| `build.py`, with helpers in `shapes.py` | `sets/<set>.bin`: the six pieces of a set, modelled in Blender |
-| `previews.cjs` | `sets/<look>-<flavour>.webp`: the pictures in the picker |
+| `build.py` and `cards.py`, with helpers in `shapes.py` | `sets/<set>.bin`: the six pieces of a set, modelled in Blender |
+| `previews.cjs` | `sets/<look>-<flavour>.webp`: the pictures in the picker, and `suit-<suit>.webp` |
 | `three.js` | `three-0.188.0.js`: the parts of three.js the board uses |
 
 ## Change or add pieces
@@ -30,11 +30,20 @@ per piece and 130 KB per set.
 
 - **Another flavour of a set:** add it to `static/play/looks.js` and to `looks` and `swatches`
   in `templates/play/game.html`, translate its name, then run `previews.cjs`.
-- **Another set:** also write six functions in `build.py`. If none of the four kinds (`wood`,
-  `food`, `jelly`, `cubes`) fits, give the new kind an entry wherever `moves.js`, `bits.js` and
+- **Another set:** also write six functions in `build.py`. If none of the five kinds (`wood`,
+  `food`, `jelly`, `cubes`, `cards`) fits, give the new kind an entry wherever `moves.js`, `bits.js` and
   `sounds.js` list them: how it gives, breaks, falls and sounds.
 
 `tests/test_play.py` checks that the page, `looks.js` and the files agree.
+
+## Italian cards
+
+The look `carte` has no set of its own. Each side plays a suit: `coppe`, `spade`, `denari` or
+`bastoni`, all in `cards.py`. The queen is the ace, the king the re, the knight the cavallo, the
+bishop the fante, the rook the three, and the pawns are single symbols. The table is a flavour,
+but the colours of the pieces belong to the suit (`SUITS` in `looks.js`). Suits are stored with
+the game (`white_suit`, `black_suit`), so both players see them. They have more detail than the
+other sets, up to 185 KB each.
 
 ## Update three.js
 

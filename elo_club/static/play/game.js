@@ -33,7 +33,7 @@ const mayMove = () => state.status === "playing" && !sending && viewing === null
 
 /* 3D from the start where it works, except for people who are saving data. */
 const canBeReal = "DecompressionStream" in window && "WebGL2RenderingContext" in window;
-const settings = { flip: false, deep: !navigator.connection?.saveData, sound: true, table: "face", look: "club", flavour: "walnut" };
+const settings = { flip: false, deep: !navigator.connection?.saveData, sound: true, table: "face", look: "club", flavour: "walnut", suit: null };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem("play")), { flip: false });
 } catch { /* Private windows may refuse. The defaults are fine. */ }
@@ -88,7 +88,7 @@ async function raiseStage() {
     fresh = new Stage({ THREE, ...modules, sounds, addresses: { sets } }, canvas, { calm: calm.matches });
     fresh.buzz = (pattern) => { if (settings.sound) navigator.vibrate?.(pattern); };
     fresh.onLost = () => { if (stage === fresh) lowerStage(); };
-    await fresh.dress(settings.look, settings.flavour);
+    await fresh.dress(settings.look, settings.flavour, suitsNow());
     stage = fresh;
   } catch (error) {
     console.warn("The 3D board is not available.", error);
@@ -112,6 +112,24 @@ function lowerStage() {
   render();
 }
 calm.addEventListener("change", () => { if (stage) stage.calm = calm.matches; });
+
+/* The suits of the Italian cards. Who has not picked one gets a suit the other does not have. */
+function suitsNow() {
+  const { white: mine, black: theirs } = state.suits;
+  const white = mine ?? (theirs === "denari" ? "coppe" : "denari");
+  return { white, black: theirs ?? (white === "bastoni" ? "spade" : "bastoni") };
+}
+let offeredSuit = false;
+function dealSuits() {
+  if (settings.look !== "carte" || !settings.deep) return;
+  /* The suit somebody likes to play goes along to their next game. */
+  if (settings.suit && !offeredSuit && state.suits[seat] === null && state.status !== "cancelled") {
+    offeredSuit = true;
+    send("suit", { suit: settings.suit });
+  }
+  const { white, black } = suitsNow();
+  if (stage && (stage.suits.white !== white || stage.suits.black !== black)) dressUp(settings.look, settings.flavour);
+}
 
 /* Flat or 3D, as the settings and the way of sitting want it. */
 function chooseBoard(isFace) {
@@ -396,6 +414,7 @@ function render() {
   document.title = `${seat && seat !== "both" && mayMove() ? "● " : ""}${names.white ?? "?"} – ${names.black ?? "?"}`;
   tick();
   stayAwake();
+  dealSuits();
 }
 
 const worth = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -577,6 +596,14 @@ root.addEventListener("click", (event) => {
     showLooks();
     find('[data-dialog="looks"]').showModal();
   }
+  if (dataset.suit) {
+    const { color } = button.closest("[data-suits]").dataset;
+    if (seat !== "both") settings.suit = dataset.suit;
+    state.suits = { ...state.suits, [color]: dataset.suit };
+    offeredSuit = true;
+    send("suit", { suit: dataset.suit, color });
+    dressUp("carte", settings.look === "carte" ? settings.flavour : "osteria");
+  }
   if (dataset.flavour) dressUp(button.closest("[data-look]").dataset.look, dataset.flavour);
   if (dataset.toggle) {
     /* Face to face needs the flat board, so asking for 3D there means passing the phone. */
@@ -599,6 +626,10 @@ function wantReal() {
   render();
 }
 function showLooks() {
+  const suits = suitsNow();
+  for (const row of findAll("[data-suits]")) {
+    row.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", settings.look === "carte" && button.dataset.suit === suits[row.dataset.color]));
+  }
   for (const card of findAll("[data-look]")) {
     const current = card.dataset.look === settings.look;
     card.classList.toggle("is-current", current);
@@ -616,7 +647,7 @@ async function dressUp(look, flavour) {
   const frame = find("[data-stage]");
   frame.classList.add("is-dressing");
   try {
-    await stage?.dress(settings.look, settings.flavour);
+    await stage?.dress(settings.look, settings.flavour, suitsNow());
   } catch {
     setStatus(texts.offline);
   }

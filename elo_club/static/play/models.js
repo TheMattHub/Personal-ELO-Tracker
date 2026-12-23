@@ -82,6 +82,14 @@ const PATTERNS = {
     diffuseColor.rgb = mix(diffuseColor.rgb, veinColor, clamp(vein * 0.8 + 0.06 * grainNoise(g * 2.0), 0.0, 1.0) * vFinish.a);`,
 };
 
+/* The back of a playing card: a lattice with a dot in every other diamond. */
+PATTERNS.cards = /* glsl */ `
+    vec2 g = vGrain.xy * vec2(1.0 / 0.55, 1.0 / 0.8) * 9.0;
+    vec2 d = abs(fract(vec2(g.x + g.y, g.x - g.y) * 0.5) - 0.5);
+    float line = smoothstep(0.40, 0.46, max(d.x, d.y));
+    float spot = 1.0 - smoothstep(0.10, 0.17, length(d));
+    diffuseColor.rgb = mix(diffuseColor.rgb, veinColor, max(line * 0.55, spot * 0.5) * vFinish.a);`;
+
 /* One material for a side: standard lighting, plus the finish and baked shade of each vertex,
    a pattern worked out in the shader, and a rim of light for jelly and neon. */
 export function material(THREE, { pattern = null, vein = "#888", rim = 0, board = false, ...settings } = {}) {
