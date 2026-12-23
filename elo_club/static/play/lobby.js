@@ -43,6 +43,24 @@ function matchCrew() {
   }
 }
 
+/* A clock of your own: the last one typed on this device is offered again. */
+const ownClock = form.querySelector("[data-own-clock]");
+const ownFields = [...ownClock.querySelectorAll("input")];
+function matchClock() {
+  ownClock.hidden = form.elements.clock.value !== "own";
+  for (const field of ownFields) field.disabled = ownClock.hidden;
+}
+try {
+  const last = JSON.parse(localStorage.getItem("own-clock")) || {};
+  for (const field of ownFields) if (last[field.name]) field.value = last[field.name];
+} catch { /* Private browsing. The usual numbers will do. */ }
+form.addEventListener("submit", () => {
+  if (ownClock.hidden) return;
+  try {
+    localStorage.setItem("own-clock", JSON.stringify(Object.fromEntries(ownFields.map((one) => [one.name, one.value]))));
+  } catch { /* Nothing to remember it with. */ }
+});
+
 let clockChosen = false;
 /* "Anyone" needs two phones, guests without an account need one. */
 function matchMode() {
@@ -54,6 +72,7 @@ function matchMode() {
   matchPhones();
   /* Practice is without a clock, unless somebody asks for one. */
   if (!clockChosen) form.elements.clock.value = value === "computer" ? "none" : "600|0";
+  matchClock();
   for (const pick of form.querySelectorAll("[data-only-mode]")) {
     const available = pick.dataset.onlyMode === value;
     pick.hidden = !available;
@@ -74,7 +93,10 @@ function matchVariant() {
   if (!decided) form.elements.rated.value = chosen.value === "standard" ? "1" : "0";
 }
 form.addEventListener("change", ({ target }) => {
-  if (target.name === "clock") clockChosen = true;
+  if (target.name === "clock") {
+    clockChosen = true;
+    matchClock();
+  }
   if (target.name === "mode") matchMode();
   if (target.name === "phones") matchPhones();
   if (target.name.startsWith("team_")) matchCrew();

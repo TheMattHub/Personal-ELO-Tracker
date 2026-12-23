@@ -13,6 +13,8 @@ from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 from ..services.play import (
     CLOCK_CHOICES,
+    CLOCK_INCREMENT,
+    CLOCK_MINUTES,
     COLORS,
     MODES_BY_ID,
     Outdated,
@@ -54,9 +56,12 @@ def group_play(slug: str):
             value = request.form.get(field, "")
             return int(value) if value.isdecimal() else None
 
+        clock = request.form.get("clock", "")
+        if clock == "own":
+            clock = f"own|{request.form.get('minutes', '')}|{request.form.get('increment', '')}"
         chosen = {
             "color": request.form.get("color", ""),
-            "clock": request.form.get("clock", ""),
+            "clock": clock,
             "variant": request.form.get("variant", "standard"),
         }
         try:
@@ -99,6 +104,8 @@ def group_play(slug: str):
         lists=lobby(db, group["id"], g.user["id"]),
         opponents=opponents,
         clocks=[presets.get(value) for value in CLOCK_CHOICES],
+        clock_minutes=CLOCK_MINUTES,
+        clock_increment=CLOCK_INCREMENT,
         chosen_opponent=chosen_opponent,
         board_modes=BOARD_MODES,
         modes=MODES_BY_ID,

@@ -113,6 +113,19 @@
           <span>{{ clock.label if clock else t("No clock") }}</span>
         </label>
         {% endfor %}
+        <label class="play-pick">
+          <input type="radio" name="clock" value="own">
+          <span>{{ t("Your own") }}</span>
+        </label>
+      </div>
+      <div class="play-own-clock" data-own-clock hidden>
+        <label>{{ t("Minutes each") }}
+          <input type="number" name="minutes" min="{{ clock_minutes[0] }}" max="{{ clock_minutes[1] }}" value="10" inputmode="numeric" required disabled>
+        </label>
+        <span aria-hidden="true">+</span>
+        <label>{{ t("Seconds per move") }}
+          <input type="number" name="increment" min="{{ clock_increment[0] }}" max="{{ clock_increment[1] }}" value="3" inputmode="numeric" required disabled>
+        </label>
       </div>
     </fieldset>
 

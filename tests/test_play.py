@@ -11,7 +11,8 @@ from unittest import mock
 from test_foundations import ClubTestCase
 
 from elo_club.db import export_data_snapshot, get_db, import_data_snapshot
-from elo_club.definitions import BOARD_MODES
+from elo_club.definitions import BOARD_MODES, TIME_CONTROL_PRESETS
+from elo_club.presentation import clock_name
 from elo_club.services import play
 from elo_club.services.chess_rules import IllegalMove, Position, ending, parse_square, square_name
 from elo_club.services.chess_variants import replay
@@ -166,6 +167,28 @@ class BoardTests(BoardTestCase):
         self.assertEqual(self.app.test_client().get(path + "/state").status_code, 302)
         response = dora.post("/groups/other/play", data={"mode": "online", "opponent": self.user_id("Ben"), "clock": "none"})
         self.assertTrue(response.location.endswith("/play"))
+
+    def test_a_clock_of_your_own(self):
+        path = self.started(clock="own", minutes="10", increment="2")
+        state = self.play(path, ["e2e4", "e7e5"], self.alice, self.ben)
+        self.assertEqual(state["clock"]["white"], 600_000)
+        self.now += 5_000
+        state = self.do(self.alice, path, "move", move="g1f3", ply=2).json
+        self.assertEqual(state["clock"]["white"], 597_000)
+        self.do(self.ben, path, "resign")
+        match = self.query("SELECT * FROM matches")[0]
+        self.assertEqual(match["time_control_label"], "Rapid 10+2")
+        self.assertEqual((match["time_control_base_seconds"], match["time_control_increment_seconds"]), (600, 2))
+
+    def test_impossible_clocks_are_refused(self):
+        for minutes, increment in (("0", "3"), ("181", "0"), ("5", "61"), ("5", "-1"), ("", ""), ("²", "0"), ("5|3", "0")):
+            data = {"mode": "online", "opponent": "", "clock": "own", "minutes": minutes, "increment": increment}
+            self.assertTrue(self.alice.post("/groups/club/play", data=data).location.endswith("/play"), (minutes, increment))
+        self.assertEqual(self.query("SELECT * FROM live_games"), [])
+
+    def test_presets_and_typed_clocks_share_their_names(self):
+        for preset in TIME_CONTROL_PRESETS:
+            self.assertEqual(clock_name(preset["base_seconds"], preset["increment_seconds"]), preset["label"])
 
     def test_clock_runs_after_both_moved_and_decides_the_game(self):
         path = self.started(clock="180|2")

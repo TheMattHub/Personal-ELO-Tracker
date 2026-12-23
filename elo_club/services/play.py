@@ -13,7 +13,7 @@ from datetime import datetime
 
 from ..definitions import BOARD_MODES, TIME_CONTROL_PRESETS
 from ..elo import calculate_elo_change
-from ..presentation import build_time_control_label, tr
+from ..presentation import clock_name, tr
 from .bots import BOTS_BY_KEY
 from .chess_rules import IllegalMove, Position, ending
 from .chess_variants import DROP, VARIANTS, replay, shuffled_start
@@ -28,7 +28,10 @@ CHAIRS = ("white", "white_partner", "black", "black_partner")
 # The suits of Italian cards, for the pieces on the 3D board.
 SUITS = ("coppe", "spade", "denari", "bastoni")
 # Offered in the start form. "none" is a game without clocks.
-CLOCK_CHOICES = ("60|0", "180|2", "300|0", "600|0", "900|10", "none")
+CLOCK_CHOICES = ("60|0", "180|2", "300|0", "300|3", "600|0", "900|10", "none")
+# What people may type themselves: minutes each, and seconds added per move.
+CLOCK_MINUTES = (1, 180)
+CLOCK_INCREMENT = (0, 60)
 MODES_BY_ID = {mode["id"]: mode for mode in BOARD_MODES}
 ABANDONED_MS = 3 * 24 * 60 * 60 * 1000
 INVITATION_IS_FRESH = "lg.created_at > datetime('now', '-1 day')"
@@ -250,12 +253,27 @@ def waiting_for_user(db, user_id: int) -> list:
 
 
 def parse_clock(value: str) -> tuple[int | None, int]:
+    """Read "none", a preset such as "300|3", or "own|12|5" for 12 minutes and 5 seconds per move."""
     if value == "none":
         return None, 0
+    if value.startswith("own|"):
+        return _own_clock(*value.removeprefix("own|").rpartition("|")[::2])
     preset = next((item for item in TIME_CONTROL_PRESETS if item["value"] == value), None)
     if preset is None:
         raise PlayError(tr("Choose a clock from the list."))
     return preset["base_seconds"], preset["increment_seconds"]
+
+
+def _own_clock(minutes: str, increment: str) -> tuple[int, int]:
+    def within(text: str, limits: tuple[int, int]) -> bool:
+        return text.isascii() and text.isdigit() and len(text) <= 3 and limits[0] <= int(text) <= limits[1]
+
+    if not within(minutes, CLOCK_MINUTES) or not within(increment, CLOCK_INCREMENT):
+        raise PlayError(tr(
+            "A clock runs from {low} to {high} minutes, with up to {increment} seconds per move.",
+            low=CLOCK_MINUTES[0], high=CLOCK_MINUTES[1], increment=CLOCK_INCREMENT[1],
+        ))
+    return int(minutes) * 60, int(increment)
 
 
 def rating_stakes(rating: float, opponent_rating: float, k_factor: int) -> dict[str, float]:
@@ -653,9 +671,6 @@ def _finish(db, group, game, result: str, reason: str, **changes) -> None:
     season = get_active_season(db, group["id"])
     base_seconds = game["base_seconds"]
     increment_seconds = game["increment_seconds"] if base_seconds else None
-    preset = next(
-        (item for item in TIME_CONTROL_PRESETS if item["value"] == f"{base_seconds}|{increment_seconds}"), None
-    )
     payload = {
         "game_type": "one_arm_one_brain" if game["team"] else "standard",
         "white_user_id": game["white_user_id"],
@@ -666,9 +681,7 @@ def _finish(db, group, game, result: str, reason: str, **changes) -> None:
         "black_instruction_clarity": None,
         "result": result,
         "played_at": datetime.now().strftime("%Y-%m-%d"),
-        "time_control_label": build_time_control_label(
-            base_seconds, increment_seconds, preset["label"] if preset else None
-        ),
+        "time_control_label": clock_name(base_seconds, increment_seconds or 0) if base_seconds else None,
         "time_control_base_seconds": base_seconds,
         "time_control_increment_seconds": increment_seconds,
         "season_id": season["id"] if season else None,
