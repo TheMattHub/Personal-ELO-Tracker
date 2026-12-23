@@ -276,8 +276,16 @@ async function showHint(button) {
   button.disabled = false;
   if (!uci || ply !== state.moves.length || !mayMove()) return;
   await send("hint");
-  const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
-  setStatus(say("hint", { piece: texts.pieces[piecesOf(game.position).get(from).type], from, to }));
+  /* On a phone the button is below the board. */
+  find("[data-stage]").scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+  if (uci[1] === "@") {
+    const kind = uci[0].toLowerCase();
+    board.ask([uci.slice(2)], (square) => play(`${uci[0]}@${square}`));
+    setStatus(say("hint_drop", { piece: texts.pieces[kind], to: uci.slice(2) }));
+    return;
+  }
+  const [from, to, duck] = [uci.slice(0, 2), uci.slice(2, 4), uci.split("@")[1]];
+  setStatus(say(duck ? "hint_duck" : "hint", { piece: texts.pieces[piecesOf(game.position).get(from).type], from, to, duck }));
   board.select(from, [to]);
 }
 async function askBotForDraw() {

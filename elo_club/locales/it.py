@@ -1183,4 +1183,6 @@ MESSAGES = {
     "Now finish your plate.": "E adesso finisci il piatto.",
     "Bravo! Now you may have the secret recipe.": "Bravo! Ora puoi avere la ricetta segreta.",
     "Win without hints or take-backs to earn a crown.": "Vinci senza suggerimenti né mosse annullate per avere una corona.",
+    "Try dropping the {piece} on {to}": "Prova a paracadutare {piece} in {to}",
+    "Try the {piece} from {from} to {to}, then the duck on {duck}": "Prova a muovere {piece} da {from} a {to}, poi la papera in {duck}",
 }

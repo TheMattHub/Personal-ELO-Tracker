@@ -519,6 +519,8 @@ class DuckChess extends Endless {
       const old = this.board.indexOf(DUCK);
       if (old >= 0) this.board[old] = " ";
       this.board[move[3]] = DUCK;
+      /* It also guards the square a pawn just jumped over. */
+      if (move[3] === this.enPassant) this.enPassant = null;
     }
     return taken;
   }

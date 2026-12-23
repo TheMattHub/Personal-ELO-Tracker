@@ -977,21 +977,13 @@ const createBrain = (random = Math.random) => {
     return total;
   }
 
-  /* For scripts and tests: has this position come up three times, or did nothing happen for 50 moves? */
-  function isDrawn(moves, start, variant) {
-    replay(moves, start, variant);
-    let same = 1;
-    for (let back = 2; back <= quiet; back += 2) if (past[made - back].hashA === hashA && past[made - back].hashB === hashB) same += 1;
-    return same > 2 || quiet >= 100;
-  }
-
   /* The legal moves after `moves`, for the tests. In duck chess, without the duck. */
   function legal(moves, start, variant) {
     replay(moves, start, variant);
     return legalMoves().map(textOf);
   }
 
-  return { think, setUp, perft, isDrawn, inCheck, legal };
+  return { think, setUp, perft, inCheck, legal };
 };
 
 /* In the worker. The tests load this file without one. */

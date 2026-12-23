@@ -233,6 +233,9 @@ class DuckChess(Position):
             if DUCK in self.board:
                 self.board[self.board.index(DUCK)] = " "
             self.board[move[3]] = DUCK
+            # It also guards the square a pawn just jumped over.
+            if move[3] == self.en_passant:
+                self.en_passant = None
         return taken
 
     def play(self, uci: str) -> str:

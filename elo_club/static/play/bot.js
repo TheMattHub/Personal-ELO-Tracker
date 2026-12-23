@@ -39,10 +39,10 @@ export class Bot {
     return worker;
   }
 
-  /* After every change. `game` is what the rules need to know, `history` has the moves with what they
-     captured, `ready` is false while the player's move is still on its way to the server. */
+  /* After every change. `game` is what the brain needs: { variant, start, moves }. `history` has the
+     moves with what they captured. `ready` is false while the player's move is on its way to the server. */
   async follow({ game, history, turn, playing, ready }) {
-    this.react(history, playing);
+    this.react(history, playing, game.variant);
     this.ready = ready;
     const position = game.moves.join(" ");
     this.current = playing && turn === this.seat ? position : null;
@@ -66,7 +66,7 @@ export class Bot {
     }
   }
 
-  react(history, playing) {
+  react(history, playing, variant) {
     const before = this.heard;
     this.heard = history.length;
     if (!playing) return;
@@ -74,7 +74,8 @@ export class Bot {
       if (history.length < 2) this.say("hello");
       return;
     }
-    if (history.length === before) return;
+    /* In antichess it is good to lose a piece, so nobody complains. */
+    if (history.length === before || variant === "antichess") return;
     const { captured } = history.at(-1);
     if ((WORTH[captured] ?? 0) < 3) return;
     const byBot = history.length % 2 === (this.seat === "white" ? 1 : 0);

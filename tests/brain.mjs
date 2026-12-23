@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 const file = new URL("../elo_club/static/play/brain.js", import.meta.url);
 const createBrain = new Function(`${readFileSync(file, "utf8")}; return createBrain;`)();
 const brain = createBrain();
+const rules = readFileSync(new URL("../elo_club/static/play/rules.js", import.meta.url), "utf8");
+const { Game, VARIANTS, squareName } = await import(`data:text/javascript,${encodeURIComponent(rules)}`);
 const strong = { depth: 12, nodes: 300000, ms: 20000, exact: true };
 
 /* https://www.chessprogramming.org/Perft_Results */
@@ -19,6 +21,48 @@ for (const [fen, depth, expected] of [
   brain.setUp(fen);
   assert.equal(brain.perft(depth), expected, fen);
 }
+
+/* In every mode it knows the same moves as rules.js, along random games. */
+let seed = 20261223;
+const random = (below) => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return Math.floor((seed / 2147483648) * below);
+};
+const withDuck = (game, uci) => {
+  const after = game.position.copy();
+  after.apply(after.parse(uci));
+  if (after.goal()) return uci;
+  const free = [...after.board.keys()].filter((square) => after.board[square] === " ");
+  return `${uci}@${squareName(free[random(free.length)])}`;
+};
+const mixed = "nrbkqbrn/pppppppp/8/8/8/8/PPPPPPPP/NRBKQBRN w KQkq - 0 1";
+for (const variant of Object.keys(VARIANTS)) {
+  const start = variant === "chess960" ? mixed : undefined;
+  for (let number = 0; number < 6; number += 1) {
+    const game = new Game(variant, start);
+    const moves = [];
+    while (moves.length < 110) {
+      const legal = game.legal().map(({ uci }) => uci);
+      assert.deepEqual(brain.legal(moves, start, variant).sort(), legal.sort(), `${variant}: ${moves.join(" ")}`);
+      if (game.ending()) break;
+      const uci = legal[random(legal.length)];
+      moves.push(variant === "duck" ? withDuck(game, uci) : uci);
+      assert.ok(game.play(moves.at(-1)));
+    }
+  }
+}
+/* The duck may stand on the square a pawn just jumped over. Then nobody takes in passing. */
+const guarded = ["e2e4@a3", "a7a6@h6", "e4e5@a3", "d7d5@d6"];
+assert.ok(!brain.legal(guarded, undefined, "duck").includes("e5d6"));
+
+/* Each goal is one move away, and it takes it. */
+for (const [variant, start, move] of [
+  ["kingofthehill", "k7/8/8/8/8/3K4/7r/r7 w - - 0 1", /^d3[de]4$/],
+  ["atomic", "4k3/3p4/8/8/8/8/8/K2R4 w - - 0 1", /^d1d7$/],
+  ["duck", "4k3/8/8/8/8/8/8/K3R3 w - - 0 1", /^e1e8$/],
+  ["racingkings", "8/3K4/8/8/8/8/k7/8 w - - 0 1", /^d7[cde]8$/],
+  ["antichess", "8/8/8/8/1p6/P7/8/8 w - - 0 1", /^a3b4$/],
+]) assert.match(brain.think({ variant, start, moves: [], level: strong }).move, move, variant);
 
 /* It finds a mate in two, takes a free queen, and does not walk into mate. */
 for (const [start, move] of [
@@ -38,15 +82,17 @@ for (const start of ["8/8/8/3k4/8/8/8/KQ6 w - - 0 1", "8/8/8/3k4/8/8/8/KR6 w - -
   assert.ok(moves.length < 100 && brain.inCheck(), `${start}: ${moves.join(" ")}`);
 }
 
-/* Every bot plays legal moves from start to end, and forgets nothing between two questions. */
-for (const level of JSON.parse(process.argv[2] ?? "[]")) {
-  const quick = { ...level, nodes: Math.min(level.nodes ?? Infinity, 4000) };
-  const moves = [];
-  for (let ply = 0; ply < 60; ply += 1) {
-    const { move } = brain.think({ moves, level: quick });
-    if (!move) break;
-    moves.push(move);
+/* Every bot plays every mode, and its own moves are legal. */
+for (const variant of Object.keys(VARIANTS)) {
+  const start = variant === "chess960" ? mixed : undefined;
+  for (const level of JSON.parse(process.argv[2] ?? "[]")) {
+    const game = new Game(variant, start);
+    const moves = [];
+    while (moves.length < 24 && !game.ending()) {
+      const { move } = brain.think({ variant, start, moves, level: { ...level, nodes: 1500 } });
+      moves.push(move);
+      assert.ok(game.play(move), `${variant}: ${moves.join(" ")}`);
+    }
   }
-  brain.isDrawn(moves); // Throws when one of them was not legal.
 }
 console.log("The computer thinks straight.");
