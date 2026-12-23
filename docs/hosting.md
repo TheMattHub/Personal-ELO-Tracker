@@ -13,7 +13,8 @@ from one to another is an export and an import.
 
 The app runs as two Workers. `lunchbreak-elo` answers on the public address and serves the
 static files. `lunchbreak-elo-app` is private and holds the app and its SQLite database in
-one Durable Object. Every push to `main` that passes the tests is published by
+one Durable Object. While people play on the board, a small second object per game
+(`LiveGame`) sends each move to everyone watching. Every push to `main` that passes the tests is published by
 [the Tests workflow](../.github/workflows/tests.yml). Publishing never touches the data.
 
 ### Set it up once

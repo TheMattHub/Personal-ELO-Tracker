@@ -1,0 +1,36 @@
+/* Opens a game's socket and checks that a change arrives through it. Prints "pushed".
+   Usage: node live.mjs <play-page-url> <cookie> */
+const [, , playUrl, cookie] = process.argv;
+const { origin } = new URL(playUrl);
+const post = (url, form) =>
+  fetch(url, {
+    method: "POST",
+    redirect: "manual",
+    headers: { cookie, "sec-fetch-site": "same-origin", accept: "application/json" },
+    body: new URLSearchParams(form),
+  });
+const fail = (reason) => {
+  console.log(reason);
+  process.exit(1);
+};
+setTimeout(() => fail("nothing arrived in 20 seconds"), 20000);
+
+const created = await post(playUrl, { mode: "online", opponent: "", color: "white", clock: "300|0" });
+if (created.status !== 302) fail(`creating a game answered ${created.status}`);
+const game = playUrl.replace(/\/play$/, `/play/${created.headers.get("location").split("/").pop()}`);
+const live = `${game.replace(/^http/, "ws")}/live`;
+
+const stranger = new WebSocket(live, { headers: { origin } });
+await new Promise((resolve) => {
+  stranger.onerror = resolve;
+  stranger.onopen = () => fail("a visitor who is not signed in got a socket");
+});
+
+const socket = new WebSocket(live, { headers: { cookie, origin } });
+socket.onerror = () => fail("the socket was refused");
+socket.onopen = () => post(`${game}/cancel`, {});
+socket.onmessage = (event) => {
+  if (JSON.parse(event.data).status !== "cancelled") fail(`unexpected message ${event.data}`);
+  console.log("pushed");
+  process.exit(0);
+};

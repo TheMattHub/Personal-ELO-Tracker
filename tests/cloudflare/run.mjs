@@ -112,7 +112,7 @@ const admin = db.prepare("SELECT id FROM users WHERE email = ?").get(account.ema
 db.prepare("INSERT INTO memberships (group_id, user_id, role) VALUES (1, ?, 'admin')").run(admin);
 const slug = db.prepare("SELECT slug FROM groups_workspace").get().slug;
 for (const path of ["", "/matches", "/stats", "/members", "/members/1", "/coffee", "/winners", "/seasons", "/tournaments",
-  "/challenges", "/suggestions", "/head-to-head?left=1&right=2", "/teams", "/pgn", "/settings", "/export/matches.csv"]) {
+  "/challenges", "/suggestions", "/head-to-head?left=1&right=2", "/teams", "/pgn", "/settings", "/play", "/export/matches.csv"]) {
   const before = performance.now();
   page = await call("GET", `/groups/${slug}${path}`);
   assert.equal(page.status, 200, `${path} answered ${page.status}`);
@@ -126,6 +126,25 @@ page = await call("POST", `/groups/${slug}/matches`, match);
 assert.equal(page.status, 302);
 assert.equal(count("matches"), 16);
 console.log(`rows written for one match: ${rowsWritten}`);
+
+/* A game on the board, from the first move to the result. */
+page = await call("POST", `/groups/${slug}/play`, { mode: "shared", opponent: 1, color: "white", clock: "300|0" });
+assert.match(page.location, /\/play\/\d+$/);
+const board = new URL(page.location, "https://elo.test").pathname;
+assert.equal((await call("GET", board)).status, 200);
+let state;
+let slowest = 0;
+for (const [ply, move] of "e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7".split(" ").entries()) {
+  const before = performance.now();
+  page = await call("POST", `${board}/move`, { move, ply }, { accept: "application/json" });
+  assert.equal(page.status, 200, page.text);
+  state = JSON.parse(page.text);
+  if (state.status === "playing") slowest = Math.max(slowest, performance.now() - before);
+}
+assert.equal(state.reason, "checkmate");
+assert.ok(state.rating.white.delta > 0);
+assert.equal(count("matches"), 17);
+console.log(`slowest move: ${Math.round(slowest)} ms`);
 
 /* A rejected match with a new guest must leave nothing behind. */
 const users = count("users");

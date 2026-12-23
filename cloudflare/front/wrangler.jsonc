@@ -12,6 +12,10 @@
   "dev": { "upstream_protocol": "https" },
   "assets": { "directory": "public" },
   "durable_objects": {
-    "bindings": [{ "name": "CLUB", "class_name": "Club", "script_name": "lunchbreak-elo-app" }]
-  }
+    "bindings": [
+      { "name": "CLUB", "class_name": "Club", "script_name": "lunchbreak-elo-app" },
+      { "name": "LIVE_GAME", "class_name": "LiveGame" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveGame"] }]
 }

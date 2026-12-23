@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import avatar with context %}
+{% block title %}{{ t("Play") }} · {{ group.name }}{% endblock %}
+{% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='play/play.css') }}">
+<section class="page-intro">
+  <div>
+    <p class="eyebrow">{{ t("The board") }}</p>
+    <h1>{{ t("Play for real points") }}</h1>
+    <p>{{ t("Finish the game and the ELO sorts itself out. No typing, no excuses.") }}</p>
+  </div>
+</section>
+
+<div class="play-lobby">
+  <form class="card play-start" method="post" data-play-start>
+    <fieldset class="play-modes">
+      <legend>{{ t("How do you play?") }}</legend>
+      <label class="play-mode">
+        <input type="radio" name="mode" value="online" checked>
+        <span><b aria-hidden="true">📱📱</b><strong>{{ t("Two phones") }}</strong><small>{{ t("Counts the moment it ends.") }}</small></span>
+      </label>
+      <label class="play-mode">
+        <input type="radio" name="mode" value="shared">
+        <span><b aria-hidden="true">📱</b><strong>{{ t("One phone") }}</strong><small>{{ t("Put it on the table between you.") }}</small></span>
+      </label>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t("Your victim") }}</legend>
+      <div class="play-picks">
+        <label class="play-pick" data-only-mode="online">
+          <input type="radio" name="opponent" value="" {% if not chosen_opponent %}checked{% endif %}>
+          <span><span class="avatar play-empty-seat">?</span>{{ t("Anyone") }}</span>
+        </label>
+        {% for member in opponents %}
+        <label class="play-pick" {% if member.is_placeholder %}data-only-mode="shared"{% endif %}>
+          <input type="radio" name="opponent" value="{{ member.id }}" {% if chosen_opponent == member.id | string %}checked{% endif %}>
+          <span>{{ avatar(member) }}{{ member.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t("Clock") }}</legend>
+      <div class="play-picks">
+        {% for clock in clocks %}
+        <label class="play-pick">
+          <input type="radio" name="clock" value="{{ clock.value if clock else 'none' }}" {% if clock and clock.value == '600|0' %}checked{% endif %}>
+          <span>{{ clock.label if clock else t("No clock") }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t("You play") }}</legend>
+      <div class="play-picks">
+        {% for value, label in [('random', t("Surprise me")), ('white', t("White")), ('black', t("Black"))] %}
+        <label class="play-pick">
+          <input type="radio" name="color" value="{{ value }}" {% if value == 'random' %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <button class="button play-go" type="submit">{{ icon('swords') }}{{ t("Start the game") }}</button>
+  </form>
+
+  <div class="play-lists" data-play-lists="{{ url_for('play_lists', slug=group.slug) }}" aria-live="polite">
+    {% include "play/_lists.html" %}
+  </div>
+</div>
+<script type="module" src="{{ url_for('static', filename='play/lobby.js') }}"></script>
+{% endblock %}

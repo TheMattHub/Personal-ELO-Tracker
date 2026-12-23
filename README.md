@@ -35,6 +35,7 @@ standings without relying on spreadsheets.
 
 ## Feature set
 
+- **Built-in chessboard**: play on two phones or share one, with clocks, a 3D view and rematches. The result feeds the ELO by itself.
 - Private, invite-code-only workspaces (optionally restricted by email domain)
 - Match logging, editing, and deletion with automatic ELO recalculation
 - Leaderboard with wins, draws, games played, and last rating movement
