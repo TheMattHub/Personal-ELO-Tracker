@@ -16,7 +16,7 @@ const fail = (reason) => {
 };
 setTimeout(() => fail("nothing arrived in 20 seconds"), 20000);
 
-const created = await post(playUrl, { mode: "online", opponent: "", color: "white", clock: "300|0" });
+const created = await post(playUrl, { mode: "online", opponent: "", color: "white", minutes: 5, increment: 0 });
 if (created.status !== 302) fail(`creating a game answered ${created.status}`);
 const game = playUrl.replace(/\/play$/, `/play/${created.headers.get("location").split("/").pop()}`);
 const live = `${game.replace(/^http/, "ws")}/live`;
