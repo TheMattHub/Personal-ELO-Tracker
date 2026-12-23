@@ -44,13 +44,15 @@ function matchCrew() {
 }
 
 /* The clock is a number of minutes and seconds. The sliders and the picks below only fill them in.
-   Like on Lichess, the sliders go in small steps first and in big ones later. */
-const STEPS = {
-  minutes: [...Array(20).keys()].map((n) => n + 1).concat(25, 30, 35, 40, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180),
-  increment: [...Array(21).keys()].concat(25, 30, 35, 40, 45, 60),
-};
-const clockSetup = form.querySelector("[data-clock-setup]");
+   A slider stops at every number up to 15, at every fifth up to an hour, then at every half hour. */
+function stops({ min, max }) {
+  const all = [];
+  for (let n = Number(min); n <= Number(max); n += n < 15 ? 1 : n < 60 ? 5 : 30) all.push(n);
+  return all;
+}
 const { minutes, increment } = form.elements;
+const STEPS = { minutes: stops(minutes), increment: stops(increment) };
+const clockSetup = form.querySelector("[data-clock-setup]");
 const sliders = [...clockSetup.querySelectorAll("[data-slider]")];
 const noClock = form.querySelector('[name="clock"][value="none"]');
 let clockChosen = false;
