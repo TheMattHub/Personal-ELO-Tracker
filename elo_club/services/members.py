@@ -59,6 +59,19 @@ def delete_user_record(db, user_id: int) -> None:
     db.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
+def get_user_groups(db, user_id: int):
+    return db.execute(
+        """
+        SELECT g.*, m.role
+        FROM memberships m
+        JOIN groups_workspace g ON g.id = m.group_id
+        WHERE m.user_id = ? AND m.is_active = 1
+        ORDER BY lower(g.name)
+        """,
+        (user_id,),
+    ).fetchall()
+
+
 def get_group_members(db, group_id: int):
     return db.execute(
         """

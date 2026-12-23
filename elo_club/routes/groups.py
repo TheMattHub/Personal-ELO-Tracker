@@ -22,7 +22,7 @@ from ..invites import (
 )
 from ..presentation import result_label, tr
 from ..routing import Routes
-from ..services.members import get_group_members, get_signup_notifications
+from ..services.members import get_group_members, get_signup_notifications, get_user_groups
 from ..services.stats import (
     get_achievements,
     get_active_season,
@@ -58,16 +58,7 @@ def index():
     if g.user is None:
         return render_template("home.html")
     db = get_db()
-    groups = db.execute(
-        """
-        SELECT g.*, m.role
-        FROM memberships m
-        JOIN groups_workspace g ON g.id = m.group_id
-        WHERE m.user_id = ? AND m.is_active = 1
-        ORDER BY lower(g.name)
-        """,
-        (g.user["id"],),
-    ).fetchall()
+    groups = get_user_groups(db, g.user["id"])
     signup_notifications = get_signup_notifications(db, g.user["id"]) if g.user["is_site_admin"] else []
     return render_template(
         "dashboard_home.html",

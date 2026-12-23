@@ -2,76 +2,88 @@
 <html lang="{{ current_language }}" data-theme="{{ current_theme }}">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="{{ current_theme }} {% if current_theme == 'dark' %}light{% else %}dark{% endif %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="{{ current_theme }}">
+    <meta name="theme-color" content="{{ '#17302a' if current_theme == 'dark' else '#fffaf0' }}">
     <title>{% block title %}Lunchbreak ELO{% endblock %}</title>
-    {% for sheet in ["base", "people", "ladder", "forms", "activity", "achievements", "pages", "responsive", "playful"] %}
+    <link rel="preload" href="{{ url_for('static', filename='fonts/caprasimo-latin-400-normal.woff2', v=none) }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ url_for('static', filename='fonts/figtree-latin-wght-normal.woff2', v=none) }}" as="font" type="font/woff2" crossorigin>
+    {% for sheet in ["base", "shell", "people", "ladder", "forms", "activity", "achievements", "pages", "playful", "responsive"] %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ sheet ~ '.css') }}">
     {% endfor %}
-    <link rel="icon" href="{{ url_for('static', filename='icons/logo-mark.svg') }}">
+    {% block styles %}{% endblock %}
+    <link rel="icon" href="{{ url_for('static', filename='app/icon.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='app/icon-180.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='app/manifest.json') }}">
+    <meta name="apple-mobile-web-app-title" content="ELO">
   </head>
-  <body>
-    {% from "_icons.html" import icon %}
+  {% from "_icons.html" import icon %}
+  {% from "_macros.html" import avatar with context %}
+  {% from "_nav.html" import section_links with context %}
+  {% set club = group if g.user and group is defined and group and request.view_args and request.view_args.get('slug') else none %}
+  <body class="{% if club %}has-tabbar{% endif %}">
+    <a class="skip-link" href="#main">{{ t("Skip to content") }}</a>
     <header class="app-header">
       <div class="wrap header-row">
-        <a class="brand" href="{{ url_for('index') }}">
+        <a class="brand" href="{{ url_for('index') }}" aria-label="Lunchbreak ELO">
           <span class="brand-mark">{{ icon('logo') }}</span>
-          <span class="brand-copy">
-            <strong>Lunchbreak ELO</strong>
-            <small>{{ t("Private chess ladder") }}</small>
-          </span>
+          {% if not club %}<strong class="brand-name">Lunchbreak ELO</strong>{% endif %}
         </a>
-        <div class="header-inline-tools">
-          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="{{ t('Toggle theme') }}">
-            {{ icon('sun', 'icon-sun') }}{{ icon('moon', 'icon-moon') }}
-          </button>
-          <details class="language-menu" data-auto-close>
-            <summary aria-label="{{ t('Language') }}">
-              <img src="{{ language_flag(current_language) }}" alt="" class="language-flag">
-              <span class="language-caret">▾</span>
-            </summary>
-            <div class="language-dropdown">
-              {% for code, label in language_options.items() %}
-                <form method="post" action="{{ url_for('set_language') }}">
-                  <input type="hidden" name="next_url" value="{{ request.full_path if request.query_string else request.path }}">
-                  <input type="hidden" name="language" value="{{ code }}">
-                  <button class="language-option{% if code == current_language %} is-active{% endif %}" type="submit">
-                    <img src="{{ language_flag(code) }}" alt="" class="language-flag">
-                    <span>{{ label }}</span>
-                  </button>
-                </form>
+
+        {% if club %}
+          <details class="menu club-menu" data-auto-close>
+            <summary title="{{ club.name }}"><span class="club-menu-name">{{ club.name }}</span>{{ icon('chevron-down') }}</summary>
+            <div class="menu-panel menu-panel-left">
+              {% for item in my_groups() %}
+                <a href="{{ url_for('group_dashboard', slug=item.slug) }}" {% if item.slug == club.slug %}class="is-active"{% endif %}>{{ icon('check' if item.slug == club.slug else 'rook') }}<span>{{ item.name }}</span></a>
               {% endfor %}
+              <hr>
+              <a href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
+              <a href="{{ url_for('group_settings', slug=club.slug) }}">{{ icon('settings') }}{{ t("Club settings") }}</a>
+              <hr>
+              <a href="{{ url_for('join_group') }}">{{ icon('key') }}{{ t("Join another club") }}</a>
+              <a href="{{ url_for('create_group') }}">{{ icon('plus') }}{{ t("Start a new club") }}</a>
             </div>
           </details>
-        </div>
-        <button class="icon-button mobile-header-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-header-tools" aria-label="{{ t('Toggle menu') }}">
-          {{ icon('menu') }}
-        </button>
-        <div class="header-tools" id="site-header-tools">
-          <nav class="nav">
-            {% if g.user %}
-              <a href="{{ url_for('account') }}" {% if request.endpoint == 'account' %}class="is-active"{% endif %}>{{ icon('user') }}{{ t("My account") }}</a>
-              <a href="{{ url_for('invite_friends') }}" {% if request.endpoint == 'invite_friends' %}class="is-active"{% endif %}>{{ icon('link') }}{{ t("Invite") }}</a>
-              {% if can_manage_app_data %}
-                <a href="{{ url_for('system_data') }}" {% if request.endpoint == 'system_data' %}class="is-active"{% endif %}>{{ icon('database') }}{{ t("Data") }}</a>
-              {% endif %}
-              <a href="{{ url_for('join_group') }}" {% if request.endpoint == 'join_group' %}class="is-active"{% endif %}>{{ icon('key') }}{{ t("Join group") }}</a>
-              <a class="nav-cta" href="{{ url_for('create_group') }}">{{ icon('plus') }}{{ t("Create group") }}</a>
-              <form method="post" action="{{ url_for('logout') }}">
-                <button class="nav-button" type="submit">{{ icon('signout') }}{{ t("Sign out") }}</button>
-              </form>
-            {% else %}
-              <a href="{{ url_for('login') }}" {% if request.endpoint == 'login' %}class="is-active"{% endif %}>{{ icon('key') }}{{ t("Sign in") }}</a>
-              <a class="nav-cta" href="{{ url_for('register') }}">{{ icon('plus') }}{{ t("Create account") }}</a>
-            {% endif %}
-          </nav>
+          <nav class="section-nav" aria-label="{{ t('Club pages') }}">{{ section_links(club.slug, icon) }}</nav>
+          <a class="button button-small header-log" href="{{ url_for('group_matches', slug=club.slug) }}#log">{{ icon('plus') }}{{ t("Log a game") }}</a>
+        {% endif %}
+
+        <div class="header-end">
+          {% if g.user %}
+            <details class="menu user-menu" data-auto-close>
+              <summary aria-label="{{ t('Your menu') }}">{{ avatar(g.user) }}</summary>
+              <div class="menu-panel">
+                <a href="{{ url_for('account') }}">{{ icon('user') }}<span>{{ t("My profile") }}</span></a>
+                <a href="{{ url_for('index') }}">{{ icon('rook') }}{{ t("My clubs") }}</a>
+                <a href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
+                {% if can_manage_app_data %}
+                  <a href="{{ url_for('system_data') }}">{{ icon('database') }}{{ t("Data and backups") }}</a>
+                {% endif %}
+                <hr>
+                {% include "_preferences.html" %}
+                <hr>
+                <form method="post" action="{{ url_for('logout') }}">
+                  <button type="submit">{{ icon('signout') }}{{ t("Sign out") }}</button>
+                </form>
+              </div>
+            </details>
+          {% else %}
+            <details class="menu" data-auto-close>
+              <summary class="icon-button" aria-label="{{ t('Language and theme') }}">{{ icon('globe') }}</summary>
+              <div class="menu-panel">{% include "_preferences.html" %}</div>
+            </details>
+            {% if request.endpoint != 'login' %}<a class="button button-small button-secondary" href="{{ url_for('login') }}">{{ t("Sign in") }}</a>{% endif %}
+          {% endif %}
         </div>
       </div>
     </header>
 
     {% block subheader %}{% endblock %}
 
-    <main class="wrap page">
+    {% block hero %}{% endblock %}
+
+    <main class="wrap page" id="main">
       {% block content %}{% endblock %}
     </main>
 
@@ -80,10 +92,7 @@
         <div class="flash-stack" role="status">
           {% for category, message in messages %}
             <div class="flash flash-{{ category }}">
-              {% if category == 'success' %}{{ icon('check') }}
-              {% elif category == 'danger' %}{{ icon('alert') }}
-              {% elif category == 'warning' %}{{ icon('alert') }}
-              {% else %}{{ icon('info') }}{% endif %}
+              {{ icon({'success': 'check', 'danger': 'alert', 'warning': 'alert'}.get(category, 'info')) }}
               <span>{{ message }}</span>
             </div>
           {% endfor %}
@@ -91,48 +100,23 @@
       {% endif %}
     {% endwith %}
 
-    {% if pending_achievement_unlocks %}
-      <div class="achievement-modal-shell" id="achievement-unlock-modal">
-        <div class="achievement-modal-backdrop"></div>
-        <div class="achievement-modal">
-          <p class="eyebrow">{{ t("Achievement unlocked") }}</p>
-          <h2>{{ t("New rewards for your profile") }}</h2>
-          <div class="achievement-popup-list">
-            {% for achievement in pending_achievement_unlocks %}
-              <article class="achievement-popup-card">
-                <span class="achievement-icon" style="background: {{ g.user.avatar_color or '#b5472f' }};">
-                  <img src="{{ achievement_reward_asset(achievement.achievement_key, achievement.reward_avatar_icon) }}" alt="">
-                </span>
-                <div>
-                  <strong>{{ t(achievement.name) }}</strong>
-                  <p>{{ t(achievement.description) }}</p>
-                  <p class="achievement-card-meta">{{ t("Reward title") }}: {{ t(achievement.reward_title) }}{% if achievement.group_name %} · {{ achievement.group_name }}{% endif %}</p>
-                </div>
-              </article>
-            {% endfor %}
-          </div>
-          <div class="button-row">
-            <form method="post" action="{{ url_for('mark_achievement_notifications_read') }}">
-              <input type="hidden" name="next_url" value="{{ url_for('account') }}">
-              <button class="button button-secondary" type="submit">{{ t("Open profile rewards") }}</button>
-            </form>
-            <form method="post" action="{{ url_for('mark_achievement_notifications_read') }}">
-              <input type="hidden" name="next_url" value="{{ request.full_path if request.query_string else request.path }}">
-              <button class="button" type="submit">{{ t("Awesome") }}</button>
-            </form>
-          </div>
-        </div>
-      </div>
-    {% endif %}
+    {% block celebration %}{% include ["_celebration.html", "_unlocks.html"] %}{% endblock %}
+    {% include "play/_nudge.html" ignore missing %}
 
     <footer class="app-footer">
+      <div class="cloth cloth-edge"></div>
       <div class="wrap">
-        <span>♟ Lunchbreak ELO</span>
-        <span>{{ t("Private chess ladder") }}</span>
+        <span>Lunchbreak ELO</span>
+        <span>{{ t("No pawns were harmed. Several egos were.") }}</span>
       </div>
     </footer>
 
+    {% if club %}
+      <nav class="tabbar" aria-label="{{ t('Club pages') }}">{{ section_links(club.slug, icon, log_button=true) }}</nav>
+    {% endif %}
+
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
     <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
+    {% block scripts %}{% endblock %}
   </body>
 </html>

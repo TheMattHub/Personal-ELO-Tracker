@@ -120,20 +120,6 @@
 }
 .notice-banner .icon { color: var(--accent); flex: none; margin-top: 0.1rem; }
 
-.app-footer {
-  border-top: 1px solid var(--line);
-  padding: 1.4rem 0 2rem;
-  margin-top: 2rem;
-}
-.app-footer .wrap {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
 .sortable-th button {
   display: inline-flex;
   align-items: center;
