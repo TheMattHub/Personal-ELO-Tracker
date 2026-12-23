@@ -3,17 +3,6 @@
    ========================================================================== */
 
 /* Gentle motion vocabulary */
-@keyframes float-y {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-9px); }
-}
-@keyframes float-y-soft {
-  0%, 100% { transform: translateY(0) rotate(-2deg); }
-  50% { transform: translateY(-6px) rotate(2deg); }
-}
-@keyframes orbit-spin {
-  to { transform: rotate(360deg); }
-}
 @keyframes token-pop {
   0% { transform: scale(0) rotate(-20deg); opacity: 0; }
   70% { transform: scale(1.25) rotate(6deg); }
@@ -25,48 +14,7 @@
 .tint-gold { color: var(--gold) !important; }
 .tint-violet { color: var(--info) !important; }
 
-/* Coffee page — orbiting treats and confetti tokens */
-.coffee-hero-art {
-  position: relative;
-  width: 15rem;
-  height: 13rem;
-  display: block;
-  padding: 0;
-  flex: none;
-}
-.coffee-orbit {
-  position: absolute;
-  border-radius: 50%;
-  border: 2px dashed;
-  animation: orbit-spin linear infinite;
-}
-.coffee-orbit-a { inset: 6% 10% 14% 6%; border-color: rgba(180, 79, 51, 0.4); animation-duration: 26s; }
-.coffee-orbit-b { inset: 18% 22% 26% 18%; border-color: rgba(33, 93, 117, 0.38); animation-duration: 19s; animation-direction: reverse; }
-.coffee-orbit-c { inset: 31% 34% 38% 30%; border-color: rgba(212, 164, 62, 0.5); animation-duration: 13s; }
-.coffee-hero-icon {
-  position: absolute;
-  width: 3.6rem;
-  height: 3.6rem;
-  object-fit: contain;
-  filter: drop-shadow(0 6px 14px rgba(88, 58, 24, 0.3));
-  animation: float-y-soft 4.6s ease-in-out infinite;
-}
-.coffee-hero-icon-coffee { top: 2%; left: 38%; animation-delay: 0s; }
-.coffee-hero-icon-pizza { bottom: 8%; left: 4%; animation-delay: 1.3s; width: 4.1rem; height: 4.1rem; }
-.coffee-hero-icon-cake { bottom: 16%; right: 2%; animation-delay: 2.2s; width: 4.4rem; height: 4.4rem; }
-
-.coffee-summary-card { position: relative; overflow: hidden; }
-.coffee-summary-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-}
-.coffee-summary-grid .coffee-summary-card:nth-child(1)::before { background: #b3861d; }
-.coffee-summary-grid .coffee-summary-card:nth-child(2)::before { background: #215d75; }
-.coffee-summary-grid .coffee-summary-card:nth-child(3)::before { background: #2d7c74; }
-.coffee-summary-grid .coffee-summary-card:nth-child(4)::before { background: #b44f33; }
-
+/* Coffee page — confetti tokens */
 .coffee-balance-icons { display: grid; gap: 0.2rem; margin-top: 0.4rem; }
 .coffee-balance-icon-row { display: flex; flex-wrap: wrap; gap: 0.15rem; }
 .coffee-token {

@@ -8,10 +8,29 @@ from ..presentation import match_side_player_ids, tr
 
 
 def sync_match_coffee_debts(db, group_id: int, match_id: int) -> None:
+    """Make the ledger match the result. Debts that still fit stay as they are, paid ones included."""
+    wanted = match_coffee_debts(db, group_id, match_id)
+    existing = db.execute(
+        "SELECT debtor_user_id, creditor_user_id FROM coffee_ledger WHERE group_id = ? AND source_match_id = ?",
+        (group_id, match_id),
+    ).fetchall()
+    if sorted((row["debtor_user_id"], row["creditor_user_id"]) for row in existing) == sorted(row[1:3] for row in wanted):
+        return
     db.execute(
         "DELETE FROM coffee_ledger WHERE group_id = ? AND source_match_id = ?",
         (group_id, match_id),
     )
+    db.executemany(
+        """
+        INSERT INTO coffee_ledger
+        (group_id, debtor_user_id, creditor_user_id, amount, reason, entry_type, source_match_id, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        wanted,
+    )
+
+
+def match_coffee_debts(db, group_id: int, match_id: int) -> list[tuple]:
     match_row = db.execute(
         """
         SELECT *
@@ -21,28 +40,20 @@ def sync_match_coffee_debts(db, group_id: int, match_id: int) -> None:
         (match_id, group_id),
     ).fetchone()
     if match_row is None or match_row["result"] == "draw":
-        return
+        return []
 
     winner_side = "white" if match_row["result"] == "white" else "black"
     loser_side = "black" if winner_side == "white" else "white"
     creditor_ids = match_side_player_ids(match_row, winner_side)
     debtor_ids = match_side_player_ids(match_row, loser_side)
     if len(creditor_ids) != len(debtor_ids):
-        return
+        return []
 
     reason = tr("Match result coffee")
-    rows = [
+    return [
         (group_id, debtor_user_id, creditor_user_id, 1, reason, "match_auto", match_id, match_row["confirmed_by"] or match_row["reported_by"])
         for debtor_user_id, creditor_user_id in zip(debtor_ids, creditor_ids)
     ]
-    db.executemany(
-        """
-        INSERT INTO coffee_ledger
-        (group_id, debtor_user_id, creditor_user_id, amount, reason, entry_type, source_match_id, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        rows,
-    )
 
 
 def optimize_group_coffee_debts(db, group_id: int) -> bool:

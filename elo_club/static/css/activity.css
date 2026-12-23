@@ -96,7 +96,7 @@
 /* --------------------------------------------------------------------------
    Challenges
    -------------------------------------------------------------------------- */
-.challenge-board { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.challenge-board { display: grid; margin-top: 0.8rem; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .challenge-card {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -139,25 +139,6 @@
 /* --------------------------------------------------------------------------
    Coffee ledger
    -------------------------------------------------------------------------- */
-.coffee-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1.5rem;
-  align-items: center;
-  overflow: hidden;
-  position: relative;
-}
-.coffee-summary-grid { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-top: 0.9rem; }
-.coffee-summary-card {
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 0.7rem 0.85rem;
-}
-.coffee-summary-card p { margin: 0; font-size: 0.74rem; color: var(--muted); font-weight: 600; }
-.coffee-summary-card strong { font-size: 1.05rem; display: block; margin: 0.12rem 0; }
-.coffee-summary-card span { font-size: 0.76rem; color: var(--muted); }
-
 .treat-meter { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem; }
 .treat-pill {
   display: inline-flex;
@@ -191,23 +172,57 @@
 .balance-negative .balance-number { color: var(--danger); }
 .balance-even .balance-number { color: var(--muted); }
 .coffee-achievement-strip { display: flex; gap: 0.25rem; margin-top: 0.3rem; flex-wrap: wrap; }
-.coffee-achievement-chip {
-  width: 1.55rem;
-  height: 1.55rem;
-  border-radius: 50%;
+.coffee-achievement-chip { width: 1.7rem; height: 1.7rem; }
+.coffee-achievement-chip img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.debt-pair { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); padding: 0.75rem 0.85rem; }
+.debt-pair.is-mine { border-color: var(--accent-line); }
+.debt-top { display: flex; align-items: center; gap: 0.75rem; }
+.debt-story { flex: 1 1 7rem; min-width: 0; }
+.debt-story strong { overflow-wrap: anywhere; }
+.debt-faces { display: flex; }
+.debt-faces .avatar + .avatar { margin-left: -0.5rem; }
+.debt-why { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.debt-lines { margin: 0.5rem 0 0; }
+.debt-lines summary { cursor: pointer; font-size: 0.8rem; color: var(--muted); }
+.debt-line { display: flex; justify-content: space-between; align-items: center; gap: 0.7rem; padding: 0.35rem 0; font-size: 0.85rem; border-bottom: 1px solid var(--line); }
+.debt-line:last-child { border-bottom: 0; }
+.coffee-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0 0 0.9rem; }
+.coffee-facts dt { font-size: 0.8rem; color: var(--muted); }
+.coffee-facts dd { margin: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+
+/* --------------------------------------------------------------------------
+   Tournaments
+   -------------------------------------------------------------------------- */
+.cup { scroll-margin-top: 8rem; }
+.cup-columns { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem); align-items: start; }
+.cup-columns.is-knockout { grid-template-columns: minmax(0, 1fr); }
+.cup-rounds { display: grid; gap: 0.9rem; }
+.is-knockout .cup-rounds { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); align-items: center; }
+.cup-round h3 { font-size: 0.9rem; margin-bottom: 0.4rem; }
+.cup-game { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.35rem; margin: 0; }
+.cup-game + .cup-game { margin-top: 0.45rem; }
+.cup-player, .cup-draw {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 620;
+  line-height: 1.2;
+  color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
 }
-.coffee-achievement-chip img { width: 78%; height: 78%; object-fit: contain; }
-
-.coffee-rate-list { display: grid; gap: 0.6rem; }
-.coffee-rate-item { display: flex; gap: 0.7rem; align-items: center; }
-.coffee-rate-item img { width: 2.3rem; height: 2.3rem; object-fit: contain; flex: none; }
-.coffee-rate-item p { margin: 0; font-size: 0.8rem; color: var(--muted); }
-
-.debt-row { flex-wrap: wrap; }
-.debt-people { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
-.debt-arrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--danger); }
+span.cup-player, span.cup-draw { display: grid; place-items: center; text-align: center; background: var(--surface-2); border-color: var(--line); color: var(--ink-2); font-weight: 550; }
+button.cup-player, button.cup-draw { cursor: pointer; box-shadow: 0 3px 0 var(--edge, var(--line-strong)); }
+button.cup-player:hover, button.cup-draw:hover { border-color: var(--accent); }
+button.cup-player:active, button.cup-draw:active { transform: translateY(2px); box-shadow: none; }
+.cup-player.is-winner { background: var(--success-soft); border-color: transparent; color: var(--ink); font-weight: 720; }
+.cup-fix { margin-top: 0.9rem; font-size: 0.85rem; }
+.cup-fix summary { cursor: pointer; display: inline-block; color: var(--muted); padding: 0.3rem 0; }
+.cup-fix .cup-game { max-width: 34rem; }
+@media (max-width: 760px) {
+  .cup-columns { grid-template-columns: minmax(0, 1fr); }
+}

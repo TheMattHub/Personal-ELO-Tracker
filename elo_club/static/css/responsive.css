@@ -17,8 +17,6 @@
   .page { padding-top: 1.1rem; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .coffee-hero { grid-template-columns: 1fr; }
-  .coffee-hero-art { display: none; }
   .page-intro { margin-bottom: 1.1rem; }
   .h2h-versus-head { gap: 0.5rem; }
   .lb-optional { display: none; }

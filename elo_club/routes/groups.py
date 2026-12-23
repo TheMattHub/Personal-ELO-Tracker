@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import secrets
+import unicodedata
 from datetime import datetime
 
 from flask import flash, g, redirect, render_template, request, session, url_for
@@ -49,6 +50,20 @@ def rating_settings_error(starting_rating: int, k_factor: int) -> str | None:
     return None
 
 
+RESERVED_SLUGS = {"create", "join"}
+
+
+def free_group_slug(db, name: str) -> str:
+    """Turn "Café Élan Chess" into "cafe-elan-chess", with a number if that is taken."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    base = re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "club"
+    slug, number = base, 1
+    while slug in RESERVED_SLUGS or db.execute("SELECT 1 FROM groups_workspace WHERE slug = ?", (slug,)).fetchone():
+        number += 1
+        slug = f"{base}-{number}"
+    return slug
+
+
 @routes.route("/")
 def index():
     if g.user is None:
@@ -71,9 +86,9 @@ def index():
 def create_group():
     if request.method == "POST":
         name = request.form["name"].strip()
-        slug = request.form["slug"].strip().lower()
-        description = request.form["description"].strip()
-        company_domain = request.form["company_domain"].strip().lower()
+        slug = request.form.get("slug", "").strip().lower() or free_group_slug(get_db(), name)
+        description = request.form.get("description", "").strip()
+        company_domain = request.form.get("company_domain", "").strip().lower()
         starting_rating = int(request.form.get("starting_rating", 1200))
         default_k_factor = int(request.form.get("default_k_factor", 24))
         invite_code = new_invite_code()
@@ -82,7 +97,7 @@ def create_group():
 
         if not name:
             error = "Group name is required."
-        elif not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) or slug in {"create", "join"}:
+        elif not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) or slug in RESERVED_SLUGS:
             error = "Slug can contain letters, numbers, and hyphens."
         elif db.execute("SELECT id FROM groups_workspace WHERE slug = ?", (slug,)).fetchone():
             error = "Slug is already in use."
@@ -124,7 +139,7 @@ def create_group():
 
         flash(tr(error), "danger")
 
-    return render_template("groups/create.html")
+    return render_template("groups/create.html", values=request.form)
 
 
 @routes.route("/groups/join", methods=("GET", "POST"))

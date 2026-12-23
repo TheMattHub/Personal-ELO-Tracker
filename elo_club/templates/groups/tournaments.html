@@ -1,147 +1,158 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_macros.html" import avatar with context %}
 {% block title %}{{ t("Tournaments") }} · {{ group.name }}{% endblock %}
 {% block subheader %}{% include "groups/_subnav.html" %}{% endblock %}
+{% set format_names = {'round_robin': t("Round robin"), 'knockout': t("Knockout"), 'swiss': t("Swiss")} %}
+{% macro round_name(name) -%}
+  {%- if name and name.startswith('Round of ') %}{{ t("Round of {number}", number=name[9:]) }}
+  {%- elif name and name.startswith('Round ') %}{{ t("Round {number}", number=name[6:]) }}
+  {%- else %}{{ t(name or "Round") }}{% endif -%}
+{%- endmacro %}
+{% macro game_buttons(cup, game) %}
+  <form method="post" class="cup-game">
+    <input type="hidden" name="action" value="record">
+    <input type="hidden" name="tournament_id" value="{{ cup.id }}">
+    <input type="hidden" name="game_id" value="{{ game.id }}">
+    <input type="hidden" name="played_at" value="{{ game.played_at or today }}" {% if not game.played_at %}data-today{% endif %}>
+    <button class="cup-player" type="submit" name="result" value="white" aria-label="{{ t('{name} won', name=game.white_name) }}">{{ game.white_name }}</button>
+    {% if cup.format == 'knockout' %}<span class="cup-draw">vs</span>{% else %}<button class="cup-draw" type="submit" name="result" value="draw" aria-label="{{ t('Draw') }}">½</button>{% endif %}
+    <button class="cup-player" type="submit" name="result" value="black" aria-label="{{ t('{name} won', name=game.black_name) }}">{{ game.black_name }}</button>
+  </form>
+{% endmacro %}
+{% macro cup_body(cup) %}
+  <div class="cup-columns{% if cup.format == 'knockout' %} is-knockout{% endif %}">
+    <div class="cup-rounds">
+      {% for name, games in cup.rounds.items() %}
+        <section class="cup-round">
+          <h3>{{ round_name(name) }}</h3>
+          {% for game in games %}
+            {% if game.result is none and game.id in cup.recordable %}
+              {{ game_buttons(cup, game) }}
+            {% else %}
+              <div class="cup-game">
+                <span class="cup-player{% if game.result == 'white' %} is-winner{% endif %}">{{ game.white_name }}</span>
+                <span class="cup-draw">{% if game.result == 'white' %}1-0{% elif game.result == 'black' %}0-1{% elif game.result == 'draw' %}½{% else %}vs{% endif %}</span>
+                <span class="cup-player{% if game.result == 'black' %} is-winner{% endif %}">{{ game.black_name }}</span>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </section>
+      {% endfor %}
+    </div>
+    {% if cup.standings %}
+      <section>
+        <h3>{{ t("Standings") }}</h3>
+        <div class="list-stack list-plain">
+          {% for row in cup.standings %}
+            <div class="list-item">
+              <div class="person-cell">
+                <span class="rank rank-{{ placement_tier(loop.index) }}">{{ loop.index }}</span>
+                <strong>{{ row.name }}</strong>
+              </div>
+              <strong class="lb-rating">{{ "%g"|format(row.total_points or 0) }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+  {% set fixable = cup.rounds.values()|sum(start=[])|rejectattr('result', 'none')|selectattr('id', 'in', cup.recordable)|list %}
+  {% if fixable %}
+    <details class="cup-fix">
+      <summary>{{ t("Fix a mistake") }}</summary>
+      <p>{{ t("Tap the real winner.") }}</p>
+      {% for game in fixable %}{{ game_buttons(cup, game) }}{% endfor %}
+    </details>
+  {% endif %}
+{% endmacro %}
 {% block content %}
+{% set running = cups|selectattr('running')|list %}
+{% set finished = cups|rejectattr('running')|list %}
 <section class="page-intro">
   <div>
-    <p class="eyebrow">{{ t("Side competitions") }}</p>
-    <h1>{{ t("Create mini tournaments") }}</h1>
-    <p>{{ t("Run round-robin or knockout events for bragging rights, lunch leagues, and short cups.") }}</p>
+    <h1>{{ t("Tournaments") }}</h1>
+    <p>{{ t("Small cups, big egos.") }}</p>
   </div>
 </section>
 
-<section class="grid">
-  <form class="card form-card" method="post">
-    <input type="hidden" name="action" value="create">
-    <h2 class="card-title">{{ icon('trophy') }}{{ t("New tournament") }}</h2>
-    <label>{{ t("Name") }}
-      <input type="text" name="name" placeholder="April Blitz Cup" required>
-    </label>
-    <label>{{ t("Format") }}
-      <select name="format">
-        <option value="round_robin">{{ t("Round robin") }}</option>
-        <option value="knockout">{{ t("Knockout") }}</option>
-        <option value="swiss">{{ t("Swiss") }}</option>
-      </select>
-    </label>
-    <fieldset class="checkbox-stack">
-      <legend>{{ t("Participants") }}</legend>
-      {% for member in members %}
-        <label class="checkbox-row">
-          <input type="checkbox" name="participant_ids" value="{{ member.id }}">
-          {{ member.name }}
-        </label>
-      {% endfor %}
-    </fieldset>
-    <button class="button" type="submit">{{ icon('plus') }}{{ t("Create tournament") }}</button>
-  </form>
+<div class="rail-stack">
+  <details class="card fold" {% if not running %}open{% endif %}>
+    <summary>{{ icon('chevron-down') }}<h2>{{ t("New tournament") }}</h2></summary>
+    <form class="form-card" method="post" data-tournament-form>
+      <input type="hidden" name="action" value="create">
+      <label>{{ t("Name") }}
+        <input type="text" name="name" maxlength="80" placeholder="{{ t('The Soggy Sandwich Cup') }}" required>
+      </label>
+      <fieldset class="choice-row" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));">
+        <legend>{{ t("Format") }}</legend>
+        {% for value, note in [('round_robin', t("Everyone plays everyone. Fair, and slow.")), ('knockout', t("Lose once and you are out.")), ('swiss', t("You meet people doing about as well as you."))] %}
+          <label class="result-choice choice-box">
+            <input type="radio" name="format" value="{{ value }}" {% if loop.first %}checked{% endif %}>
+            <span><strong>{{ format_names[value] }}</strong><small>{{ note }}</small></span>
+          </label>
+        {% endfor %}
+      </fieldset>
+      <fieldset class="choice-row">
+        <legend>{{ t("Participants") }}</legend>
+        <div class="pick-grid" style="grid-column: 1 / -1;">
+          {% for member in members %}
+            <label class="pick">
+              <input type="checkbox" name="participant_ids" value="{{ member.id }}">
+              {{ avatar(member) }}<span class="pick-name">{{ member.name }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="pick-head">
+        <span class="pick-prompt" data-tournament-size aria-live="polite" data-few="{{ t('Pick at least two.') }}"
+              data-plan="{{ t('{players} players, {games} games, {rounds} rounds') }}" data-swiss="{{ t('{players} players, {games} games a round, stop when you like') }}"></span>
+        <button class="button button-small button-ghost" type="button" data-pick-everyone aria-pressed="false">{{ t("Everyone") }}</button>
+      </div>
+      <button class="button" type="submit">{{ icon('trophy') }}{{ t("Create tournament") }}</button>
+    </form>
+  </details>
 
-  <div class="span-2 rail-stack">
-    {% for tournament in tournaments %}
-      <article class="card">
-        <div class="section-head">
-          <div>
-            <h2 class="card-title">{{ icon('trophy') }}{{ tournament.name }}</h2>
-            <div class="meta-row">
-              <span class="chip chip-muted">{{ tournament.format|replace('_', ' ')|title }}</span>
-              <span class="chip {% if tournament.status == 'completed' %}chip-success{% elif tournament.status == 'active' %}chip-accent{% else %}chip-muted{% endif %}">{{ tournament.status|title }}</span>
-              {% if tournament.winner_name %}<span class="chip chip-gold">{{ icon('crown') }}{{ tournament.winner_name }}</span>{% endif %}
-            </div>
-          </div>
-          {% if tournament.status != 'completed' and can_manage(tournament) %}
-            <div class="row-actions">
-              {% if tournament.format in ['swiss', 'knockout'] %}
-                <form method="post">
-                  <input type="hidden" name="action" value="pair_next">
-                  <input type="hidden" name="tournament_id" value="{{ tournament.id }}">
-                  <button class="button button-small button-secondary" type="submit">{{ t("Next round") }}</button>
-                </form>
-              {% endif %}
+  {% for cup in running %}
+    <article class="card cup" id="cup-{{ cup.id }}">
+      <div class="section-head">
+        <div>
+          <h2 class="card-title">{{ icon('trophy') }}{{ cup.name }}</h2>
+          <p>{{ format_names[cup.format] }} ·
+            {% if cup.unplayed %}{{ t("Games left: {number}. Tap whoever won.", number=cup.unplayed) }}{% elif cup.can_manage %}{{ t("All games played.") }}{% else %}{{ t("Waiting for the organizer.") }}{% endif %}</p>
+        </div>
+        {% if cup.can_pair or cup.can_finish %}
+          <div class="row-actions">
+            {% if cup.can_pair %}
+              <form method="post">
+                <input type="hidden" name="action" value="pair_next">
+                <input type="hidden" name="tournament_id" value="{{ cup.id }}">
+                <button class="button button-small" type="submit">{{ t("Next round") }}</button>
+              </form>
+            {% endif %}
+            {% if cup.can_finish %}
               <form method="post">
                 <input type="hidden" name="action" value="finish">
-                <input type="hidden" name="tournament_id" value="{{ tournament.id }}">
-                <button class="button button-small button-ghost" type="submit">{{ icon('check') }}{{ t("Finish") }}</button>
+                <input type="hidden" name="tournament_id" value="{{ cup.id }}">
+                <button class="button button-small{% if cup.can_pair %} button-secondary{% endif %}" type="submit">{{ icon('crown') }}{{ t("Crown the winner") }}</button>
               </form>
-            </div>
-          {% endif %}
-        </div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+      {{ cup_body(cup) }}
+    </article>
+  {% endfor %}
 
-        <div class="form-grid" style="align-items: start;">
-          <div>
-            <h3>{{ t("Standings") }}</h3>
-            <div class="list-stack list-plain" style="margin-top: 0.4rem;">
-              {% for row in standings_by_tournament[tournament.id] %}
-                <div class="list-item">
-                  <div class="person-cell">
-                    <span class="rank rank-{{ placement_tier(loop.index) }}">{{ loop.index }}</span>
-                    <strong>{{ row.name }}</strong>
-                  </div>
-                  <span class="lb-rating">{{ row.total_points or 0 }}</span>
-                </div>
-              {% else %}
-                <p class="subtle-note">{{ t("No scores yet.") }}</p>
-              {% endfor %}
-            </div>
-          </div>
-          <div>
-            <h3>{{ t("Games") }}</h3>
-            <div class="list-stack" style="margin-top: 0.4rem;">
-              {% for game in games_by_tournament[tournament.id] %}
-                <div class="list-item" style="flex-wrap: wrap;">
-                  <div>
-                    <strong>{{ game.white_name }} <span class="match-vs">vs</span> {{ game.black_name }}</strong>
-                    <div class="meta-row">
-                      <span class="chip chip-muted">{{ game.round_name or t("Round") }}</span>
-                      {% if game.result %}
-                        <span class="chip {% if game.result == 'draw' %}chip-muted{% else %}chip-success{% endif %}">
-                          {% if game.result == 'white' %}1-0{% elif game.result == 'black' %}0-1{% else %}½-½{% endif %}
-                        </span>
-                      {% else %}
-                        <span class="chip chip-warning">{{ t("Unplayed") }}</span>
-                      {% endif %}
-                    </div>
-                  </div>
-                  {% if tournament.status != 'completed' and can_record(tournament, game) and not game.result %}
-                    <form method="post" class="inline-form">
-                      <input type="hidden" name="action" value="record">
-                      <input type="hidden" name="game_id" value="{{ game.id }}">
-                      <select name="result" style="width: auto; padding: 0.3rem 1.8rem 0.3rem 0.55rem; font-size: 0.8rem;">
-                        <option value="white">1-0</option>
-                        <option value="black">0-1</option>
-                        <option value="draw">½-½</option>
-                      </select>
-                      <input type="date" name="played_at" value="{{ now.strftime('%Y-%m-%d') }}" required style="width: auto; padding: 0.3rem 0.5rem; font-size: 0.8rem;">
-                      <button class="button button-small button-secondary" type="submit">{{ t("Save") }}</button>
-                    </form>
-                  {% elif tournament.status != 'completed' and can_record(tournament, game) %}
-                    <form method="post" class="inline-form">
-                      <input type="hidden" name="action" value="record">
-                      <input type="hidden" name="game_id" value="{{ game.id }}">
-                      <select name="result" style="width: auto; padding: 0.3rem 1.8rem 0.3rem 0.55rem; font-size: 0.8rem;">
-                        <option value="white" {% if game.result == 'white' %}selected{% endif %}>1-0</option>
-                        <option value="black" {% if game.result == 'black' %}selected{% endif %}>0-1</option>
-                        <option value="draw" {% if game.result == 'draw' %}selected{% endif %}>½-½</option>
-                      </select>
-                      <input type="date" name="played_at" value="{{ game.played_at or '' }}" required style="width: auto; padding: 0.3rem 0.5rem; font-size: 0.8rem;">
-                      <button class="button button-small button-ghost" type="submit">{{ t("Save") }}</button>
-                    </form>
-                  {% endif %}
-                </div>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-      </article>
-    {% else %}
-      <article class="card">
-        <div class="empty-state">
-          {{ icon('trophy') }}
-          <strong>{{ t("No tournaments yet") }}</strong>
-          <p>{{ t("Create a quick cup and let the group chase a side trophy.") }}</p>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-</section>
+  {% for cup in finished %}
+    <details class="card fold cup" id="cup-{{ cup.id }}">
+      <summary>
+        {{ icon('chevron-down') }}<h2>{{ cup.name }}</h2>
+        {% if cup.winner_name %}<span class="chip chip-gold">{{ icon('crown') }}{{ cup.winner_name }}</span>{% endif %}
+      </summary>
+      {{ cup_body(cup) }}
+    </details>
+  {% endfor %}
+</div>
+<script src="{{ url_for('static', filename='forms.js') }}" defer></script>
 {% endblock %}
