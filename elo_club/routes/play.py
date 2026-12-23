@@ -13,6 +13,7 @@ from ..services.demo import is_demo_club
 from ..services.members import get_match_eligible_group_members
 from ..services.play import (
     CLOCK_CHOICES,
+    COLORS,
     MODES_BY_ID,
     Outdated,
     PlayError,
@@ -20,19 +21,21 @@ from ..services.play import (
     bot_color,
     create_bot_game,
     create_game,
+    create_team_game,
     game_state,
     get_game,
     lobby,
+    other_color,
     rating_stakes,
+    role_of,
     seat_of,
     waiting_for_user,
 )
-from ..services.stats import get_group_leaderboard
+from ..services.stats import get_ladder_leaderboard
 
 routes = Routes()
 
-ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch,suit,hint"
-
+ACTIONS = "accept,decline,cancel,move,undo,resign,draw,'no-draw',flag,rematch,suit,hint,sit,stand,call"
 
 def game_or_404(group, game_id: int):
     game = get_game(get_db(), group["id"], game_id)
@@ -47,7 +50,10 @@ def group_play(slug: str):
     group = group_membership_or_404(slug)
     db = get_db()
     if request.method == "POST":
-        opponent = request.form.get("opponent", "")
+        def person(field: str) -> int | None:
+            value = request.form.get(field, "")
+            return int(value) if value.isdecimal() else None
+
         chosen = {
             "color": request.form.get("color", ""),
             "clock": request.form.get("clock", ""),
@@ -56,11 +62,20 @@ def group_play(slug: str):
         try:
             if request.form.get("mode") == "computer":
                 game_id = create_bot_game(db, group, g.user["id"], bot=request.form.get("bot", ""), **chosen)
+            elif request.form.get("mode") == "team":
+                game_id = create_team_game(
+                    db, group, g.user["id"],
+                    mode=request.form.get("phones", ""),
+                    role=request.form.get("role", ""),
+                    others={chair: person(f"team_{chair}") for chair in ("partner", "mente", "braccio")},
+                    rated=request.form.get("rated", "1") == "1",
+                    **chosen,
+                )
             else:
                 game_id = create_game(
                     db, group, g.user["id"],
                     mode=request.form.get("mode", ""),
-                    opponent_id=int(opponent) if opponent.isdecimal() else None,
+                    opponent_id=person("opponent"),
                     rated=request.form.get("rated", "1") == "1",
                     **chosen,
                 )
@@ -75,7 +90,7 @@ def group_play(slug: str):
     # Alone in the club, or in a demo where the others are made up: the computer always has time.
     nobody_else = all(member["is_placeholder"] for member in opponents) and (is_demo_club(group) or not opponents)
     mode = request.args.get("mode")
-    if mode not in {"online", "shared", "computer"}:
+    if mode not in {"online", "shared", "computer", "team"}:
         mode = "online" if not nobody_else else "shared" if chosen_opponent else "computer"
     presets = {preset["value"]: preset for preset in TIME_CONTROL_PRESETS}
     return render_template(
@@ -98,7 +113,8 @@ def group_play(slug: str):
 def play_lists(slug: str):
     """The game lists of the lobby, which it refreshes by itself."""
     group = group_membership_or_404(slug)
-    return render_template("play/_lists.html", group=group, modes=MODES_BY_ID, lists=lobby(get_db(), group["id"], g.user["id"]))
+    lists = lobby(get_db(), group["id"], g.user["id"])
+    return render_template("play/_lists.html", group=group, modes=MODES_BY_ID, lists=lists)
 
 
 @routes.get("/groups/<slug>/play/<int:game_id>")
@@ -107,13 +123,18 @@ def play_game(slug: str, game_id: int):
     group = group_membership_or_404(slug)
     db = get_db()
     game = game_or_404(group, game_id)
-    ratings = {row["id"]: row["rating"] for row in get_group_leaderboard(db, group["id"])}
+    ladder = get_ladder_leaderboard(db, group["id"], "braccio_mente" if game["team"] else "standard")
+    ratings = {row["id"]: row["rating"] for row in ladder}
+    side_ratings = {}
+    for color in COLORS:
+        team = [game[f"{color}_user_id"], game[f"{color}_partner_user_id"]] if game["team"] else [game[f"{color}_user_id"]]
+        if all(player in ratings for player in team):
+            side_ratings[color] = sum(ratings[player] for player in team) / len(team)
     seat = seat_of(game, g.user["id"])
     stakes = None
     if seat in ("white", "black") and game["status"] == "playing" and game["rated"]:
-        mine, theirs = (game[f"{color}_user_id"] for color in (seat, "black" if seat == "white" else "white"))
-        if mine in ratings and theirs in ratings:
-            stakes = rating_stakes(ratings[mine], ratings[theirs], group["default_k_factor"])
+        if len(side_ratings) == 2:
+            stakes = rating_stakes(side_ratings[seat], side_ratings[other_color(seat)], group["default_k_factor"])
     link = share_base_url() + url_for("play_game", slug=slug, game_id=game_id)
     return render_template(
         "play/game.html",
@@ -121,8 +142,9 @@ def play_game(slug: str, game_id: int):
         game=game,
         state=game_state(db, game),
         seat=seat,
+        role=role_of(game, g.user["id"]),
         board_mode=MODES_BY_ID[game["variant"]],
-        ratings=ratings,
+        ratings=side_ratings,
         stakes=stakes,
         link=link,
         bot=bot_for_page(game["bot"]) if game["bot"] else None,

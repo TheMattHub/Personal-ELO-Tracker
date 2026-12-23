@@ -273,6 +273,12 @@ CREATE TABLE IF NOT EXISTS live_games (
     variant TEXT NOT NULL DEFAULT 'standard',
     start_fen TEXT,
     rated INTEGER NOT NULL DEFAULT 1,
+    -- Braccio Mente, two against two: white_user_id and black_user_id call a piece, the partners
+    -- move it. "called" is the letter of the piece until it has moved.
+    team INTEGER NOT NULL DEFAULT 0,
+    white_partner_user_id INTEGER,
+    black_partner_user_id INTEGER,
+    called TEXT,
     -- Who the computer plays as, see services/bots.py. Its seat has no user. "helped" counts
     -- hints and take-backs: with help there is no crown.
     bot TEXT,
@@ -284,6 +290,8 @@ CREATE TABLE IF NOT EXISTS live_games (
     FOREIGN KEY (invited_user_id) REFERENCES users (id),
     FOREIGN KEY (white_user_id) REFERENCES users (id),
     FOREIGN KEY (black_user_id) REFERENCES users (id),
+    FOREIGN KEY (white_partner_user_id) REFERENCES users (id),
+    FOREIGN KEY (black_partner_user_id) REFERENCES users (id),
     FOREIGN KEY (match_id) REFERENCES matches (id),
     FOREIGN KEY (rematch_id) REFERENCES live_games (id)
 );
@@ -352,7 +360,8 @@ DEMO_INDEX_SQL = "".join(
         "signup_notifications": ["new_user_id"],
         "signup_notification_reads": ["user_id"],
         "user_achievements": ["source_match_id", "source_season_id"],
-        "live_games": ["created_by", "invited_user_id", "white_user_id", "black_user_id", "match_id", "rematch_id"],
+        "live_games": ["created_by", "invited_user_id", "white_user_id", "black_user_id", "white_partner_user_id",
+                       "black_partner_user_id", "match_id", "rematch_id"],
     }.items()
     for column in columns
 )
@@ -422,6 +431,10 @@ ADDED_COLUMNS = [
     ("live_games", "variant", "TEXT NOT NULL DEFAULT 'standard'"),
     ("live_games", "start_fen", "TEXT"),
     ("live_games", "rated", "INTEGER NOT NULL DEFAULT 1"),
+    ("live_games", "team", "INTEGER NOT NULL DEFAULT 0"),
+    ("live_games", "white_partner_user_id", "INTEGER"),
+    ("live_games", "black_partner_user_id", "INTEGER"),
+    ("live_games", "called", "TEXT"),
     ("live_games", "bot", "TEXT"),
     ("live_games", "helped", "INTEGER NOT NULL DEFAULT 0"),
 ]

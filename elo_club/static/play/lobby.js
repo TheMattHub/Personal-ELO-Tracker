@@ -26,13 +26,32 @@ async function refresh() {
   } catch { /* Offline. The next round tries again. */ }
 }
 
+/* Braccio Mente on one phone: who sits where is decided here. With a phone each, people pick a chair. */
+function matchPhones() {
+  const phones = form.querySelector('[name="phones"]:checked').value;
+  for (const part of form.querySelectorAll("[data-phones]")) {
+    part.hidden = part.dataset.phones !== phones;
+    part.querySelectorAll("select").forEach((select) => { select.disabled = part.hidden; });
+  }
+}
+/* Nobody sits on two chairs. */
+function matchCrew() {
+  const selects = [...form.querySelectorAll("[data-phones] select")];
+  for (const select of selects) {
+    const taken = selects.filter((one) => one !== select).map((one) => one.value);
+    for (const option of select.options) option.disabled = Boolean(option.value) && taken.includes(option.value);
+  }
+}
+
 let clockChosen = false;
 /* "Anyone" needs two phones, guests without an account need one. */
 function matchMode() {
   const { value } = form.elements.mode;
+  const against = value === "online" || value === "shared" ? "people" : value;
   for (const part of form.querySelectorAll("[data-against]")) {
-    part.disabled = part.hidden = (part.dataset.against === "computer") !== (value === "computer");
+    part.disabled = part.hidden = !part.dataset.against.split(" ").includes(against);
   }
+  matchPhones();
   /* Practice is without a clock, unless somebody asks for one. */
   if (!clockChosen) form.elements.clock.value = value === "computer" ? "none" : "600|0";
   for (const pick of form.querySelectorAll("[data-only-mode]")) {
@@ -57,6 +76,8 @@ function matchVariant() {
 form.addEventListener("change", ({ target }) => {
   if (target.name === "clock") clockChosen = true;
   if (target.name === "mode") matchMode();
+  if (target.name === "phones") matchPhones();
+  if (target.name.startsWith("team_")) matchCrew();
   if (target.name === "variant") matchVariant();
   if (target.name === "rated") decided = true;
 });

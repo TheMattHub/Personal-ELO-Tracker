@@ -4,7 +4,7 @@
   <span class="play-nudge-pawn" aria-hidden="true">♟</span>
   <span>
     {%- if game.status == 'waiting' %}{{ t("{name} wants to play you. Chicken?", name=game.creator_name) }}
-    {%- else %}{{ t("Your move against {name}.", name=game.black_name if game.white_user_id == g.user.id else game.white_name) }}{% endif -%}
+    {%- else %}{{ t("Your move against {name}.", name=side_name(game, 'black' if seat_of(game, g.user.id) == 'white' else 'white')) }}{% endif -%}
   </span>
   <strong>{{ t("Open the board") }}</strong>
 </a>

@@ -956,7 +956,7 @@ function shout(stage, actor, word) {
   context.font = "76px Caprasimo, Georgia, serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(word, 192, 70);
+  context.fillText(word, 192, 70, 330);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const bubble = new THREE.Mesh(stage.markShape, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, toneMapped: false }));
@@ -975,6 +975,19 @@ function shout(stage, actor, word) {
     texture.dispose();
     stage.dropExtra(bubble);
   });
+}
+
+export async function answer(stage, actors, word) {
+  stage.sounds.play("call");
+  if (!actors.length) return;
+  /* The one closest to the middle speaks for all. */
+  const middle = [...actors].sort((a, b) => Math.hypot(a.root.position.x, a.root.position.z) - Math.hypot(b.root.position.x, b.root.position.z))[0];
+  shout(stage, middle, word);
+  if (stage.calm) return;
+  for (const actor of actors) {
+    jump(stage, actor, 0.3, 0.34);
+    await stage.wait(0.06);
+  }
 }
 
 const PEACEFUL = ["hill", "race", "all_gone", "stuck_wins"];

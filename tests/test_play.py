@@ -388,5 +388,122 @@ class ModeTests(BoardTestCase):
         self.assertEqual(self.query("SELECT id FROM live_games"), [])
 
 
+class BraccioMenteTests(BoardTestCase):
+    """Two against two: the Mente calls a piece, the Braccio moves it."""
+
+    MATE = [("p", "f2f3"), ("p", "e7e5"), ("p", "g2g4"), ("q", "d8h4")]
+
+    def setUp(self):
+        super().setUp()
+        self.dan = self.join("Dan")
+
+    def table(self, **extra):
+        return self.start(self.alice, "", mode="team", phones="online", role="mente", **extra)
+
+    def sit(self, client, path, chair):
+        return self.do(client, path, "sit", chair=chair)
+
+    def seated(self, **extra):
+        """Alice and Ben against Cleo and Dan. Returns the path and who sits where."""
+        path = self.table(**extra)
+        self.sit(self.ben, path, "white_partner")
+        self.sit(self.cleo, path, "black")
+        self.assertEqual(self.sit(self.dan, path, "black_partner").json["status"], "playing")
+        return path
+
+    def call_and_move(self, path, turns, crew=None):
+        for ply, (piece, move) in enumerate(turns):
+            mente, braccio = (crew or [(self.alice, self.ben), (self.cleo, self.dan)])[ply % 2]
+            self.assertEqual(self.do(mente, path, "call", piece=piece, ply=ply).json["called"], piece)
+            state = self.do(braccio, path, "move", move=move, ply=ply).json
+            self.assertEqual((len(state["moves"]), state["called"]), (ply + 1, None))
+        return state
+
+    def test_a_full_game_moves_four_ratings(self):
+        path = self.seated()
+        state = self.call_and_move(path, self.MATE)
+        self.assertEqual((state["result"], state["reason"]), ("black", "checkmate"))
+        self.assertEqual({chair: rating["delta"] for chair, rating in state["rating"].items()},
+                         {"white": -12.0, "white_partner": -12.0, "black": 12.0, "black_partner": 12.0})
+        match = self.query("SELECT * FROM matches")[0]
+        self.assertEqual((match["game_type"], match["confirmation_status"]), ("one_arm_one_brain", "confirmed"))
+        people = [match[f"{chair}_user_id"] for chair in play.CHAIRS]
+        self.assertEqual(people, [self.user_id(name) for name in ("Alice", "Ben", "Cleo", "Dan")])
+        self.assertEqual({row["ladder_type"] for row in self.query("SELECT ladder_type FROM rating_history")}, {"braccio_mente"})
+        for client in (self.alice, self.dan):
+            self.assertEqual(client.get(path).status_code, 200)
+            self.assertIn("Alice + Ben", client.get("/groups/club/play").get_data(as_text=True))
+
+    def test_everyone_sticks_to_their_job(self):
+        path = self.seated()
+        for client, action, data in (
+            (self.ben, "call", {"piece": "n"}),  # The Braccio does not call.
+            (self.cleo, "call", {"piece": "n"}),  # Not their turn.
+            (self.alice, "call", {"piece": "q"}),  # The queen cannot move yet.
+            (self.alice, "call", {"piece": "x"}),
+            (self.ben, "move", {"move": "g1f3"}),  # Nothing has been called.
+        ):
+            self.assertEqual(self.do(client, path, action, ply=0, **data).status_code, 409, (action, data))
+        self.assertEqual(self.do(self.alice, path, "call", piece="n", ply=0).status_code, 200)
+        self.assertEqual(self.do(self.alice, path, "call", piece="p", ply=0).status_code, 409, "no second thoughts")
+        self.assertEqual(self.do(self.alice, path, "move", move="g1f3", ply=0).status_code, 409)
+        self.assertEqual(self.do(self.ben, path, "move", move="e2e4", ply=0).status_code, 409)
+        self.assertEqual(self.do(self.ben, path, "move", move="g1f3", ply=0).status_code, 200)
+
+    def test_chairs(self):
+        path = self.table()
+        self.assertEqual(self.do(self.ben, path, "accept").status_code, 409)
+        self.assertEqual(self.sit(self.ben, path, "white").status_code, 409, "taken")
+        self.assertEqual(self.sit(self.ben, path, "cupboard").status_code, 409)
+        self.sit(self.ben, path, "black")
+        self.sit(self.ben, path, "white_partner")
+        game = self.query("SELECT * FROM live_games")[0]
+        self.assertEqual((game["black_user_id"], game["white_partner_user_id"]), (None, self.user_id("Ben")))
+        self.sit(self.cleo, path, "black")
+        self.do(self.cleo, path, "stand")
+        self.assertEqual(self.do(self.alice, path, "stand").status_code, 409, "whoever opened the table stays")
+        for client in (self.alice, self.ben, self.cleo):
+            self.assertEqual(client.get(path).status_code, 200)
+            self.assertIn("Free chairs: 2", client.get("/groups/club/play").get_data(as_text=True))
+        self.sit(self.cleo, path, "black_partner")
+        self.sit(self.ben, path, "black")
+        self.assertEqual(self.query("SELECT status FROM live_games")[0]["status"], "waiting", "moving over fills no chair")
+        self.assertEqual(self.sit(self.dan, path, "white_partner").json["status"], "playing")
+
+    def test_rematch_swaps_colours_and_jobs(self):
+        path = self.seated(rated="0")
+        self.call_and_move(path, self.MATE)
+        self.assertEqual(self.query("SELECT id FROM matches"), [])
+        rematch = self.do(self.dan, path, "rematch").json["rematch_id"]
+        for client in (self.alice, self.alice, self.ben, self.cleo):
+            self.assertEqual(self.do(client, path, "rematch").json["rematch_id"], rematch)
+        game = self.query("SELECT * FROM live_games WHERE id = ?", (rematch,))[0]
+        self.assertEqual((game["status"], game["rated"]), ("playing", 0))
+        self.assertEqual([game[f"{chair}_user_id"] for chair in play.CHAIRS], [self.user_id(name) for name in ("Dan", "Cleo", "Ben", "Alice")])
+
+    def test_one_phone_for_the_whole_table(self):
+        crew = {f"team_{chair}": self.user_id(name) for chair, name in (("partner", "Ben"), ("mente", "Cleo"), ("braccio", "Dan"))}
+        path = self.start(self.alice, "", mode="team", phones="shared", role="braccio", **crew)
+        game = self.query("SELECT * FROM live_games")[0]
+        self.assertEqual([game[f"{chair}_user_id"] for chair in play.CHAIRS], [self.user_id(name) for name in ("Ben", "Alice", "Cleo", "Dan")])
+        self.do(self.alice, path, "call", piece="n", ply=0)
+        self.assertIsNone(self.do(self.alice, path, "undo").json["called"])
+        self.call_and_move(path, self.MATE, [(self.alice, self.alice)] * 2)
+        self.assertEqual(len(self.query("SELECT id FROM matches")), 1)
+        rematch = self.do(self.alice, path, "rematch").json["rematch_id"]
+        self.assertEqual(self.query("SELECT status FROM live_games WHERE id = ?", (rematch,))[0]["status"], "playing")
+        crew["team_mente"] = crew["team_partner"]
+        self.alice.post("/groups/club/play", data={"mode": "team", "phones": "shared", "clock": "none", **crew})
+        self.assertEqual(len(self.query("SELECT id FROM live_games")), 2, "nobody sits on two chairs")
+
+    def test_modes_and_reminders(self):
+        path = self.seated(variant="crazyhouse")
+        self.assertIn("Your move against Cleo + Dan.", self.alice.get("/play/nudge").get_data(as_text=True))
+        self.assertNotIn("Your move", self.ben.get("/play/nudge").get_data(as_text=True))
+        self.call_and_move(path, [("p", "e2e4"), ("p", "d7d5"), ("p", "e4d5"), ("q", "d8d5"), ("p", "P@e6")])
+        self.do(self.cleo, path, "call", piece="b", ply=5)
+        self.assertIn("Your move against Alice + Ben.", self.dan.get("/play/nudge").get_data(as_text=True))
+
+
 if __name__ == "__main__":
     unittest.main()

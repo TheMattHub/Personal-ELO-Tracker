@@ -156,6 +156,12 @@ export class Board {
     this.mark(null, targets);
   }
 
+  /* Point out the pieces that may move, after the Mente called one. */
+  offer(squares) {
+    for (const [name, node] of this.squares) node.classList.toggle("is-offered", squares.includes(name));
+    this.stage?.offer(squares);
+  }
+
   /* `targets` narrows down where the piece may go, to show a hint. */
   select(square, targets = square ? this.targets(square) || [] : []) {
     this.asking = null;
