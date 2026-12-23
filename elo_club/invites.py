@@ -105,6 +105,8 @@ def pending_invite_group(db):
 
 
 def join_error(db, group, user) -> str | None:
+    if user["is_guest"] and not group["demo_expires_at"]:
+        return tr("Demo guests can only join demo clubs.")
     if group["company_domain"] and not user["email"].endswith(f"@{group['company_domain']}"):
         return tr("Only @{domain} accounts can join this club.", domain=group["company_domain"])
     if db.execute(

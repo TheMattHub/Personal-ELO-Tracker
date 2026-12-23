@@ -144,6 +144,8 @@
   const OUTPUT_BYTES = 280 * 1024;
   const WORKING_SIZE = 2400;
   const crop = document.querySelector("[data-crop]");
+  /* The public demo takes no photos. */
+  if (!crop) return;
   const stage = crop.querySelector(".crop-stage canvas");
   const previews = crop.querySelectorAll(".crop-previews canvas");
   const zoomInput = crop.querySelector("input[type='range']");

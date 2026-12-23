@@ -226,3 +226,26 @@ button.cup-player:active, button.cup-draw:active { transform: translateY(2px); b
 @media (max-width: 760px) {
   .cup-columns { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Public demo */
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+  margin-bottom: var(--gap);
+  padding: 0.7rem 1rem;
+  background: var(--surface-2);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  font-size: 0.92rem;
+}
+.demo-bar p { flex: 1 1 20rem; margin: 0; color: var(--ink-2); }
+.demo-bar strong { color: var(--ink); }
+.demo-bar ul { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0; padding: 0; list-style: none; }
+.demo-bar a { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.4rem; font-weight: 700; color: var(--accent); }
+.demo-bar a .icon { width: 1.1rem; height: 1.1rem; }
+@media (max-width: 560px) {
+  .demo-bar { padding: 0.55rem 0.9rem; }
+  .demo-bar ul { display: grid; grid-template-columns: auto auto; }
+}

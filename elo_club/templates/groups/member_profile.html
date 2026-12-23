@@ -20,7 +20,7 @@
     <div class="meta-row profile-chips">
       {% if profile.role != 'member' %}<span class="chip">{{ role_label(profile.role) }}</span>{% endif %}
       {% if profile.is_retired %}<span class="chip">{{ t("Retired") }}</span>{% endif %}
-      {% if profile.is_placeholder %}<span class="chip chip-warning">{{ t("Guest") }}</span>{% endif %}
+      {% if profile.is_placeholder and not profile.is_guest %}<span class="chip chip-warning">{{ t("Guest") }}</span>{% endif %}
     </div>
     {% if is_me %}
       <a class="button button-secondary button-block" href="{{ url_for('account') }}">{{ icon('edit') }}{{ t("Edit my card") }}</a>

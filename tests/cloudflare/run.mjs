@@ -60,7 +60,7 @@ workers.DurableObject, workers.WorkerEntrypoint, workers.Response = DurableObjec
 sys.modules["workers"] = workers
 `);
 const started = performance.now();
-const club = pyodide.runPython("import entry; entry.Club")({ storage }, { SETUP_CODE: "gambit", PUBLIC_URL: "https://elo.test" });
+let club = pyodide.runPython("import entry; entry.Club")({ storage }, { SETUP_CODE: "gambit", PUBLIC_URL: "https://elo.test" });
 
 const jar = new Map();
 async function call(method, path, form, headers = {}) {
@@ -154,5 +154,27 @@ assert.equal(count("users"), users, "uncommitted writes must roll back");
 page = await call("GET", "/healthz");
 assert.deepEqual(JSON.parse(page.text), { status: "ok" });
 assert.equal((await call("GET", "/nope")).status, 404);
+
+/* The public demo, switched on for a site that already has data. */
+const real = count("matches");
+club = pyodide.runPython("entry.Club")({ storage }, { SETUP_CODE: "gambit", PUBLIC_URL: "https://elo.test", DEMO: "1" });
+jar.clear();
+assert.match((await call("GET", "/")).text, /action="\/demo"/);
+const before = performance.now();
+page = await call("POST", "/demo");
+assert.equal(page.status, 302);
+console.log(`demo club created in ${Math.round(performance.now() - before)} ms`);
+const demo = (await call("GET", "/")).location;
+assert.match(demo, /\/groups\/demo-/);
+for (const path of ["", "/matches", "/play", "/members", "/tournaments"]) {
+  assert.equal((await call("GET", `${new URL(demo, "https://elo.test").pathname}${path}`)).status, 200, `demo ${path}`);
+}
+assert.ok(count("matches") > real);
+const tidy = async () => JSON.parse(await (await club.fetch(new Request("https://club/demo/tidy", { method: "POST" }))).text());
+assert.deepEqual(await tidy(), { deleted: 0 });
+db.exec("UPDATE groups_workspace SET demo_expires_at = date('now') WHERE demo_expires_at IS NOT NULL");
+assert.deepEqual(await tidy(), { deleted: 1 });
+assert.equal(count("matches"), real, "only the demo club may be deleted");
+assert.equal(count("users WHERE is_guest = 1"), 0);
 console.log("Cloudflare runtime test passed");
 process.exit(0);

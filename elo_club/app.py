@@ -53,6 +53,9 @@ def default_config(instance_path: str) -> dict:
         "HOSTED": False,
         # Whether people can register without an invite link.
         "OPEN_REGISTRATION": env_flag("OPEN_REGISTRATION", "1"),
+        # A public demo: visitors get a sample club without signing up, and it is deleted after
+        # 30 days. Never turn this on for a real club.
+        "DEMO": env_flag("DEMO"),
         # When set, the first account (the site admin) can only be created with this code.
         "SETUP_CODE": os.environ.get("SETUP_CODE", ""),
         "MAX_CONTENT_LENGTH": 2 * 1024 * 1024,
@@ -79,6 +82,8 @@ def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config.update(default_config(app.instance_path))
     app.config.update(config or {})
+    if app.config["DEMO"]:
+        app.config["OPEN_REGISTRATION"] = False
     if "STORAGE" not in app.config:
         app.config["STORAGE"] = SqliteStorage(app.config["DATABASE"])
     if TEMPLATES is not None:

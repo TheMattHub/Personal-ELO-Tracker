@@ -29,6 +29,7 @@ from ..security import (
     start_session,
     user_for_reset_token,
 )
+from ..services.demo import is_demo_club
 
 routes = Routes()
 
@@ -44,7 +45,7 @@ def password_error(password: str) -> str | None:
 
 
 def is_first_account(db) -> bool:
-    return db.execute("SELECT 1 FROM users WHERE is_placeholder = 0 LIMIT 1").fetchone() is None
+    return db.execute("SELECT 1 FROM users WHERE is_placeholder = 0 AND is_guest = 0 LIMIT 1").fetchone() is None
 
 
 def registration_state(db) -> str:
@@ -112,6 +113,9 @@ def continue_after_sign_in(db, user):
 def register():
     db = get_db()
     state = registration_state(db)
+    invited = pending_invite_group(db)
+    if state != "setup" and is_demo_club(invited):
+        return redirect(url_for("invite_link", slug=invited["slug"], invite_code=invited["invite_code"]))
     if request.method == "POST":
         if state == "closed":
             flash(tr("You need an invite link to create an account here."), "danger")
@@ -165,7 +169,7 @@ def register():
         "auth/register.html",
         registration_state=state,
         needs_setup_code=state == "setup" and bool(current_app.config["SETUP_CODE"] or current_app.config["HOSTED"]),
-        invited_group=pending_invite_group(db),
+        invited_group=invited,
     )
 
 

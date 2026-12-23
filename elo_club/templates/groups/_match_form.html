@@ -8,7 +8,7 @@
   <select name="{{ name }}" data-side-field="{{ side }}" {% if required %}required{% endif %}>
     <option value="">{{ t("Choose a player") }}</option>
     {% for member in field_members %}
-      <option value="{{ member.id }}"{% if chosen == member.id|string %} selected{% endif %}>{{ member.name }}{% if member.is_retired %} ({{ t("Retired") }}){% elif member.is_placeholder %} ({{ t("Guest") }}){% endif %}</option>
+      <option value="{{ member.id }}"{% if chosen == member.id|string %} selected{% endif %}>{{ member.name }}{% if member.is_retired %} ({{ t("Retired") }}){% elif member.is_placeholder and not member.is_guest %} ({{ t("Guest") }}){% endif %}</option>
     {% endfor %}
   </select>
 {% endmacro %}
@@ -90,11 +90,16 @@
         <label>{{ t("Guest name") }}
           <input type="text" name="{{ side }}_guest_name" value="{{ values[side ~ '_guest_name'] or '' }}" maxlength="60" autocomplete="off" data-side-field="{{ position }}">
         </label>
+        {% if is_demo_club(group) %}
+        {# The demo asks for no addresses. static/forms.js only wants this field filled in. #}
+        <input type="hidden" name="{{ side }}_guest_email" value="demo" data-side-field="{{ position }}">
+        {% else %}
         <label>{{ t("Guest email") }}
           <input type="email" name="{{ side }}_guest_email" value="{{ values[side ~ '_guest_email'] or '' }}" placeholder="name@example.com" autocomplete="off" data-side-field="{{ position }}">
         </label>
+        {% endif %}
       </div>
-      <p class="field-help">{{ t("The email lets them claim their games when they join.") }}</p>
+      {% if not is_demo_club(group) %}<p class="field-help">{{ t("The email lets them claim their games when they join.") }}</p>{% endif %}
     </div>
   {% endfor %}
 {% endif %}

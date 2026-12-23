@@ -1,0 +1,17 @@
+{# Shown on the pages of a demo club. The dashboard explains more and lists what to try first. #}
+{% from "_icons.html" import icon %}
+<aside class="demo-bar" aria-label="{{ t('About this demo') }}">
+  <p>
+    <strong>{{ t("This is a demo.") }}</strong>
+    {% if request.endpoint == 'group_dashboard' %}{{ t("Break anything you like: only you and the people you invite can see this club. It is deleted on {date}, with everyone in it.", date=day(club.demo_expires_at)) }}
+    {% else %}{{ t("The club is deleted on {date}.", date=day(club.demo_expires_at)) }}{% endif %}
+  </p>
+  {% if request.endpoint == 'group_dashboard' %}
+    <ul>
+      <li><a href="{{ url_for('group_play', slug=club.slug) }}">{{ icon('knight') }}{{ t("Play on the 3D board") }}</a></li>
+      <li><a href="{{ url_for('group_matches', slug=club.slug) }}#log">{{ icon('plus') }}{{ t("Log a game") }}</a></li>
+      <li><a href="{{ url_for('account') }}">{{ icon('user') }}{{ t("Choose your face") }}</a></li>
+      <li><a href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Bring a friend") }}</a></li>
+    </ul>
+  {% endif %}
+</aside>

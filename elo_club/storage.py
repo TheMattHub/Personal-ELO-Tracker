@@ -51,6 +51,13 @@ class DBConnection:
     """Shared interface. Writes only last once ``commit`` is called."""
 
     after_commit = None
+    # INSERT, UPDATE and DELETE statements so far. The public demo limits them per visitor.
+    writes = 0
+
+    def _count_write(self, sql: str) -> bool:
+        is_write = sql.lstrip()[:6].upper() in {"INSERT", "UPDATE", "DELETE"}
+        self.writes += is_write
+        return is_write
 
     def execute(self, sql: str, params=()):
         raise NotImplementedError
@@ -92,6 +99,7 @@ class SqliteConnection(DBConnection):
         self.connection.execute("PRAGMA journal_mode = WAL")
 
     def execute(self, sql: str, params=()):
+        self._count_write(sql)
         return self.connection.execute(sql, params)
 
     def executescript(self, script: str) -> None:
@@ -137,7 +145,7 @@ class DurableObjectConnection(DBConnection):
         self.storage = storage
 
     def execute(self, sql: str, params=()):
-        if sql.lstrip()[:6].upper() in {"INSERT", "UPDATE", "DELETE"}:
+        if self._count_write(sql):
             self.storage.uncommitted = True
         return Result(self.storage.run(sql, params))
 

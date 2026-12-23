@@ -77,7 +77,7 @@ def get_group_members(db, group_id: int):
     return db.execute(
         """
         SELECT u.id, u.name, u.email, u.avatar_color, u.avatar_icon, u.selected_title,
-               u.is_placeholder, m.is_retired, m.role, m.created_at
+               u.is_placeholder, u.is_guest, m.is_retired, m.role, m.created_at
         FROM memberships m
         JOIN users u ON u.id = m.user_id
         WHERE m.group_id = ? AND m.is_active = 1
@@ -95,7 +95,7 @@ def get_group_member_profile(db, group_id: int, user_id: int):
     return db.execute(
         """
         SELECT u.id, u.name, u.bio, u.favorite_opening, u.avatar_color, u.avatar_icon,
-               u.selected_title, u.tagline, u.is_placeholder, m.is_retired, m.role, m.created_at AS joined_at
+               u.selected_title, u.tagline, u.is_placeholder, u.is_guest, m.is_retired, m.role, m.created_at AS joined_at
         FROM memberships m
         JOIN users u ON u.id = m.user_id
         WHERE m.group_id = ? AND m.user_id = ? AND m.is_active = 1

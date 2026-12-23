@@ -3,6 +3,7 @@ from . import (
     auth,
     challenges,
     coffee,
+    demo,
     exchange,
     groups,
     matches,
@@ -17,6 +18,7 @@ from . import (
 
 ALL_ROUTES = (
     auth,
+    demo,
     account,
     system,
     groups,

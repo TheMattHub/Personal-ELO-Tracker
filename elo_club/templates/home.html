@@ -6,10 +6,18 @@
   <div class="hero-text">
     <h1>{{ t("Friends. Chess. Grudges.") }}</h1>
     <p>{{ t("Lunchbreak ELO keeps score for your friends, your club or your office: who won, who lost, and who owes the coffee.") }}</p>
+    {% if is_demo %}
+    <form class="button-row" method="post" action="{{ url_for('demo_start') }}">
+      <button class="button button-large" type="submit">{{ icon('knight') }}{{ t("Try the demo") }}</button>
+      {% if needs_setup %}<a class="button button-large button-secondary" href="{{ url_for('register') }}">{{ t("Create account") }}</a>{% endif %}
+    </form>
+    <p class="subtle-note">{{ t("No sign-up, no email. You get a club of your own to play with, and it is deleted after 30 days.") }}</p>
+    {% else %}
     <div class="button-row">
       <a class="button button-large" href="{{ url_for('register') }}">{{ t("Create account") }}</a>
       <a class="button button-large button-secondary" href="{{ url_for('login') }}">{{ t("Sign in") }}</a>
     </div>
+    {% endif %}
   </div>
   <div class="scene3d hero-scene">
     <canvas data-scene3d="table" aria-hidden="true"

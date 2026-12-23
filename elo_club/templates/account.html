@@ -23,6 +23,7 @@
   <form class="card profile-form" method="post" enctype="multipart/form-data" data-profile-form style="--player: {{ profile.avatar_color }};">
     <section>
       <h2>{{ t("Picture") }}</h2>
+      {% if profile.is_guest %}<p class="field-help">{{ t("Photos are off in the demo. The characters are better looking anyway.") }}</p>{% else %}
       <div class="photo-drop" data-photo-drop>
         <label class="look" title="{{ t('My photo') }}">
           <input type="radio" name="avatar_icon" value="uploaded" aria-label="{{ t('My photo') }}" {% if profile.avatar_icon == 'uploaded' %}checked{% endif %} {% if not profile.avatar_upload_data %}disabled{% endif %}>
@@ -41,6 +42,7 @@
         <input type="file" accept="image/*" data-photo-source hidden aria-label="{{ t('Choose a photo') }}">
         <input type="file" name="avatar_upload" accept="image/jpeg,image/png,image/webp" data-photo-upload hidden aria-hidden="true" tabindex="-1">
       </div>
+      {% endif %}
 
       <fieldset class="look-group">
         <legend>{{ t("Or a character") }}</legend>
@@ -112,6 +114,7 @@
   {{ trophy_shelf(shelf, own=true, next_url=url_for('account')) }}
 </section>
 
+{% if not profile.is_guest %}
 <details class="card password-card">
   <summary>{{ icon('key') }}{{ t("Change password") }}{{ icon('chevron-down') }}</summary>
   <form method="post" action="{{ url_for('change_password') }}" class="form-card">
@@ -142,5 +145,6 @@
     <button class="button button-ghost" type="button" data-close>{{ t("Cancel") }}</button>
   </div>
 </dialog>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='profile.js') }}" defer></script>{% endblock %}

@@ -77,7 +77,8 @@ def account():
     if request.method == "POST":
         name = request.form["name"].strip()[:80]
         try:
-            upload = read_uploaded_avatar(request.files.get("avatar_upload"))
+            # Strangers use the demo, so it takes no pictures from them.
+            upload = None if g.user["is_guest"] else read_uploaded_avatar(request.files.get("avatar_upload"))
             if not name:
                 raise ValueError("Name is required.")
         except ValueError as error:
