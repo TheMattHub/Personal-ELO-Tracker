@@ -58,6 +58,43 @@ export function dress(THREE, piece, paint) {
   return geometry;
 }
 
+/* Which way is out, for the outline. At a hard edge several vertices share a place, each with its
+   own normal: they take the average, or the outline would tear there. */
+export function addOutward(THREE, geometry) {
+  const { position, normal } = geometry.attributes;
+  const sums = new Map();
+  const keys = [];
+  for (let i = 0; i < position.count; i += 1) {
+    /* The files store places as whole steps of 1/8192, so three of them fit in one number. */
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].reduce((sum, value) => sum * 65536 + Math.round(value * 8192) + 32768, 0);
+    keys.push(key);
+    const sum = sums.get(key) ?? [0, 0, 0];
+    sum[0] += normal.getX(i);
+    sum[1] += normal.getY(i);
+    sum[2] += normal.getZ(i);
+    sums.set(key, sum);
+  }
+  geometry.setAttribute("outward", new THREE.BufferAttribute(new Float32Array(keys.flatMap((key) => sums.get(key))), 3));
+}
+
+/* A line around a piece: its back, a little larger, in one colour. `line` is shared: half the width
+   of the line, in units of the picture, sideways and upwards. */
+export function outline(THREE, color, line) {
+  const result = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false });
+  result.onBeforeCompile = (shader) => {
+    shader.uniforms.line = line;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 outward; uniform vec2 line;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec2 away = (projectionMatrix * modelViewMatrix * vec4(outward, 0.0)).xy / line;
+        gl_Position.xy += normalize(away + 1e-6) * line * gl_Position.w;
+        /* Further back, or the line would fill a cup. Not at the foot, where the board would hide it. */
+        vec4 back = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.3 * smoothstep(0.15, 0.4, position.y), 0.0));
+        gl_Position.z = back.z / back.w * gl_Position.w;`);
+  };
+  return result;
+}
+
 const NOISE = /* glsl */ `
 float grainHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float grainNoise(vec3 x) {

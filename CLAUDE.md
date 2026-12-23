@@ -43,6 +43,7 @@ tests/cloudflare/run.sh                    # the app on the Python that Cloudfla
   per piece and per set), `looks.js` (colours of each look), `bits.js` (particles), `sounds.js`.
   They get each other and their URLs from `game.js`: a plain `import` between them would miss the
   version in the URL and go stale. `board.js` stays underneath for keyboards and screen readers.
+  Narrow boards are drawn differently, see "On a phone" in `assets/pieces/README.md`.
 - `assets/pieces/`: Blender scripts that make the pieces in `static/play/sets/`, and the README
   for adding a look. Never edit the `.bin` files or `three-*.js` by hand.
 - `elo_club/services/demo.py`: the public demo (`DEMO=1`, on for elo.matteobrunetti.eu). It may

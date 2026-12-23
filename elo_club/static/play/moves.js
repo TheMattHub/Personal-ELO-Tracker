@@ -46,7 +46,7 @@ function put(actor, from, to, t, height = 0) {
 }
 
 /* The shorter way round. */
-function yaw(stage, actor, target, seconds) {
+export function yaw(stage, actor, target, seconds) {
   const from = actor.mesh.rotation.y;
   const turn = atan2(sin(target - from), cos(target - from));
   return stage.animate("yaw", seconds, (t) => { actor.mesh.rotation.y = from + turn * smooth(t); });

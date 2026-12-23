@@ -8,6 +8,9 @@ const FILES = "abcdefgh";
 const CLOTH = 26;
 const EDGE = 4.47; // Half the width of the board with its frame.
 const PIECE = 1.14; // Pieces are modelled a little small for their squares.
+/* On a phone the board is as wide as a playing card. There, everything serves telling the
+   pieces apart: see "On a phone" in assets/pieces/README.md. */
+export const SMALL = { width: 560, tilt: 1.42, lean: 0.64, leanCubes: 0.85, tall: 0.86, foot: 0.84, scale: 1.5, reach: 4.07, line: 1.1, lines: { dark: "#1c100a", light: "#fff1d6" } };
 const smooth = (t) => t * t * (3 - 2 * t);
 export const place = (square) => ({ x: FILES.indexOf(square[0]) - 3.5, z: 4.5 - Number(square[1]) });
 
@@ -82,8 +85,10 @@ export class Stage {
     this.extras = new Set(); // things that only exist during an animation
     this.tasks = new Set();
     this.time = 0;
-    this.pixels = Math.min(window.devicePixelRatio || 1, 2);
+    this.small = this.isSmall(canvas.parentNode);
+    this.pixels = Math.min(window.devicePixelRatio || 1, 2); // While something moves.
     this.pace = 1;
+    this.line = { value: new THREE.Vector2(1, 1) };
     this.makeMarks();
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas.parentNode);
@@ -98,6 +103,7 @@ export class Stage {
   destroy() {
     this.gone = true;
     clearInterval(this.idleTimer);
+    clearTimeout(this.sharpen);
     this.watcher.disconnect();
     this.scene.traverse((node) => {
       node.geometry?.dispose();
@@ -130,7 +136,8 @@ export class Stage {
 
   async dress(lookName, flavourName, suits = this.suits) {
     const look = this.looks.LOOKS[lookName];
-    const flavour = look.flavours[flavourName];
+    let flavour = look.flavours[flavourName];
+    if (this.small && flavour.phone) flavour = { ...flavour, ...flavour.phone, board: { ...flavour.board, ...flavour.phone.board } };
     const turn = (this.dressing = (this.dressing ?? 0) + 1);
     this.sets ??= {};
     /* With cards, each side brings its own set. Otherwise both share one. */
@@ -150,7 +157,9 @@ export class Stage {
     if (turn !== this.dressing || this.gone) return;
     this.duckWear = duckWear;
     const { THREE } = this;
-    const isNew = flavour !== this.flavour;
+    const isNew = `${lookName} ${flavourName}` !== this.worn;
+    this.worn = `${lookName} ${flavourName}`;
+    this.dressAgain = () => this.dress(lookName, flavourName, suits);
     this.suits = suits;
     const old = [this.costumes, this.boardGroup];
     this.kind = look.kind;
@@ -165,9 +174,11 @@ export class Stage {
         surface,
         suit,
         material: this.models.material(THREE, surface),
+        line: this.models.outline(THREE, SMALL.lines[flavour.phone?.lines ?? (index ? "light" : "dark")], this.line),
         shapes: Object.fromEntries([..."pnbrqk"].map((type) => {
           const geometry = this.models.dress(THREE, loaded[index][type], this.looks.paintFor(wear[side], type));
           geometry.computeBoundingBox();
+          if (this.small) this.models.addOutward(THREE, geometry);
           return [type, geometry];
         })),
       };
@@ -187,6 +198,7 @@ export class Stage {
     if (old[0]) {
       for (const costume of Object.values(old[0])) {
         costume.material.dispose();
+        costume.line.dispose();
         Object.values(costume.shapes).forEach((shape) => shape.dispose());
       }
       this.scene.remove(old[1]);
@@ -284,6 +296,18 @@ export class Stage {
     context.textAlign = "center";
     context.textBaseline = "middle";
     const black = Math.cos(this.home) < 0;
+    const { light, dark } = this.flavour.board;
+    /* On a phone there is no room for the frame, so they stand in the corners of the squares. */
+    if (this.small) {
+      const at = (units) => ((units + EDGE - 4) / (EDGE * 2)) * size;
+      for (let i = 0; i < 8; i += 1) {
+        context.fillStyle = (i % 2 ? dark : light)[0];
+        context.fillText(FILES[black ? 7 - i : i], at(i + 0.87), at(7.86));
+        context.fillStyle = (i % 2 ? light : dark)[0];
+        context.fillText(String(black ? i + 1 : 8 - i), at(0.12), at(i + 0.15));
+      }
+      return;
+    }
     for (let i = 0; i < 8; i += 1) {
       const along = ((i + 0.5 + EDGE - 4) / (EDGE * 2)) * size;
       const rim = ((EDGE - 4.095) / (EDGE * 4)) * size;
@@ -306,8 +330,9 @@ export class Stage {
     const { THREE } = this;
     const actor = { type, color, square, root: new THREE.Group(), body: new THREE.Group(), mesh: new THREE.Mesh() };
     actor.mesh.castShadow = actor.mesh.receiveShadow = true;
-    actor.mesh.scale.setScalar(PIECE);
     actor.root.add(actor.body.add(actor.mesh));
+    actor.line = new THREE.Mesh();
+    actor.mesh.add(actor.line);
     this.wear(actor);
     this.scene.add(actor.root);
     this.rest(actor);
@@ -318,14 +343,22 @@ export class Stage {
     actor.type = type;
     actor.mesh.geometry = this.costumes[actor.color].shapes[type];
     actor.mesh.material = this.costumes[actor.color].material;
-    actor.height = actor.mesh.geometry.boundingBox.max.y * PIECE;
+    actor.line.geometry = actor.mesh.geometry;
+    actor.line.material = this.costumes[actor.color].line;
+    actor.line.visible = this.small;
+    const { min, max } = actor.mesh.geometry.boundingBox;
+    const scale = this.small ? Math.min(SMALL.scale, SMALL.foot / Math.max(max.x - min.x, max.z - min.z)) : PIECE;
+    actor.mesh.scale.set(scale, this.small ? PIECE : scale, scale);
+    actor.height = max.y * PIECE;
   }
 
   /* The way a piece looks when nothing happens. Knights show their good side. */
   facing(actor) {
-    const base = actor.color === "w" ? 0 : Math.PI;
+    let base = actor.color === "w" ? 0 : Math.PI;
+    /* On a phone nobody turns their back on the player: a face says more than a neck. */
+    if (this.small && this.alive) base = Math.cos(this.home) < 0 ? 0 : Math.PI;
     const side = this.kind === "food" ? 1.05 : 0.6; // Gingerbread is flat, so it turns further.
-    if (actor.type === "n") return base + (place(actor.square).x < 0 ? -side : side) * (actor.color === "w" ? 1 : -1);
+    if (actor.type === "n") return base + (place(actor.square).x < 0 ? -side : side) * (base ? -1 : 1);
     const wobble = this.alive ? (((actor.square.charCodeAt(0) * 7 + Number(actor.square[1]) * 5) % 9) - 4) * 0.07 : 0;
     return base + wobble;
   }
@@ -738,16 +771,24 @@ export class Stage {
       this.framed = true;
       this.turnLabels();
       this.markSquares();
+      this.turnFaces();
       return;
     }
     let turned = false;
     this.animate("camera", 0.9, (t) => {
       this.view.turn = from + (home - from) * smooth(t);
+      if (t === 1) this.turnFaces();
       if (t < 0.5 || turned) return;
       turned = true;
       this.turnLabels();
       this.markSquares();
     }, delay);
+  }
+
+  /* On a phone the pieces look at whoever plays, so they turn round with the board. */
+  turnFaces() {
+    if (!this.small || !this.alive) return;
+    for (const actor of this.actors.values()) if (!actor.fallen) this.moves.yaw(this, actor, this.facing(actor), 0.3);
   }
 
   orbit(dx, dy) {
@@ -771,13 +812,25 @@ export class Stage {
     });
   }
 
+  /* A phone on its side has a wide board too, but a low one. A low window with a mouse is no phone. */
+  isSmall({ clientWidth: width, clientHeight: height }) {
+    return width < SMALL.width || (height < 420 && matchMedia("(pointer: coarse)").matches);
+  }
+
   resize() {
     const { clientWidth: width, clientHeight: height } = this.canvas.parentNode;
     if (!width || !height) return;
-    this.renderer.setPixelRatio(this.pixels);
+    this.density = this.pixels;
+    this.renderer.setPixelRatio(this.density);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.fitted = null;
+    this.line.value.set((SMALL.line * 2) / width, (SMALL.line * 2) / height);
+    const small = this.isSmall(this.canvas.parentNode);
+    if (small !== this.small) {
+      this.small = small;
+      if (this.costumes) this.dressAgain().catch(() => {});
+    }
     this.wake();
   }
 
@@ -789,12 +842,13 @@ export class Stage {
     const [sin, cos] = [Math.sin(tilt), Math.cos(tilt)];
     let distance = 22;
     let middle = 0;
-    const corners = [[-EDGE, 0, EDGE], [EDGE, 0, EDGE], [-EDGE, 0, -EDGE], [EDGE, 0, -EDGE], [-3.8, 1.5, -3.5], [3.8, 1.5, -3.5]];
+    const corners = this.small ? [-SMALL.reach, SMALL.reach].flatMap((x) => [[x, 0, SMALL.reach], [x, 0, -SMALL.reach], [x * 0.93, 1.68, -3.5]]) : [[-EDGE, 0, EDGE], [EDGE, 0, EDGE], [-EDGE, 0, -EDGE], [EDGE, 0, -EDGE], [-3.8, 1.5, -3.5], [3.8, 1.5, -3.5]];
     for (let round = 0; round < 14; round += 1) {
       camera.position.set(0, distance * sin, middle + distance * cos);
       camera.lookAt(0, 0, middle);
       camera.updateMatrixWorld();
       camera.updateProjectionMatrix();
+      this.lean(0, 1);
       const points = corners.map(([x, y, z]) => new THREE.Vector3(x, y, z).project(camera));
       const top = Math.max(...points.map((point) => point.y));
       const bottom = Math.min(...points.map((point) => point.y));
@@ -806,9 +860,29 @@ export class Stage {
     return this.fitted;
   }
 
+  /* Looking down makes the squares large and even, but shows only the heads of the pieces. So on a
+     phone everything above the board is drawn leaning away from the player: the board as seen from
+     above, the pieces as seen from the front. Only the drawing leans. Shadows, animations and
+     what is under a finger stay as they are. */
+  lean(turn, amount) {
+    const { camera } = this;
+    camera.updateProjectionMatrix();
+    if (!this.small || amount <= 0) return;
+    camera.updateMatrixWorld();
+    const by = (this.kind === "cubes" ? SMALL.leanCubes : SMALL.lean) * amount;
+    const leaning = new this.THREE.Matrix4().set(
+      1, -Math.sin(turn) * by, 0, 0,
+      0, 1 + (SMALL.tall - 1) * amount, 0, 0,
+      0, -Math.cos(turn) * by, 1, 0,
+      0, 0, 0, 1,
+    );
+    /* The inverse of the projection keeps to the ground, for onGround(). */
+    camera.projectionMatrix.multiply(camera.matrixWorldInverse).multiply(leaning).multiply(camera.matrixWorld);
+  }
+
   aimCamera() {
     const { view, camera } = this;
-    const base = this.camera.aspect < 1.1 ? 1.08 : 0.98;
+    const base = this.small ? SMALL.tilt : this.camera.aspect < 1.1 ? 1.08 : 0.98;
     const { distance, middle } = this.fit(base);
     const tilt = Math.min(1.5, Math.max(0.35, base + view.tilt - view.near * 0.28));
     const { turn } = view;
@@ -819,6 +893,7 @@ export class Stage {
     if (shake > 0.001) centre.add(new this.THREE.Vector3(Math.sin(this.time * 71) * shake, Math.sin(this.time * 89) * shake, Math.cos(this.time * 63) * shake));
     camera.position.set(centre.x + Math.sin(turn) * Math.cos(tilt) * far, centre.y + Math.sin(tilt) * far, centre.z + Math.cos(turn) * Math.cos(tilt) * far);
     camera.lookAt(centre);
+    this.lean(turn, Math.min(1, (tilt - 0.6) / (SMALL.tilt - 0.6)) * (1 - view.near));
     /* The light comes over the player's left shoulder. */
     const light = view.turn + 0.62;
     this.sun.position.set(-Math.cos(light) * 4 + Math.sin(light) * 3.4, 8, Math.sin(light) * 4 + Math.cos(light) * 3.4);
@@ -851,13 +926,30 @@ export class Stage {
     this.waking = false;
     if (this.gone || !this.costumes) return;
     const passed = this.drewAt ? now - this.drewAt : 16;
+    if (this.density !== this.pixels) {
+      this.density = this.pixels;
+      this.renderer.setPixelRatio(this.density);
+    }
     this.advance(Math.min(0.05, passed / 1000));
     const busy = this.tasks.size > 0 || this.bits.busy || this.view.shake > 0.001;
     if (busy) {
       if (this.drewAt) this.adapt(passed);
       this.drewAt = now;
       this.wake();
-    } else this.drewAt = 0;
+    } else {
+      this.drewAt = 0;
+      clearTimeout(this.sharpen);
+      this.sharpen = setTimeout(() => this.still(), 150);
+    }
+  }
+
+  /* Once nothing moves, one picture with every pixel the screen has, however slow the phone. */
+  still() {
+    const all = Math.min(window.devicePixelRatio || 1, this.small ? 3 : 2);
+    if (this.gone || this.waking || !this.costumes || this.density >= all) return;
+    this.density = all;
+    this.renderer.setPixelRatio(all);
+    this.advance(0);
   }
 
   advance(dt) {
@@ -880,18 +972,27 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /* A slow phone gets fewer pixels rather than fewer frames. */
+  /* A slow phone gets fewer pixels rather than fewer frames. A phone that saves battery draws 30
+     frames a second whatever it is given: when fewer pixels do not help, it gets them back. */
   adapt(passed) {
-    if (passed > 200) return;
-    this.slow = (this.slow ?? 16) * 0.93 + passed * 0.07;
+    if (passed > 200 || this.steady) return;
+    this.spent = (this.spent ?? 0) + passed;
     this.counted = (this.counted ?? 0) + 1;
-    if (this.slow > 26 && this.counted > 25 && this.pixels > 0.9) {
-      this.pixels = Math.max(0.85, this.pixels * 0.78);
-      this.counted = 0;
-      this.slow = 16;
-      if (this.pixels < 1.2) this.sun.shadow.radius = 1;
-      this.resize();
+    if (this.counted < 24) return;
+    const average = this.spent / this.counted;
+    this.spent = this.counted = 0;
+    if (average < 26) return;
+    if (this.before && average > this.before.average * 0.88) {
+      this.pixels = this.before.pixels;
+      this.steady = true;
+    } else {
+      const least = this.small ? 1.25 : 0.85;
+      if (this.pixels <= least) return;
+      this.before = { average, pixels: this.pixels };
+      this.pixels = Math.max(least, this.pixels * 0.78);
     }
+    this.sun.shadow.radius = this.pixels < 1.2 ? 1 : 2.5;
+    this.resize();
   }
 
   idle() {
