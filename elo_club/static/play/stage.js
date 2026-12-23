@@ -141,8 +141,14 @@ export class Stage {
         throw error;
       });
     }
-    const loaded = await Promise.all(names.map((name) => this.sets[name]));
+    if (this.addresses.sets.duck && !this.duckling) {
+      this.duckling = this.models.loadSet(this.addresses.sets.duck).then(({ d }) => ({
+        shape: this.models.dress(this.THREE, d, this.looks.DUCK), material: this.models.material(this.THREE, { rim: 0.12 }),
+      }));
+    }
+    const [duckWear, ...loaded] = await Promise.all([this.duckling, ...names.map((name) => this.sets[name])]);
     if (turn !== this.dressing || this.gone) return;
+    this.duckWear = duckWear;
     const { THREE } = this;
     const isNew = flavour !== this.flavour;
     this.suits = suits;
@@ -166,12 +172,6 @@ export class Stage {
         })),
       };
     });
-    if (this.addresses.sets.duck && !this.duckling) {
-      this.duckling = this.models.loadSet(this.addresses.sets.duck).then(({ d }) => ({
-        shape: this.models.dress(THREE, d, this.looks.DUCK), material: this.models.material(THREE, { rim: 0.12 }),
-      }));
-    }
-    this.duckWear = this.duckling && (await this.duckling);
     this.alive = ["food", "jelly", "cards"].includes(look.kind);
     this.buildBoard();
     this.bits.dress(look.kind, flavour);
@@ -561,7 +561,7 @@ export class Stage {
     const kinds = {
       hill: ["crown", "#ffffff", 0.9], finish: ["flag", "#fff6e0", 0.6],
       last: ["fill", "#ffc531", 0.42], selected: ["fill", "#ffc531", 0.8], over: ["frame", "#ffffff", 0.95],
-      target: ["dot", "#ffd451", 0.95], capture: ["ring", "#ff4a3d", 0.95], check: ["glow", "#ff2a2a", 0.95], focus: ["frame", "#2b1a10", 1],
+      target: ["dot", "#ffd451", 0.95], capture: ["ring", "#ff4a3d", 0.95], castle: ["ring", "#ffd451", 0.95], check: ["glow", "#ff2a2a", 0.95], focus: ["frame", "#2b1a10", 1],
     };
     this.markMaterials = {};
     for (const [name, [picture, color, opacity]] of Object.entries(kinds)) {
@@ -579,7 +579,11 @@ export class Stage {
     for (const square of this.lastMove ?? []) wanted.push(["last", square]);
     if (this.checked) wanted.push(["check", this.checked]);
     if (this.selected) wanted.push(["selected", this.selected]);
-    for (const square of this.targets ?? []) wanted.push([this.actors.has(square) && this.actors.get(square).color !== this.actors.get(this.selected)?.color ? "capture" : "target", square]);
+    const mine = this.actors.get(this.selected)?.color;
+    for (const square of this.targets ?? []) {
+      const { color } = this.actors.get(square) ?? {};
+      wanted.push([!color ? "target" : color === mine ? "castle" : "capture", square]);
+    }
     if (this.over) wanted.push(["over", this.over]);
     if (this.cursor) wanted.push(["focus", this.cursor]);
     while (this.markPool.length < wanted.length) {
@@ -596,6 +600,7 @@ export class Stage {
       const layer = this.markOrder.indexOf(kind);
       mark.material = this.markMaterials[kind];
       mark.position.set(x, 0.004 + layer * 0.002, z);
+      mark.rotation.z = this.home ?? 0;
       mark.renderOrder = 1 + layer;
     });
     this.wake();
@@ -720,7 +725,7 @@ export class Stage {
       this.view.turn = home;
       this.framed = true;
       this.turnLabels();
-      this.wake();
+      this.markSquares();
       return;
     }
     let turned = false;
@@ -729,6 +734,7 @@ export class Stage {
       if (t < 0.5 || turned) return;
       turned = true;
       this.turnLabels();
+      this.markSquares();
     }, delay);
   }
 

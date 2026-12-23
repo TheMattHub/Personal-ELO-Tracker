@@ -164,11 +164,10 @@ export class Board {
   }
 
   mark(square, targets) {
-    const mine = this.pieces.get(square)?.color;
     for (const [name, node] of this.squares) {
       node.classList.toggle("is-selected", name === square);
       node.classList.toggle("is-target", targets.includes(name));
-      node.classList.toggle("is-capture", targets.includes(name) && this.pieces.has(name) && this.pieces.get(name).color !== mine);
+      node.classList.toggle("is-capture", targets.includes(name) && this.pieces.has(name));
     }
     this.stage?.select(square, targets);
   }
@@ -247,6 +246,8 @@ export class Board {
     const square = this.squareOf(event);
     if (!square || event.button > 0 || this.drag || !this.targets(square)) return;
     const wasSelected = this.selected === square;
+    /* In Chess960 the king castles onto its own rook. That tap is the move, not a new choice. */
+    if (!wasSelected && this.selected && this.targets(this.selected)?.includes(square)) return;
     if (!wasSelected) {
       this.select(square);
       this.handled = true; // The click that follows must not undo the selection.
