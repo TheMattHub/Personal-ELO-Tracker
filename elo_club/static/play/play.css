@@ -1,6 +1,7 @@
 /* The board and its lobby. Shared names come from css/base.css. */
 
 /* --- Lobby ------------------------------------------------------------------ */
+.play-lobby, .play-game { -webkit-tap-highlight-color: transparent; }
 .play-lobby { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .play-lists { display: grid; gap: 1rem; }
 .play-start { display: grid; gap: 1.1rem; }
@@ -120,6 +121,10 @@
 }
 .play-clock.is-running { background: var(--ink); color: var(--bg); }
 .play-clock.is-running.is-low { background: var(--danger); color: #fff; }
+
+/* Nobody needs the phone's tab bar in the middle of a game. The back link stays. */
+body:has(.play-game.is-playing) { --tabbar-h: 0px; padding-bottom: 0; }
+body:has(.play-game.is-playing) .tabbar { display: none; }
 
 /* --- Board --------------------------------------------------------------------------- */
 .play-stage { position: relative; perspective: 75rem; }
