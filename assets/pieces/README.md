@@ -36,6 +36,21 @@ per piece and 130 KB per set.
 
 `tests/test_play.py` checks that the page, `looks.js` and the files agree.
 
+## On a phone
+
+A board on a phone is about 6.5 cm wide, so `stage.js` draws it differently when it is narrower than
+560 px (`SMALL`), or low on a touch screen. Bigger boards must not change.
+
+- The camera looks almost straight down, so the squares are large. Only the pieces are drawn leaning
+  back (`lean()`), so you see them from the front. Taps and shadows do not lean.
+- Pieces grow until they fill their square, and those with a face look at the player.
+- Every piece has a line around it, dark for White and light for Black. `phone.lines` in `looks.js`
+  gives both the same one where the board would swallow the other.
+- `phone` in a flavour replaces colours where pieces melt into their squares.
+- While something moves, a slow phone gets fewer pixels. The still picture always gets all of them.
+
+Judge a new look at the size of a phone, not zoomed in, with a game half played.
+
 ## The duck
 
 `duck` is a set with one piece, `d`, for duck chess. It has the same paint in every look (`DUCK` in

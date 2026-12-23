@@ -3,6 +3,9 @@
 
    A paint is [colour, roughness, metalness, glow, pattern], one for each slot of the set. The
    slots are listed in assets/pieces/build.py. `only` changes slots of single pieces.
+   `phone` replaces colours where the board is small and pieces would melt into their squares.
+   There, every piece also has a line around it, dark for White and light for Black. `lines` gives
+   both the same one, on boards that swallow the other.
    Names are translated in templates/play/game.html, under the same keys. */
 
 const CREAM = ["#fff4df", 0.35];
@@ -64,6 +67,7 @@ export const LOOKS = {
     kind: "wood",
     flavours: {
       walnut: {
+        phone: { white: woodSide("#fbe3b8", "#3c7a4e", "#4a2c1b"), black: woodSide("#4a2517", "#3c7a4e", "#1d0f0a"), board: { light: ["#d9b07a", 0.6, 0.35], dark: ["#94603d", 0.6, 0.35] } },
         surface: { pattern: "wood" },
         white: woodSide("#ecc48a", "#3c7a4e", "#4a2c1b"),
         black: woodSide("#5f3423", "#3c7a4e", "#1d0f0a"),
@@ -72,6 +76,7 @@ export const LOOKS = {
         sun: "#fff0d8", bits: ["#d9a86a", "#8a5434", "#f3d7a5"], spark: "#ffe08a",
       },
       marble: {
+        phone: { board: { light: ["#bdb4a8", 0.35, 0.3], dark: ["#7d5a5e", 0.35, 0.2] } },
         surface: { pattern: "marble", vein: "#8c8f99" },
         blackSurface: { pattern: "marble", vein: "#c9a35a" },
         white: { all: [["#e4ded2", 0.16, 0, 0, 1], ["#7a1f2b", 0.95], ["#b9862f", 0.25, 1], GOLD] },
@@ -81,6 +86,7 @@ export const LOOKS = {
         sun: "#ffffff", bits: ["#f7f4ee", "#9aa0ab", "#e0b557"], spark: "#ffe2a0",
       },
       trophy: {
+        phone: { lines: "light" },
         surface: {},
         white: { all: [["#f3bd55", 0.22, 1], ["#23262e", 0.9], ["#8a5a17", 0.3, 1], GOLD] },
         black: { all: [["#56657c", 0.26, 1], ["#23262e", 0.9], ["#1b2028", 0.3, 1], STEEL] },
@@ -95,6 +101,7 @@ export const LOOKS = {
     kind: "food",
     flavours: {
       trattoria: {
+        phone: { lines: "dark", board: { light: ["#f2dcae", 0.6] } },
         surface: { pattern: "wood" },
         white: kitchen({ plate: "#fffaf0", band: "#5fa04e", egg: "#fff3e0", stripe: "#5fa04e", gingerbread: "#e0a45e", icing: "#ffffff", cake: "#fbe3b0", chilli: "#f4b52e", leaf: "#4f9a3c", rice: "#fffaf0", case_: "#7cc06a", cream: "#fff6e4", cherry: "#e0313c", mill: "#efc98f" }),
         black: kitchen({ plate: "#c23a2e", band: "#fff0d8", egg: "#a8673f", stripe: "#fff0d8", gingerbread: "#74401f", icing: "#ffb0a0", cake: "#4a2416", chilli: "#c81e24", leaf: "#2f7a33", rice: "#f6d9a8", case_: "#a82a26", cream: "#6d3a25", cherry: "#ffcf4a", mill: "#6a2f1d", hair: "#3a221b" }),
@@ -103,6 +110,7 @@ export const LOOKS = {
         sun: "#fff3df", bits: ["#fff3da", "#e0a45e", "#e0313c", "#5fa04e"], spark: "#ffb52e",
       },
       breakfast: {
+        phone: { lines: "dark", board: { light: ["#f0e0b8", 0.6] } },
         surface: { pattern: "wood" },
         white: kitchen({ plate: "#fff6d6", band: "#ffb52e", egg: "#fffaf0", stripe: "#ffb52e", gingerbread: "#f0c27a", icing: "#ffffff", cake: "#ffe07a", chilli: "#ffd23c", leaf: "#6fae4a", rice: "#ffffff", case_: "#ffc83c", cream: "#fff2b8", cherry: "#ff7a45", mill: "#f5d9a0" }),
         black: kitchen({ plate: "#4f62c4", band: "#e6ecff", egg: "#93a4ea", stripe: "#ffffff", gingerbread: "#6a4a7c", icing: "#d8e0ff", cake: "#33407f", chilli: "#6a3fb0", leaf: "#3f8f7a", rice: "#d8e0ff", case_: "#3a489a", cream: "#8794e8", cherry: "#ff8fb0", mill: "#4a3f86", hair: "#c4cdfa", metal: STEEL }),
@@ -125,6 +133,7 @@ export const LOOKS = {
     kind: "jelly",
     flavours: {
       berries: {
+        phone: { lines: "dark" },
         surface: { rim: 0.4 },
         white: jellySide("#ff9fb8", "#ffd9e2", GOLD, "#ff4f7d"),
         black: jellySide("#4658dc", "#93a2ff", ["#c9d6ff", 0.2, 1], "#7af0ff"),
@@ -133,6 +142,7 @@ export const LOOKS = {
         sun: "#fffaf0", bits: ["#ff9fb8", "#ffd9e2", "#5a6cf0", "#ffffff"], spark: "#ffb400",
       },
       garden: {
+        phone: { lines: "dark" },
         surface: { rim: 0.4 },
         white: jellySide("#c4ea5a", "#eeffba", ["#fff2c4", 0.3], "#ff9a3c"),
         black: jellySide("#7a3fc4", "#c69af5", ["#3a1f6a", 0.2], "#ff7ad0"),
@@ -155,6 +165,7 @@ export const LOOKS = {
     kind: "cubes",
     flavours: {
       neon: {
+        phone: { lines: "light" },
         surface: { rim: 0.35 },
         white: cubeSide("#1fb4e6", "#a6f4ff", "#0a2a3f", "#5ff2ff"),
         black: cubeSide("#d42a8f", "#ffa6dc", "#3a0a2f", "#ff5fc0"),
@@ -163,6 +174,7 @@ export const LOOKS = {
         sun: "#dfe4ff", bits: ["#35e0ff", "#ff3fa8", "#ffffff", "#7a5fff"], spark: "#c4f6ff",
       },
       pocket: {
+        phone: { lines: "dark" },
         surface: { rim: 0.1 },
         white: cubeSide("#dcea96", "#f6ffc4", "#4f6b34", "#ffffd8", 0.35),
         black: cubeSide("#34552f", "#6f9442", "#0f1f10", "#a4c454", 0.3),
@@ -171,6 +183,7 @@ export const LOOKS = {
         sun: "#ffffff", bits: ["#dcea96", "#34552f", "#9cb84c"], spark: "#fbffd8",
       },
       lava: {
+        phone: { board: { light: ["#9fb0be", 0.5] } },
         surface: { rim: 0.35 },
         white: cubeSide("#9fdcf7", "#f0fcff", "#3f7aa8", "#d8f8ff", 0.6),
         black: cubeSide("#3a2a2e", "#ff6a1f", "#1a0f12", "#ffb02e"),
@@ -191,6 +204,7 @@ export const LOOKS = {
         sun: "#fff0d8", bits: ["#fff8e6", "#d8322b", "#f5b93a", "#2f7fd0"], spark: "#ffc93c",
       },
       piazza: {
+        phone: { lines: "dark" },
         surface: { pattern: "cards", vein: "#cfe8ff" },
         board: { light: ["#fdf4dc", 0.55], dark: ["#2f78b8", 0.5, 1], edge: ["#f1d9a8", 0.6], trim: "#d8432b" },
         table: { color: "#d98a52", spot: "#f6c88a", rough: 0.95 },
