@@ -6,6 +6,7 @@ from flask import g
 
 from ..db import create_user
 from ..definitions import TIME_CONTROL_PRESETS
+from ..elo import recalculate_group_ratings
 from ..invites import add_member, invite_url
 from ..mail import (
     email_looks_valid,
@@ -19,6 +20,8 @@ from ..presentation import (
     time_control_preset_value,
     tr,
 )
+from ..services.achievements import evaluate_group_achievements
+from ..services.coffee import sync_match_coffee_debts
 from ..services.members import get_group_members
 
 
@@ -313,6 +316,23 @@ def complete_challenge_for_match(db, group_id: int, match_id: int, payload: dict
             (match_id, challenge_id, group_id),
         )
     return challenge_id
+
+
+def apply_saved_match(db, group_id: int, match_id: int) -> None:
+    """Everything that follows from a new, changed or confirmed match: coffee, ratings, achievements. Commits."""
+    sync_match_coffee_debts(db, group_id, match_id)
+    db.commit()
+    recalculate_group_ratings(db, group_id)
+    evaluate_group_achievements(db, group_id, source_match_id=match_id)
+    db.commit()
+
+
+def tournament_of_match(db, match_id: int):
+    """The tournament that owns this match's result, if any."""
+    return db.execute(
+        "SELECT t.* FROM tournament_games tg JOIN tournaments t ON t.id = tg.tournament_id WHERE tg.match_id = ?",
+        (match_id,),
+    ).fetchone()
 
 
 FORM_FIELDS = (

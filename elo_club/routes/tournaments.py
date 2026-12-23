@@ -18,6 +18,7 @@ from ..services.tournaments import (
     get_games,
     get_standings,
     pair_next_round,
+    rate_game,
     tournament_winner,
 )
 
@@ -134,8 +135,8 @@ def create_tournament(db, group, members) -> str:
         raise ValueError(tr("Pick at least two players from this club."))
     seeded = [row["id"] for row in get_group_leaderboard(db, group["id"]) if row["id"] in selected]
     tournament_id = db.insert_and_get_id(
-        "INSERT INTO tournaments (group_id, name, format, status, created_by) VALUES (?, ?, ?, 'active', ?)",
-        (group["id"], name, tournament_format, g.user["id"]),
+        "INSERT INTO tournaments (group_id, name, format, status, is_rated, created_by) VALUES (?, ?, ?, 'active', ?, ?)",
+        (group["id"], name, tournament_format, int(request.form.get("is_rated") == "1"), g.user["id"]),
     )
     db.executemany(
         "INSERT INTO tournament_entries (tournament_id, user_id) VALUES (?, ?)",
@@ -164,7 +165,11 @@ def record_game(db, group, members) -> str:
         "UPDATE tournament_games SET result = ?, played_at = ? WHERE id = ?",
         (result, played_at, game["id"]),
     )
-    return tr("Tournament game updated.")
+    if not tournament["is_rated"]:
+        return tr("Tournament game updated.")
+    status = rate_game(db, group, game, result, played_at, reporter_id=g.user["id"])
+    follow_up = "Ratings were recalculated." if status == "confirmed" else "Waiting for confirmation."
+    return f"{tr('Tournament game updated.')} {tr(follow_up)}"
 
 
 def start_next_round(db, group, members) -> str:

@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 from ..presentation import tr
+from .matches import apply_saved_match, complete_challenge_for_match, save_match_record
+from .stats import get_active_season
 
 FORMATS = {"round_robin", "knockout", "swiss"}
+MATCH_PAYLOAD_FIELDS = (
+    "season_id", "white_partner_user_id", "black_partner_user_id", "white_instruction_clarity", "black_instruction_clarity",
+    "time_control_label", "time_control_base_seconds", "time_control_increment_seconds",
+    "opening_name", "opening_code", "pgn_text", "notes", "challenge_id",
+)  # fmt: skip
 KNOCKOUT_ROUNDS = {2: "Final", 4: "Semifinal", 8: "Quarterfinal"}
 
 
@@ -73,6 +80,34 @@ def get_games(db, tournament_id: int):
         """,
         (tournament_id,),
     ).fetchall()
+
+
+def rate_game(db, group, game, result: str, played_at: str, *, reporter_id: int) -> str:
+    """Store a tournament result as a normal match, or correct the one it already has.
+
+    Returns the confirmation status: a player's own report waits for the opponent, as always.
+    """
+    season = get_active_season(db, group["id"])
+    payload = dict.fromkeys(MATCH_PAYLOAD_FIELDS)
+    payload.update(
+        game_type="standard",
+        white_user_id=game["white_user_id"],
+        black_user_id=game["black_user_id"],
+        result=result,
+        played_at=played_at,
+        season_id=season["id"] if season else None,
+    )
+    if game["match_id"]:
+        # Keep an opening or a note that someone added to the match since.
+        match = db.execute("SELECT * FROM matches WHERE id = ?", (game["match_id"],)).fetchone()
+        payload = {**dict(match), "result": result, "played_at": played_at}
+        reporter_id = match["reported_by"]
+    match_id, status = save_match_record(db, group, payload, reporter_id=reporter_id, match_id=game["match_id"])
+    if not game["match_id"]:
+        db.execute("UPDATE tournament_games SET match_id = ? WHERE id = ?", (match_id, game["id"]))
+        complete_challenge_for_match(db, group["id"], match_id, payload)
+    apply_saved_match(db, group["id"], match_id)
+    return status
 
 
 def get_standings(db, tournament_id: int):

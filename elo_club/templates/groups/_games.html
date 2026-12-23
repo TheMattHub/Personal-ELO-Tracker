@@ -12,6 +12,7 @@
       <p class="match-facts">
         {{- day(match.played_at) }}
         {%- if match.game_type == 'one_arm_one_brain' %} · 2v2{% endif %}
+        {%- if match.tournament_name %} · {{ match.tournament_name }}{% endif %}
         {%- if time_control_label(match) %} · {{ time_control_label(match) }}{% endif %}
         {%- if match.opening_name or match.opening_code %} · {{ match.opening_name or match.opening_code }}{% endif %}
         {%- if by %} · {{ t("Logged by {name}", name=by) }}{% endif -%}

@@ -1008,4 +1008,9 @@ MESSAGES = {
     "games": "parties",
     "accepted": "accepté",
     "declined": "refusé",
+    "Counts towards the ELO": "Compte pour l'ELO",
+    "Games also cost the loser a coffee. Switch it off for silly cups.": "Le perdant doit aussi un café. Désactivez-le pour les coupes pour rire.",
+    "counts towards the ELO": "compte pour l'ELO",
+    "just for fun": "juste pour rire",
+    "This game belongs to a tournament. Change its result on the tournament page.": "Cette partie appartient à un tournoi. Changez son résultat sur la page du tournoi.",
 }
