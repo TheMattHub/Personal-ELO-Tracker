@@ -1668,6 +1668,8 @@ class EloAppTests(unittest.TestCase):
         self.assertIn("1W · 0D · 0L", braccio)
         self.assertNotIn("2W", standard + braccio)
         self.assertIn("1 pending", standard)
+        # Bob lost, but he played, so he ranks above Cara and Diego, who still have the starting rating
+        self.assertEqual(re.findall(r"<strong>(\w+)</strong>\s*<(?:small|span class=\"form)", standard), ["Alice", "Bob", "Cara", "Diego"])
 
     def test_invite_link_leads_from_signup_straight_into_the_group(self):
         self.client.post(

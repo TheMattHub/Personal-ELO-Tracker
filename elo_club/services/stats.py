@@ -69,7 +69,8 @@ def get_ladder_leaderboard(db, group_id: int, ladder_type: str = "standard"):
         LEFT JOIN latest ON latest.user_id = u.id AND latest.rn = 1
         LEFT JOIN stats ON stats.user_id = u.id
         WHERE m.group_id = ? AND m.is_active = 1
-        ORDER BY rating DESC, wins DESC, lower(u.name)
+        -- Nobody gets on the podium without playing
+        ORDER BY COALESCE(stats.games, 0) = 0, rating DESC, wins DESC, lower(u.name)
         """,
         (group_id, ladder_type, game_type, group_id, game_type, group_id, game_type, group_id, game_type, group_id, game_type, group_id),
     ).fetchall()
@@ -86,7 +87,7 @@ def get_standing(leaderboard, user_id: int) -> dict | None:
                 "position": index + 1,
                 "above": above,
                 "gap_above": max(1, round(above["rating"] - player["rating"])) if above else None,
-                "gap_below": round(player["rating"] - below["rating"]) if below else None,
+                "gap_below": round(player["rating"] - below["rating"]) if below and below["games"] else None,
             }
     return None
 
