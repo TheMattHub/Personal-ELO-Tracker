@@ -228,6 +228,8 @@ body:has(.play-game) .tabbar { display: none; }
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+/* At this size a thin line would vanish. */
+.play-taken svg { stroke-width: 5; }
 /* Taken black pieces sit on the page, not on a square. */
 :root[data-theme="dark"] .play-taken .piece-b { --piece-line: #b39d88; }
 .piece-detail { fill: none; stroke: var(--piece-detail); }

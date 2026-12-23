@@ -36,6 +36,11 @@ per piece and 130 KB per set.
 
 `tests/test_play.py` checks that the page, `looks.js` and the files agree.
 
+## The duck
+
+`duck` is a set with one piece, `d`, for duck chess. It has the same paint in every look (`DUCK` in
+`looks.js`) and is only fetched for games that need it. `build.py duck` makes it.
+
 ## Italian cards
 
 The look `carte` has no set of its own. Each side plays a suit: `coppe`, `spade`, `denari` or

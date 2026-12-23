@@ -36,6 +36,7 @@ standings without relying on spreadsheets.
 ## Feature set
 
 - **Built-in chessboard**: play on two phones or share one, with clocks, a 3D view and rematches. The result feeds the ELO by itself.
+- **Ten ways to play it**: classic, King of the Hill, Atomic, Duck chess, Crazyhouse, Three-check, Antichess, Chess960, Horde and Racing Kings. For the ELO or just for fun.
 - Private, invite-code-only workspaces (optionally restricted by email domain)
 - Match logging, editing, and deletion with automatic ELO recalculation
 - **Computer opponents**: a kitchen of six appliances, from a toaster to Nonna 3000. They think on your phone, never touch the ELO, and give a crown to whoever beats them.
