@@ -75,6 +75,22 @@ def get_ladder_leaderboard(db, group_id: int, ladder_type: str = "standard"):
     ).fetchall()
 
 
+def get_standing(leaderboard, user_id: int) -> dict | None:
+    """Where one player sits on the ladder, and who is within reach."""
+    for index, player in enumerate(leaderboard):
+        if player["id"] == user_id:
+            above = leaderboard[index - 1] if index else None
+            below = leaderboard[index + 1] if index + 1 < len(leaderboard) else None
+            return {
+                "player": player,
+                "position": index + 1,
+                "above": above,
+                "gap_above": max(1, round(above["rating"] - player["rating"])) if above else None,
+                "gap_below": round(player["rating"] - below["rating"]) if below else None,
+            }
+    return None
+
+
 def get_recent_matches(db, group_id: int, limit: int = 12):
     return db.execute(
         """

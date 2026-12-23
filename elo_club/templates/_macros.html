@@ -9,9 +9,10 @@
 {%- endmacro %}
 
 {% macro delta_chip(value) -%}
-  {%- set rounded = value | round(1) -%}
+  {#- Whole points, and one decimal below a point -#}
+  {%- set rounded = value | round | int if value | abs >= 1 else value | round(1) -%}
   <span class="delta {% if rounded > 0 %}delta-up{% elif rounded < 0 %}delta-down{% else %}delta-flat{% endif %}">
-    {%- if rounded > 0 %}▲ +{{ rounded }}{% elif rounded < 0 %}▼ {{ rounded }}{% else %}—{% endif -%}
+    {%- if rounded > 0 %}▲ +{{ rounded }}{% elif rounded < 0 %}▼ {{ rounded | string | replace("-", "−") }}{% else %}—{% endif -%}
   </span>
 {%- endmacro %}
 

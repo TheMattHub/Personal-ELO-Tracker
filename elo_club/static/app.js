@@ -54,6 +54,14 @@
     });
   });
 
+  /* A long leaderboard starts short */
+  document.querySelectorAll("[data-ladder-more]").forEach((button) => {
+    button.addEventListener("click", () => {
+      button.previousElementSibling.classList.add("is-open");
+      button.remove();
+    });
+  });
+
   /* Copy-to-clipboard buttons */
   document.querySelectorAll("[data-copy]").forEach((button) => {
     button.addEventListener("click", async () => {

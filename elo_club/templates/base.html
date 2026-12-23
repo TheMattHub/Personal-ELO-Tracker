@@ -21,7 +21,7 @@
   {% from "_macros.html" import avatar with context %}
   {% from "_nav.html" import section_links with context %}
   {% set club = group if g.user and group is defined and group and request.view_args and request.view_args.get('slug') else none %}
-  <body class="{% if club %}has-tabbar{% endif %}">
+  <body{% if club %} class="has-tabbar"{% endif %}>
     <a class="skip-link" href="#main">{{ t("Skip to content") }}</a>
     <header class="app-header">
       <div class="wrap header-row">
@@ -55,7 +55,7 @@
               <summary aria-label="{{ t('Your menu') }}">{{ avatar(g.user) }}</summary>
               <div class="menu-panel">
                 <a href="{{ url_for('account') }}">{{ icon('user') }}<span>{{ t("My profile") }}</span></a>
-                <a href="{{ url_for('index') }}">{{ icon('rook') }}{{ t("My clubs") }}</a>
+                <a href="{{ url_for('index', clubs=1) }}">{{ icon('rook') }}{{ t("My clubs") }}</a>
                 <a href="{{ url_for('invite_friends') }}">{{ icon('user-plus') }}{{ t("Invite people") }}</a>
                 {% if can_manage_app_data %}
                   <a href="{{ url_for('system_data') }}">{{ icon('database') }}{{ t("Data and backups") }}</a>
@@ -83,9 +83,9 @@
 
     {% block hero %}{% endblock %}
 
-    <main class="wrap page" id="main">
+    <div class="page-clip"><main class="wrap page" id="main">
       {% block content %}{% endblock %}
-    </main>
+    </main></div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}

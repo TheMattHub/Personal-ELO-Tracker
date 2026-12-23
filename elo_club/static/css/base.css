@@ -129,10 +129,10 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --tomato: #e2553b;
-  --basil: #2f8a62;
+  --tomato: #cf4129;
+  --basil: #287a56;
   --mustard: #f2bd3d;
-  --plum: #93599a;
+  --plum: #85508c;
   --on-tomato: #fff8ec;
 
   --bg: #0f211b;
@@ -266,6 +266,7 @@ pre {
 .icon .icon-fill { fill: currentColor; stroke: none; }
 
 .wrap { width: min(var(--wrap), calc(100% - 2.2rem)); margin: 0 auto; }
+.page-clip { overflow-x: clip; }
 .page { padding: 1.5rem 0 3.5rem; position: relative; }
 .numeral { font-family: var(--font-display); font-weight: 400; line-height: 1; }
 

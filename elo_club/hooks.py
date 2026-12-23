@@ -22,6 +22,7 @@ from .definitions import BASE_AVATAR_CHOICES
 from .i18n import SUPPORTED_LANGUAGES
 from .presentation import (
     achievement_reward_asset,
+    ago_label,
     avatar_asset,
     challenge_status_label,
     game_type_label,
@@ -100,6 +101,7 @@ def register_hooks(app) -> None:
 
         return {
             "now": datetime.now(timezone.utc),
+            "ago": ago_label,
             "avatar_initials": avatar_initials,
             "avatar_asset": avatar_asset,
             "achievement_reward_asset": achievement_reward_asset,
