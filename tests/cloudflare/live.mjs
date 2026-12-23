@@ -1,7 +1,8 @@
 /* Opens a game's socket and checks that a change arrives through it. Prints "pushed".
-   Usage: node live.mjs <play-page-url> <cookie> */
-const [, , playUrl, cookie] = process.argv;
-const { origin } = new URL(playUrl);
+   Usage: node live.mjs <play-page-url> <cookie> <origin>
+   The Workers think they run at their public address, so <origin> is that address, as it
+   is for a browser on the live site. */
+const [, , playUrl, cookie, origin] = process.argv;
 const post = (url, form) =>
   fetch(url, {
     method: "POST",
@@ -20,11 +21,16 @@ if (created.status !== 302) fail(`creating a game answered ${created.status}`);
 const game = playUrl.replace(/\/play$/, `/play/${created.headers.get("location").split("/").pop()}`);
 const live = `${game.replace(/^http/, "ws")}/live`;
 
-const stranger = new WebSocket(live, { headers: { origin } });
-await new Promise((resolve) => {
-  stranger.onerror = resolve;
-  stranger.onopen = () => fail("a visitor who is not signed in got a socket");
-});
+for (const [who, headers] of [
+  ["a visitor who is not signed in", { origin }],
+  ["another website", { cookie, origin: "https://elsewhere.example" }],
+]) {
+  const stranger = new WebSocket(live, { headers });
+  await new Promise((resolve) => {
+    stranger.onerror = resolve;
+    stranger.onopen = () => fail(`${who} got a socket`);
+  });
+}
 
 const socket = new WebSocket(live, { headers: { cookie, origin } });
 socket.onerror = () => fail("the socket was refused");
