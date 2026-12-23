@@ -19,9 +19,11 @@ export function pieceImage(type) {
 
 export class Board {
   /* targets(square): where the piece there may go, or null when it cannot be picked up.
-     onMove(from, to): the player tried a move. describe(square, piece): text for screen readers. */
-  constructor(root, { targets, onMove, describe }) {
-    Object.assign(this, { root, targets, onMove, describe });
+     onMove(from, to): the player tried a move. describe(square, piece): text for screen readers.
+     zone: { kind, squares } to mark for the whole game, such as the hill. */
+  constructor(root, { targets, onMove, describe, zone = null }) {
+    Object.assign(this, { root, targets, onMove, describe, zone });
+    this.asking = null; // { targets, onPick, onOther } while the player picks a square, see ask().
     this.flipped = false;
     this.pieces = new Map(); // square -> { color, type, node }
     this.squares = new Map();
@@ -37,6 +39,7 @@ export class Board {
         node.dataset.square = file + rank;
         node.className = `sq ${(FILES.indexOf(file) + Number(rank)) % 2 ? "sq-dark" : "sq-light"}`;
         node.tabIndex = -1;
+        if (zone?.squares.includes(file + rank)) node.classList.add(`is-${zone.kind}`);
         this.squares.set(file + rank, node);
       }
     }
@@ -59,6 +62,7 @@ export class Board {
     this.select(null);
     this.stage = stage;
     this.told = null;
+    if (stage) stage.zone = this.zone;
     stage?.flip(this.flipped);
     this.root.classList.toggle("is-real", Boolean(stage));
   }
@@ -144,13 +148,26 @@ export class Board {
     this.told = key;
   }
 
+  /* Let the player pick one of these squares: for the duck, or for a piece from the pocket.
+     onOther(square) hears about taps elsewhere and returns true if the question stays. */
+  ask(targets, onPick, onOther = () => false) {
+    this.select(null);
+    this.asking = { targets, onPick, onOther };
+    this.mark(null, targets);
+  }
+
   select(square) {
+    this.asking = null;
     this.selected = square;
-    const targets = square ? this.targets(square) || [] : [];
+    this.mark(square, square ? this.targets(square) || [] : []);
+  }
+
+  mark(square, targets) {
+    const mine = this.pieces.get(square)?.color;
     for (const [name, node] of this.squares) {
       node.classList.toggle("is-selected", name === square);
       node.classList.toggle("is-target", targets.includes(name));
-      node.classList.toggle("is-capture", targets.includes(name) && this.pieces.has(name));
+      node.classList.toggle("is-capture", targets.includes(name) && this.pieces.has(name) && this.pieces.get(name).color !== mine);
     }
     this.stage?.select(square, targets);
   }
@@ -158,7 +175,7 @@ export class Board {
   /* The square an event is about. Keyboard clicks have no place on the screen, so no detail. */
   squareOf(event) {
     if (!this.stage || (event.type === "click" && event.detail === 0)) return event.target.closest("[data-square]")?.dataset.square;
-    const targets = this.selected ? this.targets(this.selected) ?? [] : [];
+    const targets = this.asking?.targets ?? (this.selected ? this.targets(this.selected) ?? [] : []);
     return this.stage.pick(event, targets, (square) => Boolean(this.targets(square)));
   }
 
@@ -178,6 +195,16 @@ export class Board {
       return;
     }
     const square = this.squareOf(event);
+    if (this.asking && square) {
+      const { targets, onPick, onOther } = this.asking;
+      if (targets.includes(square)) {
+        this.select(null);
+        onPick(square);
+        return;
+      }
+      if (onOther(square)) return;
+      this.select(null);
+    }
     /* Not every phone reports double taps, so they are timed here. */
     if (!square || !(this.targets(square) || this.selected)) {
       if (event.timeStamp - (this.tapped ?? -1000) < 400) this.stage?.recentre();
@@ -215,6 +242,7 @@ export class Board {
         return;
       }
     }
+    if (this.asking) return;
     const square = this.squareOf(event);
     if (!square || event.button > 0 || this.drag || !this.targets(square)) return;
     const wasSelected = this.selected === square;

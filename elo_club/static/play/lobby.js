@@ -41,7 +41,19 @@ function matchMode() {
     if (first) first.checked = true;
   }
 }
-form.addEventListener("change", (event) => event.target.name === "mode" && matchMode());
+/* Classic chess counts and the other modes are for fun, until the player says otherwise. */
+let decided = false;
+function matchVariant() {
+  const chosen = form.querySelector('[name="variant"]:checked');
+  form.querySelector("[data-pitch-text]").textContent = chosen.dataset.pitch;
+  if (!decided) form.elements.rated.value = chosen.value === "standard" ? "1" : "0";
+}
+form.addEventListener("change", ({ target }) => {
+  if (target.name === "mode") matchMode();
+  if (target.name === "variant") matchVariant();
+  if (target.name === "rated") decided = true;
+});
+matchVariant();
 matchMode();
 
 settle().then((settled) => settled.length && refresh());

@@ -76,6 +76,7 @@ def group_play(slug: str):
         clocks=[presets.get(value) for value in CLOCK_CHOICES],
         chosen_opponent=chosen_opponent,
         board_modes=BOARD_MODES,
+        modes=MODES_BY_ID,
         one_phone=one_phone,
     )
 
@@ -85,7 +86,7 @@ def group_play(slug: str):
 def play_lists(slug: str):
     """The game lists of the lobby, which it refreshes by itself."""
     group = group_membership_or_404(slug)
-    return render_template("play/_lists.html", group=group, lists=lobby(get_db(), group["id"], g.user["id"]))
+    return render_template("play/_lists.html", group=group, modes=MODES_BY_ID, lists=lobby(get_db(), group["id"], g.user["id"]))
 
 
 @routes.get("/groups/<slug>/play/<int:game_id>")

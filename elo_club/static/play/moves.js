@@ -581,7 +581,166 @@ function slice(stage, victim, along) {
 
 /* --- Whole moves ------------------------------------------------------------------------------------ */
 
-export async function perform(stage, { mover, victim, rook, rookFrom, move, check, ending, type }) {
+export async function perform(stage, { mover, victim, rook, rookFrom, blast, dropped, duck, move, check, checks, ending, type }) {
+  if (duck) holdDuck(stage, duck.from);
+  if (dropped) await parachute(stage, dropped);
+  else if (blast.length) await detonate(stage, { mover, victim, blast, move });
+  else await walkTo(stage, { mover, victim, rook, rookFrom, move, ending, type });
+  if (duck) await quack(stage, duck.from);
+  if (check && !ending) alarm(stage, stage.actors.get(check), checks);
+  if (ending) {
+    await stage.wait(0.25);
+    finish(stage, ending);
+  }
+}
+
+/* The duck stays where it was until the piece has moved. */
+function holdDuck(stage, from) {
+  stage.duck.root.visible = Boolean(from);
+  if (from) Object.assign(stage.duck.root.position, spotOf(from));
+}
+
+/* It takes off, flaps, and sits down where it annoys most. */
+export async function quack(stage, from) {
+  const { duck } = stage;
+  const to = spotOf(duck.square);
+  duck.root.visible = true;
+  if (!from) {
+    duck.root.position.y = 6;
+    await stage.animate("dive", 0.45, (t) => { duck.root.position.y = 6 * (1 - t * t); });
+  } else {
+    const start = spotOf(from);
+    const along = way(start, to);
+    const target = duck.mesh.rotation.y;
+    const turn = heading(along);
+    let flaps = 0;
+    stage.sounds.play("quack");
+    await stage.animate("flap", 0.42 + along.length * 0.05, (t) => {
+      put(duck, start, to, smooth(t), 0.75 * hill(t));
+      duck.mesh.rotation.y = t < 0.85 ? turn : target;
+      tilt(stage, duck, along, 0.3 * sin(t * PI * 2));
+      duck.body.scale.set(1 + 0.12 * sin(t * 40), 1 - 0.08 * sin(t * 40), 1);
+      if (t - flaps < 0.2) return;
+      flaps = t;
+      stage.bits.puff(duck.root.position, 2, { color: "#fff3a8", size: 0.6, speed: 0.4 });
+    });
+  }
+  duck.body.quaternion.identity();
+  duck.body.position.set(0, 0, 0);
+  stage.sounds.play("quack", { pitch: 1.25 });
+  stage.bits.puff(to, 8, { color: "#fff3a8", speed: 0.9 });
+  await stage.animate("squeak", 0.42, (t) => {
+    const flat = 0.42 * sin(t * PI * 3) * (1 - t);
+    duck.body.scale.set(1 + flat * 0.5, 1 - flat, 1 + flat * 0.5);
+  });
+}
+
+/* Reinforcements from the pocket. */
+async function parachute(stage, actor) {
+  const { THREE } = stage;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 16;
+  const context = canvas.getContext("2d");
+  for (let i = 0; i < 8; i += 1) {
+    context.fillStyle = i % 2 ? "#fff6e0" : actor.color === "w" ? "#e5484d" : "#3565c9";
+    context.fillRect(i * 16, 0, 16, 16);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 8, 0, PI * 2, 0, PI * 0.42), new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.8 }));
+  canopy.castShadow = true;
+  const cords = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.02, 0.6, 8, 1, true), new THREE.MeshBasicMaterial({ color: "#fff6e0", wireframe: true }));
+  cords.position.y = -0.15;
+  const chute = new THREE.Group();
+  chute.add(canopy, cords);
+  stage.extra(chute);
+  const { x, z } = spotOf(actor.square);
+  stage.sounds.play("chute");
+  await stage.animate("chute", 0.85, (t) => {
+    const sway = sin(t * PI * 3) * 0.22 * (1 - t);
+    actor.root.position.set(x + sway, 3.4 * (1 - t) ** 1.2, z);
+    tilt(stage, actor, { x: 1, z: 0 }, -sway * 0.9);
+    chute.position.set(x + sway * 1.6, actor.root.position.y + actor.height + 0.5, z);
+    chute.scale.setScalar(spring(min(1, t * 4)));
+  });
+  actor.root.position.set(x, 0, z);
+  tilt(stage, actor, { x: 1, z: 0 }, 0);
+  stage.sounds.play("thud");
+  quake(stage, actor.root.position, [actor], 0.7);
+  land(stage, actor, 1.4);
+  stage.animate("collapse", 0.45, (t) => {
+    chute.position.y = mix(actor.height + 0.5, 0.12, rush(t));
+    chute.scale.set(1 + t * 0.5, max(0.02, 1 - t), 1 + t * 0.5);
+    if (t < 1) return;
+    map.dispose();
+    stage.dropExtra(chute);
+  });
+}
+
+/* Atomic: the piece gets there, and then nobody is there any more. */
+async function detonate(stage, { mover, victim, blast, move }) {
+  const to = spotOf(move.to);
+  const from = copy(mover.dropped ?? mover.root.position);
+  if (victim) stage.extra(victim.root, false);
+  if (mover.dropped) {
+    mover.dropped = null;
+    put(mover, from, to, 1);
+  } else {
+    lean(stage, to);
+    face(stage, mover, way(from, to));
+    stage.sounds.play("fuse");
+    for (const actor of blast) if (actor !== mover) shiver(stage, actor, 0.6, 1.5);
+    if (victim) shiver(stage, victim, 0.6, 1.8);
+    await stage.animate("charge", 0.5, (t) => {
+      put(mover, from, to, rush(t), 0.7 * hill(t));
+      squash(mover, -0.12 * hill(t));
+    });
+  }
+  stage.taker = null;
+  boom(stage, to);
+  const everyone = [...new Set([...(victim ? [victim] : []), ...blast])];
+  for (const actor of everyone) {
+    const away = way(to, actor.root.position);
+    const near = away.length < 0.2;
+    if (near) shatter(stage, actor, { x: 0, z: 0 }, 1.6);
+    else thrown(stage, actor, away, { far: 1.6, height: 2, seconds: 0.5, turns: 1.5 });
+  }
+  await stage.wait(0.7);
+}
+
+function boom(stage, at) {
+  const { THREE, bits } = stage;
+  stage.sounds.play("boom");
+  stage.buzz([80, 30, 120]);
+  stage.view.shake = 0.16;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 16), new THREE.MeshBasicMaterial({ color: "#fff2b0", transparent: true, depthWrite: false, toneMapped: false }));
+  ball.position.set(at.x, 0.35, at.z);
+  stage.extra(ball);
+  const [hot, cold] = [new THREE.Color("#fff2b0"), new THREE.Color("#ff4a12")];
+  stage.animate("fireball", 0.42, (t) => {
+    ball.scale.setScalar(0.4 + 2.3 * settle(t));
+    ball.material.color.lerpColors(hot, cold, t);
+    ball.material.opacity = (1 - t) ** 1.4;
+    if (t === 1) stage.dropExtra(ball);
+  });
+  ripple(stage, at, "#ff9a3c", 4.4);
+  bits.twinkle({ ...at, y: 0.4 }, 46, { spread: 0.3, speed: 6, rise: 3.4, life: 0.8, size: 1.7, color: "#ffb03c" });
+  bits.puff({ ...at, y: 0.2 }, 16, { spread: 0.5, speed: 2.6, size: 2.2, color: "#5a4a44" });
+  stage.wait(0.12).then(() => bits.puff({ ...at, y: 0.9 }, 12, { spread: 0.3, speed: 0.9, size: 2.4, color: "#8a7a70" }));
+  const scorch = decal(stage, at, bits.disc, "#1c1210");
+  scorch.scale.setScalar(2.9);
+  stage.animate("scorch", 2.4, (t) => {
+    scorch.material.opacity = 0.75 * (1 - t * t);
+    if (t === 1) stage.dropExtra(scorch);
+  });
+  for (const actor of stage.actors.values()) {
+    const away = hypot(actor.root.position.x - at.x, actor.root.position.z - at.z);
+    if (away < 3.4) jump(stage, actor, 0.42 * (1 - away / 3.8), 0.3, away * 0.05);
+  }
+}
+
+async function walkTo(stage, { mover, victim, rook, rookFrom, move, ending, type }) {
   const to = spotOf(move.to);
   const from = copy(mover.dropped ?? mover.root.position);
   if (victim) stage.extra(victim.root, false);
@@ -618,11 +777,6 @@ export async function perform(stage, { mover, victim, rook, rookFrom, move, chec
   /* The queen is the ace, and people like to announce that. */
   if (stage.kind === "cards" && !ending && ((victim && mover.type === "q") || move.promotion === "q")) shout(stage, mover, "Asso!");
   home(stage, mover);
-  if (check && !ending) alarm(stage, stage.actors.get(check));
-  if (ending) {
-    await stage.wait(0.25);
-    finish(stage, ending);
-  }
 }
 
 /* The camera leans in a little to see it happen. */
@@ -733,9 +887,16 @@ function beamPicture(stage) {
 
 /* --- Events ---------------------------------------------------------------------------------------------- */
 
-/* Check: the king jumps, and everybody can see why. */
-function alarm(stage, king) {
+/* Check: the king jumps, and everybody can see why. checks counts them, where that matters. */
+function alarm(stage, king, checks = 0) {
   if (!king) return;
+  if (checks) {
+    stage.sounds.play("check");
+    stage.buzz([25, 50, 25]);
+    jump(stage, king, 0.32, 0.26).then(() => shiver(stage, king, 0.8, 1.2));
+    shout(stage, king, `${checks} / 3`);
+    return;
+  }
   const { THREE } = stage;
   stage.exclaim ??= (() => {
     const canvas = document.createElement("canvas");
@@ -817,11 +978,16 @@ function shout(stage, actor, word) {
   });
 }
 
-/* ending: { winner: "w" | "b" | null }. The camera goes to see the king off. */
-export async function finish(stage, { winner }) {
+const PEACEFUL = ["hill", "race", "all_gone", "stuck_wins"];
+
+/* ending: { winner: "w" | "b" | null, reason }. The camera goes to see the king off. */
+export async function finish(stage, { winner, reason }) {
   const kings = [...stage.actors.values()].filter((actor) => actor.type === "k");
+  const loser = kings.find((actor) => actor.color !== winner);
+  if (winner && (!loser || PEACEFUL.includes(reason))) return celebrate(stage, winner, reason);
   if (!winner) {
     stage.sounds.play("draw");
+    if (kings.length !== 2) return;
     const [one, two] = kings;
     kings.forEach((king) => yaw(stage, king, heading(way(king.root.position, (king === one ? two : one).root.position)), 0.35));
     await stage.wait(0.4);
@@ -833,7 +999,7 @@ export async function finish(stage, { winner }) {
     kings.forEach((king) => home(stage, king));
     return;
   }
-  const king = kings.find((actor) => actor.color !== winner);
+  const king = loser;
   const at = king.root.position.clone();
   stage.view.focus.copy(at).setY(0.4);
   king.fallen = true;
@@ -846,8 +1012,37 @@ export async function finish(stage, { winner }) {
   stage.sounds.play("win");
   await stage.wait(0.45);
   stage.animate("lean", 1.1, (t) => { stage.view.near = 1 - smooth(t); });
-  if (stage.kind === "cards") shout(stage, kings.find((actor) => actor.color === winner), "Scopa!");
+  const champion = kings.find((actor) => actor.color === winner);
+  if (stage.kind === "cards" && champion) shout(stage, champion, "Scopa!");
   cheer(stage, winner);
+  await rain(stage);
+}
+
+/* Won without killing anyone, or with nobody left to fall: the king on the hill, the first across the line. */
+async function celebrate(stage, winner, reason) {
+  const hero = (reason === "hill" || reason === "race") && [...stage.actors.values()].find((actor) => actor.type === "k" && actor.color === winner);
+  await stage.wait(reason === "explosion" ? 0.8 : 0.2);
+  if (hero) {
+    stage.view.focus.copy(hero.root.position).setY(0.4);
+    stage.animate("lean", 0.6, (t) => { stage.view.near = smooth(t); });
+    await stage.wait(0.5);
+    ripple(stage, spotOf(hero.square), stage.flavour.spark, 3.4);
+    stage.bits.twinkle({ ...copy(hero.root.position), y: 0.5 }, 40, { spread: 0.3, speed: 2.6, rise: 2.6, life: 1, size: 1.5 });
+    if (stage.kind === "cards") shout(stage, hero, "Scopa!");
+    const start = hero.mesh.rotation.y;
+    stage.animate("victory", 0.8, (t) => { hero.mesh.rotation.y = start + PI * 4 * smooth(t); });
+    await jump(stage, hero, 1, 0.45);
+    await jump(stage, hero, 0.7, 0.38);
+  }
+  stage.buzz([60, 60, 120]);
+  stage.sounds.play("win");
+  if (hero) stage.animate("lean", 1.1, (t) => { stage.view.near = 1 - smooth(t); });
+  cheer(stage, reason === "all_gone" || reason === "stuck_wins" ? null : winner);
+  await rain(stage);
+}
+
+/* Confetti, made of whatever the set is made of. */
+async function rain(stage) {
   for (let round_ = 0; round_ < 5; round_ += 1) {
     for (let i = 0; i < 14; i += 1) {
       stage.bits.chip({ x: random() * 9 - 4.5, y: 4 + random() * 1.5, z: random() * 9 - 4.5 }, { x: random() - 0.5, y: 0, z: random() - 0.5 }, stage.bits.pick(), 1.1, 1.9);

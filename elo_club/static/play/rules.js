@@ -663,7 +663,7 @@ export class Game {
     const type = isDrop ? kind : before.board[source].toLowerCase();
     const result = {
       uci, notation, color, type, from: isDrop ? null : squareName(source), to: squareName(target),
-      promotion: isDrop ? "" : kind, drop: isDrop ? kind : null, captured: null, capturedAt: null, rook: null, blast: [],
+      promotion: isDrop ? "" : kind, drop: isDrop ? kind : null, captured: null, capturedAt: null, rook: null, blast: [], taken: [],
       duck: duck === null ? null : { from: before.board.includes(DUCK) ? squareName(before.board.indexOf(DUCK)) : null, to: squareName(duck) },
     };
     if (isDrop) return result;
@@ -680,11 +680,14 @@ export class Game {
     if (before.board[at] === " ") return result;
     result.captured = before.board[at].toLowerCase();
     result.capturedAt = squareName(at);
+    result.taken.push({ color: white ? "b" : "w", type: result.captured });
     if (this.variant === "atomic") {
       for (const square of [target, ...NEIGHBOURS[target]]) {
         const piece = square === target ? null : before.board[square];
         if (square === target || (square !== source && square !== at && isPiece(piece) && !/p/i.test(piece))) result.blast.push(squareName(square));
+        if (square !== target && result.blast.includes(squareName(square))) result.taken.push({ color: isUpper(piece) ? "w" : "b", type: piece.toLowerCase() });
       }
+      result.taken.push({ color, type: before.board[source].toLowerCase() });
     }
     return result;
   }
